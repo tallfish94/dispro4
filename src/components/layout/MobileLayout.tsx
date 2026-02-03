@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Home, Users, Package, BarChart3, Settings, LogOut, FileSpreadsheet } from 'lucide-react';
+import { Home, Users, Package, BarChart3, Settings, LogOut, FileSpreadsheet, UserCheck } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { cn } from '@/lib/utils';
 
@@ -20,10 +20,10 @@ const MobileLayout: React.FC<MobileLayoutProps> = ({ children }) => {
   const adminNavItems = [
     { path: '/', icon: Home, label: 'الرئيسية' },
     { path: '/promo-table', icon: FileSpreadsheet, label: 'الجدول' },
+    { path: '/customers', icon: UserCheck, label: 'العملاء' },
     { path: '/workers', icon: Users, label: 'العمال' },
     { path: '/products', icon: Package, label: 'المنتجات' },
     { path: '/stats', icon: BarChart3, label: 'الإحصائيات' },
-    { path: '/settings', icon: Settings, label: 'الإعدادات' },
   ];
 
   const navItems = role === 'admin' ? adminNavItems : workerNavItems;
