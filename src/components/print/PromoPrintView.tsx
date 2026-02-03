@@ -61,23 +61,27 @@ const PromoPrintView = forwardRef<HTMLDivElement, PromoPrintViewProps>(
         ref={ref} 
         className="print-container" 
         dir="rtl" 
-        style={{ display: isVisible ? 'block' : 'none' }}
+        style={{ 
+          display: isVisible ? 'block' : 'none',
+          position: 'relative',
+          minHeight: '100vh'
+        }}
       >
-        {/* Watermark - centered behind content */}
+        {/* Watermark - absolutely positioned in center of container */}
         <div style={{
-          position: 'fixed',
-          top: '50%',
+          position: 'absolute',
+          top: '45%',
           left: '50%',
           transform: 'translate(-50%, -50%)',
           zIndex: 0,
           opacity: 0.1,
           pointerEvents: 'none'
         }}>
-          <img src={logoImage} alt="" style={{ width: '300px', height: 'auto' }} />
+          <img src={logoImage} alt="" style={{ width: '280px', height: 'auto' }} />
         </div>
 
         {/* Header with Logo */}
-        <div className="print-header-with-logo">
+        <div className="print-header-with-logo" style={{ position: 'relative', zIndex: 1 }}>
           <div className="print-logo">
             <img src={logoImage} alt="Laser Food" />
           </div>
@@ -95,7 +99,7 @@ const PromoPrintView = forwardRef<HTMLDivElement, PromoPrintViewProps>(
         </div>
 
         {/* Main Table - Word-like style */}
-        <table className="word-table">
+        <table className="word-table" style={{ position: 'relative', zIndex: 1 }}>
           <thead>
             <tr>
               <th style={{ width: '35px' }}>الرقم</th>

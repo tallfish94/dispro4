@@ -154,11 +154,17 @@ const PromoTable: React.FC = () => {
   };
 
   const getDateRangeText = () => {
+    const now = new Date();
     if (dateFilterType === 'custom' && startDate && endDate) {
       return `${format(startDate, 'dd/MM/yyyy')} - ${format(endDate, 'dd/MM/yyyy')}`;
     }
-    if (dateFilterType === 'current') return 'الشهر الحالي';
-    if (dateFilterType === 'last') return 'الشهر الماضي';
+    if (dateFilterType === 'current') {
+      return format(now, 'MMMM yyyy', { locale: ar });
+    }
+    if (dateFilterType === 'last') {
+      const lastMonth = subMonths(now, 1);
+      return format(lastMonth, 'MMMM yyyy', { locale: ar });
+    }
     return 'كل الفترات';
   };
 
