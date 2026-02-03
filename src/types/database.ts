@@ -1,4 +1,4 @@
-export type AppRole = 'admin' | 'worker' | 'supervisor';
+export type AppRole = 'admin' | 'worker' | 'supervisor' | 'branch_admin';
 
 export interface Branch {
   id: string;

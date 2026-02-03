@@ -12,7 +12,7 @@ import { UserPlus, Users, Loader2, Eye, EyeOff, Shield, Building2 } from 'lucide
 import { toast } from 'sonner';
 import { useLanguage } from '@/contexts/LanguageContext';
 
-type AppRole = 'admin' | 'worker' | 'supervisor';
+type AppRole = 'admin' | 'worker' | 'supervisor' | 'branch_admin';
 
 const Workers: React.FC = () => {
   const { t } = useLanguage();
@@ -32,6 +32,7 @@ const Workers: React.FC = () => {
 
   const ROLE_LABELS: Record<AppRole, string> = {
     admin: t('workers.role_admin'),
+    branch_admin: t('workers.role_branch_admin'),
     supervisor: t('workers.role_supervisor'),
     worker: t('workers.role_worker'),
   };
@@ -240,6 +241,7 @@ const Workers: React.FC = () => {
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="worker">{t('workers.role_worker')}</SelectItem>
+                    <SelectItem value="branch_admin">{t('workers.role_branch_admin')}</SelectItem>
                     <SelectItem value="supervisor">{t('workers.role_supervisor')}</SelectItem>
                     <SelectItem value="admin">{t('workers.role_admin')}</SelectItem>
                   </SelectContent>
@@ -332,6 +334,7 @@ const Workers: React.FC = () => {
                       </SelectTrigger>
                       <SelectContent>
                         <SelectItem value="worker">{t('workers.role_worker')}</SelectItem>
+                        <SelectItem value="branch_admin">{t('workers.role_branch_admin')}</SelectItem>
                         <SelectItem value="supervisor">{t('workers.role_supervisor')}</SelectItem>
                         <SelectItem value="admin">{t('workers.role_admin')}</SelectItem>
                       </SelectContent>
