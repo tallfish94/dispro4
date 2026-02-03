@@ -82,8 +82,12 @@ const Products: React.FC = () => {
 
       if (error) throw error;
 
+      // تحديث الحالة محلياً فوراً
+      setProducts(prev => prev.map(p => 
+        p.id === product.id ? { ...p, is_active: !p.is_active } : p
+      ));
+      
       toast.success(product.is_active ? 'تم تعطيل المنتج' : 'تم تفعيل المنتج');
-      fetchProducts();
     } catch (error) {
       console.error('Error toggling product status:', error);
       toast.error('فشل تحديث الحالة');
