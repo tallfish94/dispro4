@@ -3,7 +3,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { AuthState, Worker, AppRole } from '@/types/database';
 
 interface AuthContextType extends AuthState {
-  login: (email: string, password: string) => Promise<void>;
+  login: (username: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
   workerId: string | null;
 }
@@ -18,6 +18,15 @@ export const useAuth = () => {
   return context;
 };
 
+const STORAGE_KEY = 'aroma_proma_session';
+
+interface StoredSession {
+  workerId: string;
+  username: string;
+  fullName: string;
+  role: AppRole;
+}
+
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [authState, setAuthState] = useState<AuthState>({
     user: null,
@@ -28,88 +37,113 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [workerId, setWorkerId] = useState<string | null>(null);
 
   useEffect(() => {
-    // Check initial session
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      if (session) {
-        fetchUserRole(session.user.id);
-      } else {
+    // Check for stored session
+    const storedSession = localStorage.getItem(STORAGE_KEY);
+    if (storedSession) {
+      try {
+        const session: StoredSession = JSON.parse(storedSession);
+        // Verify the session is still valid by checking the worker exists and is active
+        verifyStoredSession(session);
+      } catch (error) {
+        console.error('Error parsing stored session:', error);
+        localStorage.removeItem(STORAGE_KEY);
         setAuthState(prev => ({ ...prev, isLoading: false }));
       }
-    });
-
-    // Listen to auth changes
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
-      if (event === 'SIGNED_IN' && session) {
-        await fetchUserRole(session.user.id);
-      } else if (event === 'SIGNED_OUT') {
-        setAuthState({
-          user: null,
-          role: null,
-          isLoading: false,
-          isAuthenticated: false,
-        });
-        setWorkerId(null);
-      }
-    });
-
-    return () => subscription.unsubscribe();
+    } else {
+      setAuthState(prev => ({ ...prev, isLoading: false }));
+    }
   }, []);
 
-  const fetchUserRole = async (userId: string) => {
+  const verifyStoredSession = async (session: StoredSession) => {
     try {
-      const { data: roleData, error: roleError } = await supabase
-        .from('user_roles')
-        .select('role, worker_id')
-        .eq('user_id', userId)
+      const { data: workerData, error } = await supabase
+        .from('workers')
+        .select('*')
+        .eq('id', session.workerId)
+        .eq('is_active', true)
         .maybeSingle();
 
-      if (roleError) throw roleError;
-
-      if (roleData) {
-        setWorkerId(roleData.worker_id);
-        
-        if (roleData.worker_id) {
-          const { data: workerData, error: workerError } = await supabase
-            .from('workers')
-            .select('*')
-            .eq('id', roleData.worker_id)
-            .maybeSingle();
-
-          if (workerError) throw workerError;
-
-          setAuthState({
-            user: workerData as Worker,
-            role: roleData.role as AppRole,
-            isLoading: false,
-            isAuthenticated: true,
-          });
-        } else {
-          setAuthState({
-            user: null,
-            role: roleData.role as AppRole,
-            isLoading: false,
-            isAuthenticated: true,
-          });
-        }
-      } else {
+      if (error || !workerData) {
+        // Session is invalid, clear it
+        localStorage.removeItem(STORAGE_KEY);
         setAuthState(prev => ({ ...prev, isLoading: false }));
+        return;
       }
+
+      // Session is valid
+      setWorkerId(workerData.id);
+      setAuthState({
+        user: workerData as Worker,
+        role: workerData.role as AppRole,
+        isLoading: false,
+        isAuthenticated: true,
+      });
     } catch (error) {
-      console.error('Error fetching user role:', error);
+      console.error('Error verifying session:', error);
+      localStorage.removeItem(STORAGE_KEY);
       setAuthState(prev => ({ ...prev, isLoading: false }));
     }
   };
 
-  const login = async (email: string, password: string) => {
-    const { error } = await supabase.auth.signInWithPassword({
-      email,
-      password,
+  const login = async (username: string, password: string) => {
+    // Hash the password the same way it was stored
+    const passwordHash = btoa(password);
+    
+    // Verify credentials using the database function
+    const { data, error } = await supabase.rpc('verify_worker_password', {
+      p_username: username.toLowerCase(),
+      p_password_hash: passwordHash,
     });
-    if (error) throw error;
+
+    if (error) {
+      throw new Error('فشل في التحقق من بيانات الدخول');
+    }
+
+    if (!data || data.length === 0) {
+      throw new Error('اسم المستخدم أو كلمة المرور غير صحيحة');
+    }
+
+    const workerInfo = data[0];
+
+    // Fetch full worker data
+    const { data: workerData, error: workerError } = await supabase
+      .from('workers')
+      .select('*')
+      .eq('id', workerInfo.id)
+      .eq('is_active', true)
+      .maybeSingle();
+
+    if (workerError || !workerData) {
+      throw new Error('حسابك غير مفعل');
+    }
+
+    // Store session
+    const session: StoredSession = {
+      workerId: workerData.id,
+      username: workerData.username,
+      fullName: workerData.full_name,
+      role: workerData.role as AppRole,
+    };
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(session));
+
+    setWorkerId(workerData.id);
+    setAuthState({
+      user: workerData as Worker,
+      role: workerData.role as AppRole,
+      isLoading: false,
+      isAuthenticated: true,
+    });
   };
 
   const logout = async () => {
-    await supabase.auth.signOut();
+    localStorage.removeItem(STORAGE_KEY);
+    setWorkerId(null);
+    setAuthState({
+      user: null,
+      role: null,
+      isLoading: false,
+      isAuthenticated: false,
+    });
   };
 
   return (
