@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { PromoWithDetails, Worker, Product } from '@/types/database';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -6,10 +6,13 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { Users, Calendar, Loader2, FileSpreadsheet, Search, Printer, Package, Download } from 'lucide-react';
+import { Calendar } from '@/components/ui/calendar';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Users, Calendar as CalendarIcon, Loader2, FileSpreadsheet, Search, Printer, Package, Download } from 'lucide-react';
 import { format, startOfMonth, endOfMonth, subMonths } from 'date-fns';
 import { ar } from 'date-fns/locale';
 import { toast } from 'sonner';
+import { cn } from '@/lib/utils';
 import PromoPrintView from '@/components/print/PromoPrintView';
 
 const PromoTable: React.FC = () => {
@@ -18,11 +21,13 @@ const PromoTable: React.FC = () => {
   const [products, setProducts] = useState<Product[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [selectedWorker, setSelectedWorker] = useState<string>('all');
-  const [selectedMonth, setSelectedMonth] = useState<string>('current');
+  const [dateFilterType, setDateFilterType] = useState<string>('current');
+  const [startDate, setStartDate] = useState<Date | undefined>(undefined);
+  const [endDate, setEndDate] = useState<Date | undefined>(undefined);
   const [selectedProduct, setSelectedProduct] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [productSearchQuery, setProductSearchQuery] = useState('');
-  const printRef = useRef<HTMLDivElement>(null);
+  const [isPrintVisible, setIsPrintVisible] = useState(false);
 
   useEffect(() => {
     fetchData();
@@ -68,9 +73,14 @@ const PromoTable: React.FC = () => {
 
   const getDateRange = () => {
     const now = new Date();
-    if (selectedMonth === 'current') {
+    if (dateFilterType === 'custom' && startDate && endDate) {
+      // Set end date to end of day
+      const endOfDay = new Date(endDate);
+      endOfDay.setHours(23, 59, 59, 999);
+      return { start: startDate, end: endOfDay };
+    } else if (dateFilterType === 'current') {
       return { start: startOfMonth(now), end: endOfMonth(now) };
-    } else if (selectedMonth === 'last') {
+    } else if (dateFilterType === 'last') {
       const lastMonth = subMonths(now, 1);
       return { start: startOfMonth(lastMonth), end: endOfMonth(lastMonth) };
     }
@@ -98,7 +108,7 @@ const PromoTable: React.FC = () => {
       
       return inDateRange && matchesWorker && matchesProduct && matchesSearch;
     });
-  }, [promos, selectedWorker, selectedMonth, selectedProduct, searchQuery]);
+  }, [promos, selectedWorker, dateFilterType, startDate, endDate, selectedProduct, searchQuery]);
 
   // Filter products for dropdown based on search
   const filteredProducts = useMemo(() => {
@@ -114,26 +124,26 @@ const PromoTable: React.FC = () => {
   };
 
   const getDateRangeText = () => {
-    if (selectedMonth === 'current') return 'الشهر الحالي';
-    if (selectedMonth === 'last') return 'الشهر الماضي';
+    if (dateFilterType === 'custom' && startDate && endDate) {
+      return `${format(startDate, 'dd/MM/yyyy')} - ${format(endDate, 'dd/MM/yyyy')}`;
+    }
+    if (dateFilterType === 'current') return 'الشهر الحالي';
+    if (dateFilterType === 'last') return 'الشهر الماضي';
     return 'كل الفترات';
   };
 
   const handlePrint = () => {
-    if (printRef.current) {
-      // Show print content
-      printRef.current.style.display = 'block';
-      
-      // Trigger print
+    setIsPrintVisible(true);
+    
+    // Give time for portal to render
+    setTimeout(() => {
       window.print();
       
-      // Hide print content after printing
+      // Hide after print dialog closes
       setTimeout(() => {
-        if (printRef.current) {
-          printRef.current.style.display = 'none';
-        }
-      }, 100);
-    }
+        setIsPrintVisible(false);
+      }, 500);
+    }, 100);
   };
 
   const handleExportCSV = () => {
@@ -196,10 +206,10 @@ const PromoTable: React.FC = () => {
     <div className="p-4 space-y-4">
       {/* Print View (hidden, shown only during print) */}
       <PromoPrintView
-        ref={printRef}
         promos={filteredPromos}
         workerName={getWorkerName()}
         dateRange={getDateRangeText()}
+        isVisible={isPrintVisible}
       />
 
       <div className="flex items-center justify-between no-print">
@@ -242,17 +252,79 @@ const PromoTable: React.FC = () => {
 
       {/* Filters */}
       <div className="flex flex-wrap gap-2 no-print">
-        <Select value={selectedMonth} onValueChange={setSelectedMonth}>
+        {/* Date Filter Type */}
+        <Select value={dateFilterType} onValueChange={(value) => {
+          setDateFilterType(value);
+          if (value !== 'custom') {
+            setStartDate(undefined);
+            setEndDate(undefined);
+          }
+        }}>
           <SelectTrigger className="flex-1 min-w-[140px]">
-            <Calendar className="w-4 h-4 ml-2" />
+            <CalendarIcon className="w-4 h-4 ml-2" />
             <SelectValue />
           </SelectTrigger>
           <SelectContent className="bg-popover z-50">
             <SelectItem value="current">الشهر الحالي</SelectItem>
             <SelectItem value="last">الشهر الماضي</SelectItem>
+            <SelectItem value="custom">نطاق مخصص</SelectItem>
             <SelectItem value="all">الكل</SelectItem>
           </SelectContent>
         </Select>
+
+        {/* Custom Date Range Pickers */}
+        {dateFilterType === 'custom' && (
+          <>
+            <Popover>
+              <PopoverTrigger asChild>
+                <Button
+                  variant="outline"
+                  className={cn(
+                    "flex-1 min-w-[130px] justify-start text-right font-normal",
+                    !startDate && "text-muted-foreground"
+                  )}
+                >
+                  <CalendarIcon className="ml-2 h-4 w-4" />
+                  {startDate ? format(startDate, "dd/MM/yyyy") : "من تاريخ"}
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-auto p-0 bg-popover z-50" align="start">
+                <Calendar
+                  mode="single"
+                  selected={startDate}
+                  onSelect={setStartDate}
+                  initialFocus
+                  className={cn("p-3 pointer-events-auto")}
+                />
+              </PopoverContent>
+            </Popover>
+
+            <Popover>
+              <PopoverTrigger asChild>
+                <Button
+                  variant="outline"
+                  className={cn(
+                    "flex-1 min-w-[130px] justify-start text-right font-normal",
+                    !endDate && "text-muted-foreground"
+                  )}
+                >
+                  <CalendarIcon className="ml-2 h-4 w-4" />
+                  {endDate ? format(endDate, "dd/MM/yyyy") : "إلى تاريخ"}
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-auto p-0 bg-popover z-50" align="start">
+                <Calendar
+                  mode="single"
+                  selected={endDate}
+                  onSelect={setEndDate}
+                  disabled={(date) => startDate ? date < startDate : false}
+                  initialFocus
+                  className={cn("p-3 pointer-events-auto")}
+                />
+              </PopoverContent>
+            </Popover>
+          </>
+        )}
 
         <Select value={selectedWorker} onValueChange={setSelectedWorker}>
           <SelectTrigger className="flex-1 min-w-[140px]">

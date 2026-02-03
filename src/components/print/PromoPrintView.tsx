@@ -1,17 +1,20 @@
-import React, { forwardRef } from 'react';
+import React, { forwardRef, useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { PromoWithDetails } from '@/types/database';
 import { format } from 'date-fns';
-import { ar } from 'date-fns/locale';
 
 interface PromoPrintViewProps {
   promos: PromoWithDetails[];
   title?: string;
   workerName?: string;
   dateRange?: string;
+  isVisible?: boolean;
 }
 
 const PromoPrintView = forwardRef<HTMLDivElement, PromoPrintViewProps>(
-  ({ promos, title = 'سجل البرومو', workerName, dateRange }, ref) => {
+  ({ promos, title = 'سجل البرومو', workerName, dateRange, isVisible = false }, ref) => {
+    const [container, setContainer] = useState<HTMLDivElement | null>(null);
+    
     const totalVente = promos.reduce((sum, p) => sum + p.vente_quantity, 0);
     const totalGratuite = promos.reduce((sum, p) => sum + p.gratuite_quantity, 0);
 
@@ -19,9 +22,25 @@ const PromoPrintView = forwardRef<HTMLDivElement, PromoPrintViewProps>(
     const minRows = 20;
     const emptyRowsCount = Math.max(0, minRows - promos.length);
 
-    // This component is rendered directly in body for printing
-    return (
-      <div ref={ref} className="print-container" dir="rtl" style={{ display: 'none' }}>
+    useEffect(() => {
+      // Create container directly in body for printing
+      const div = document.createElement('div');
+      div.id = 'print-portal';
+      document.body.appendChild(div);
+      setContainer(div);
+      
+      return () => {
+        document.body.removeChild(div);
+      };
+    }, []);
+
+    const content = (
+      <div 
+        ref={ref} 
+        className="print-container" 
+        dir="rtl" 
+        style={{ display: isVisible ? 'block' : 'none' }}
+      >
         {/* Header - Title */}
         <div className="print-title-header">
           <h1>{title}</h1>
@@ -96,6 +115,10 @@ const PromoPrintView = forwardRef<HTMLDivElement, PromoPrintViewProps>(
         </div>
       </div>
     );
+
+    // Render directly into body using portal
+    if (!container) return null;
+    return createPortal(content, container);
   }
 );
 
