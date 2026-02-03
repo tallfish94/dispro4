@@ -32,7 +32,7 @@ const Branches: React.FC = () => {
   const [name, setName] = useState('');
   const [wilaya, setWilaya] = useState(DEFAULT_WILAYA);
   const [address, setAddress] = useState('');
-  const [adminId, setAdminId] = useState<string>('');
+  const [adminId, setAdminId] = useState<string>('none');
   const [isSaving, setIsSaving] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
 
@@ -70,7 +70,7 @@ const Branches: React.FC = () => {
     setName('');
     setWilaya(DEFAULT_WILAYA);
     setAddress('');
-    setAdminId('');
+    setAdminId('none');
   };
 
   const handleAddBranch = async (e: React.FormEvent) => {
@@ -87,13 +87,13 @@ const Branches: React.FC = () => {
         name: name.trim(),
         wilaya: wilaya,
         address: address.trim() || null,
-        admin_id: adminId || null,
+        admin_id: adminId && adminId !== 'none' ? adminId : null,
       }).select().single();
 
       if (error) throw error;
 
       // If admin is selected, update their branch_id to the new branch
-      if (adminId && newBranch) {
+      if (adminId && adminId !== 'none' && newBranch) {
         await supabase.from('workers').update({ branch_id: newBranch.id }).eq('id', adminId);
       }
 
@@ -125,14 +125,14 @@ const Branches: React.FC = () => {
           name: name.trim(),
           wilaya: wilaya,
           address: address.trim() || null,
-          admin_id: adminId || null,
+          admin_id: adminId && adminId !== 'none' ? adminId : null,
         })
         .eq('id', editingBranch.id);
 
       if (error) throw error;
 
       // Update admin's branch_id if changed
-      if (adminId) {
+      if (adminId && adminId !== 'none') {
         await supabase.from('workers').update({ branch_id: editingBranch.id }).eq('id', adminId);
       }
 
@@ -154,7 +154,7 @@ const Branches: React.FC = () => {
     setName(branch.name);
     setWilaya(branch.wilaya);
     setAddress(branch.address || '');
-    setAdminId(branch.admin_id || '');
+    setAdminId(branch.admin_id || 'none');
     setShowEditDialog(true);
   };
 
@@ -267,7 +267,7 @@ const Branches: React.FC = () => {
                     <SelectValue placeholder={t('branches.select_admin')} />
                   </SelectTrigger>
                   <SelectContent className="bg-popover z-50 max-h-60">
-                    <SelectItem value="">{t('branches.no_admin')}</SelectItem>
+                    <SelectItem value="none">{t('branches.no_admin')}</SelectItem>
                     {workers.map((w) => (
                       <SelectItem key={w.id} value={w.id}>
                         {w.full_name} (@{w.username})
@@ -425,7 +425,7 @@ const Branches: React.FC = () => {
                   <SelectValue placeholder={t('branches.select_admin')} />
                 </SelectTrigger>
                 <SelectContent className="bg-popover z-50 max-h-60">
-                  <SelectItem value="">{t('branches.no_admin')}</SelectItem>
+                  <SelectItem value="none">{t('branches.no_admin')}</SelectItem>
                   {workers.map((w) => (
                     <SelectItem key={w.id} value={w.id}>
                       {w.full_name} (@{w.username})
