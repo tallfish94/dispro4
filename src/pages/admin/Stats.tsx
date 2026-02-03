@@ -7,6 +7,12 @@ import { Package, Users, TrendingUp, Loader2, Calendar, Building2 } from 'lucide
 import { format, startOfMonth, endOfMonth, subMonths } from 'date-fns';
 import { ar } from 'date-fns/locale';
 import { toast } from 'sonner';
+import { 
+  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer,
+  PieChart, Pie, Cell
+} from 'recharts';
+
+const CHART_COLORS = ['hsl(var(--primary))', 'hsl(142, 76%, 36%)', 'hsl(var(--secondary))', 'hsl(47, 96%, 53%)', 'hsl(280, 87%, 65%)'];
 
 const Stats: React.FC = () => {
   const [promos, setPromos] = useState<PromoWithDetails[]>([]);
@@ -116,6 +122,28 @@ const Stats: React.FC = () => {
     return acc;
   }, {} as Record<string, { vente: number; gratuite: number; count: number }>);
 
+  // Prepare chart data for workers
+  const workerChartData = useMemo(() => {
+    return workerStats
+      .filter(ws => ws.totalVente > 0 || ws.totalGratuite > 0)
+      .slice(0, 6) // Top 6 workers
+      .map(ws => ({
+        name: ws.worker.full_name.split(' ')[0], // First name only for chart
+        مبيعات: ws.totalVente,
+        مجاني: ws.totalGratuite,
+      }));
+  }, [workerStats]);
+
+  // Prepare chart data for products (pie chart)
+  const productChartData = useMemo(() => {
+    return Object.entries(productStats).map(([name, stats]) => ({
+      name,
+      value: stats.vente + stats.gratuite,
+      vente: stats.vente,
+      gratuite: stats.gratuite,
+    }));
+  }, [productStats]);
+
   if (isLoading) {
     return (
       <div className="flex items-center justify-center py-20">
@@ -204,10 +232,90 @@ const Stats: React.FC = () => {
         </Card>
       </div>
 
-      {/* Worker Stats */}
+      {/* Worker Performance Chart */}
+      {workerChartData.length > 0 && (
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-lg">📊 أداء العمال</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="h-64">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={workerChartData} layout="vertical" margin={{ top: 5, right: 20, left: 40, bottom: 5 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                  <XAxis type="number" stroke="hsl(var(--muted-foreground))" fontSize={12} />
+                  <YAxis 
+                    dataKey="name" 
+                    type="category" 
+                    stroke="hsl(var(--muted-foreground))" 
+                    fontSize={12}
+                    width={60}
+                  />
+                  <Tooltip 
+                    contentStyle={{ 
+                      backgroundColor: 'hsl(var(--popover))', 
+                      border: '1px solid hsl(var(--border))',
+                      borderRadius: '8px',
+                      direction: 'rtl'
+                    }} 
+                  />
+                  <Legend wrapperStyle={{ direction: 'rtl' }} />
+                  <Bar dataKey="مبيعات" fill="hsl(var(--primary))" radius={[0, 4, 4, 0]} />
+                  <Bar dataKey="مجاني" fill="hsl(142, 76%, 36%)" radius={[0, 4, 4, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Product Distribution Chart */}
+      {productChartData.length > 0 && (
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-lg">🥧 توزيع المنتجات</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="h-64">
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie
+                    data={productChartData}
+                    cx="50%"
+                    cy="50%"
+                    labelLine={false}
+                    label={({ name, percent }) => `${name} (${(percent * 100).toFixed(0)}%)`}
+                    outerRadius={80}
+                    fill="#8884d8"
+                    dataKey="value"
+                  >
+                    {productChartData.map((entry, index) => (
+                      <Cell key={`cell-${index}`} fill={CHART_COLORS[index % CHART_COLORS.length]} />
+                    ))}
+                  </Pie>
+                  <Tooltip 
+                    contentStyle={{ 
+                      backgroundColor: 'hsl(var(--popover))', 
+                      border: '1px solid hsl(var(--border))',
+                      borderRadius: '8px',
+                      direction: 'rtl'
+                    }}
+                    formatter={(value, name, props) => [
+                      `${props.payload.vente} مبيعات + ${props.payload.gratuite} مجاني`,
+                      props.payload.name
+                    ]}
+                  />
+                </PieChart>
+              </ResponsiveContainer>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Worker Stats List */}
       <Card>
         <CardHeader className="pb-2">
-          <CardTitle className="text-lg">أداء العمال</CardTitle>
+          <CardTitle className="text-lg">قائمة العمال</CardTitle>
         </CardHeader>
         <CardContent className="space-y-3">
           {workerStats.map(({ worker, totalVente, totalGratuite, totalPromos }) => (
@@ -240,10 +348,10 @@ const Stats: React.FC = () => {
         </CardContent>
       </Card>
 
-      {/* Product Stats */}
+      {/* Product Stats List */}
       <Card>
         <CardHeader className="pb-2">
-          <CardTitle className="text-lg">المنتجات</CardTitle>
+          <CardTitle className="text-lg">قائمة المنتجات</CardTitle>
         </CardHeader>
         <CardContent className="space-y-2">
           {Object.entries(productStats).map(([name, stats]) => (
