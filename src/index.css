@@ -178,9 +178,9 @@
     print-color-adjust: exact !important;
   }
 
-  /* Hide everything by default */
-  body > * {
-    display: none !important;
+  /* Hide everything by default (without removing layout flow) */
+  body * {
+    visibility: hidden !important;
   }
 
   body {
@@ -207,10 +207,8 @@
 
   .print-container {
     display: block !important;
-    position: absolute !important;
-    top: 0 !important;
-    left: 0 !important;
-    right: 0 !important;
+    position: fixed !important;
+    inset: 0 !important;
     width: 100% !important;
     z-index: 99999 !important;
     font-family: 'Cairo', 'Traditional Arabic', 'Arial', sans-serif;
