@@ -1,19 +1,19 @@
 import React, { useState, useEffect } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { Switch } from '@/components/ui/switch';
-import { Plus, Minus, User, Package, Loader2, Gift, Trash2 } from 'lucide-react';
+import { Plus, Minus, User, Package, Loader2, Gift } from 'lucide-react';
 import { Product, Customer } from '@/types/database';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { toast } from 'sonner';
 import AddCustomerDialog from './AddCustomerDialog';
+
 interface AddPromoDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -39,8 +39,6 @@ const AddPromoDialog: React.FC<AddPromoDialogProps> = ({
   const [isLoading, setIsLoading] = useState(false);
   const [isLoadingCustomers, setIsLoadingCustomers] = useState(true);
   const [showAddCustomer, setShowAddCustomer] = useState(false);
-  const [customerToDelete, setCustomerToDelete] = useState<Customer | null>(null);
-  const [isDeleting, setIsDeleting] = useState(false);
 
   const isAdmin = role === 'admin';
 
@@ -120,38 +118,6 @@ const AddPromoDialog: React.FC<AddPromoDialogProps> = ({
     setShowAddCustomer(false);
   };
 
-  const handleDeleteCustomer = async () => {
-    if (!customerToDelete) return;
-    
-    setIsDeleting(true);
-    try {
-      const { error } = await supabase
-        .from('customers')
-        .delete()
-        .eq('id', customerToDelete.id);
-
-      if (error) throw error;
-
-      toast.success('تم حذف العميل بنجاح');
-      setCustomers(prev => prev.filter(c => c.id !== customerToDelete.id));
-      if (selectedCustomerId === customerToDelete.id) {
-        setSelectedCustomerId('');
-      }
-      setCustomerToDelete(null);
-    } catch (error: any) {
-      console.error('Error deleting customer:', error);
-      if (error.message?.includes('violates foreign key constraint')) {
-        toast.error('لا يمكن حذف العميل لأنه مرتبط ببرومو');
-      } else {
-        toast.error(error.message || 'فشل حذف العميل');
-      }
-    } finally {
-      setIsDeleting(false);
-    }
-  };
-
-  const selectedCustomer = customers.find(c => c.id === selectedCustomerId);
-
   return (
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
@@ -197,17 +163,6 @@ const AddPromoDialog: React.FC<AddPromoDialogProps> = ({
                   >
                     <Plus className="w-4 h-4" />
                   </Button>
-                  {selectedCustomerId && (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="icon"
-                      onClick={() => setCustomerToDelete(selectedCustomer || null)}
-                      className="shrink-0 text-destructive hover:text-destructive hover:bg-destructive/10"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </Button>
-                  )}
                 </div>
               )}
             </div>
@@ -341,35 +296,6 @@ const AddPromoDialog: React.FC<AddPromoDialogProps> = ({
         onOpenChange={setShowAddCustomer}
         onSuccess={handleCustomerAdded}
       />
-
-      {/* Delete Customer Confirmation */}
-      <AlertDialog open={!!customerToDelete} onOpenChange={(open) => !open && setCustomerToDelete(null)}>
-        <AlertDialogContent dir="rtl">
-          <AlertDialogHeader>
-            <AlertDialogTitle>تأكيد حذف العميل</AlertDialogTitle>
-            <AlertDialogDescription>
-              هل أنت متأكد من حذف العميل "{customerToDelete?.name}"؟ لا يمكن التراجع عن هذا الإجراء.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter className="flex gap-2">
-            <AlertDialogCancel>إلغاء</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={handleDeleteCustomer}
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-              disabled={isDeleting}
-            >
-              {isDeleting ? (
-                <>
-                  <Loader2 className="w-4 h-4 ml-2 animate-spin" />
-                  جاري الحذف...
-                </>
-              ) : (
-                'حذف'
-              )}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </>
   );
 };
