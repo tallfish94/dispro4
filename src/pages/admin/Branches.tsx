@@ -44,7 +44,7 @@ const Branches: React.FC = () => {
     try {
       const [branchesRes, workersRes] = await Promise.all([
         supabase.from('branches').select('*').order('created_at', { ascending: false }),
-        supabase.from('workers').select('*').eq('is_active', true).order('full_name')
+        supabase.from('workers_safe').select('*').eq('is_active', true).order('full_name')
       ]);
 
       if (branchesRes.error) throw branchesRes.error;

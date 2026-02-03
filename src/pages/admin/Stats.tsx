@@ -32,7 +32,7 @@ const Stats: React.FC = () => {
           `)
           .order('promo_date', { ascending: false }),
         supabase
-          .from('workers')
+          .from('workers_safe')
           .select('*')
           .eq('role', 'worker'),
       ]);
