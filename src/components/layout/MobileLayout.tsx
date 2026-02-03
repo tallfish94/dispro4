@@ -1,10 +1,16 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Home, Users, Package, BarChart3, Settings, LogOut, FileSpreadsheet, UserCheck, Building2 } from 'lucide-react';
+import { Home, Users, Package, BarChart3, Settings, LogOut, FileSpreadsheet, UserCheck, Building2, MoreHorizontal, X } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { cn } from '@/lib/utils';
 import icon from '@/assets/icon.png';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 
 interface MobileLayoutProps {
   children: React.ReactNode;
@@ -20,18 +26,25 @@ const MobileLayout: React.FC<MobileLayoutProps> = ({ children }) => {
     { path: '/my-promos', icon: BarChart3, label: t('nav.my_promos') },
   ];
 
-  const adminNavItems = [
+  // Main nav items shown directly (max 4 for mobile)
+  const adminMainNavItems = [
     { path: '/', icon: Home, label: t('nav.home') },
     { path: '/promo-table', icon: FileSpreadsheet, label: t('nav.table') },
+    { path: '/stats', icon: BarChart3, label: t('nav.stats') },
+  ];
+
+  // More menu items
+  const adminMoreNavItems = [
     { path: '/branches', icon: Building2, label: t('nav.branches') },
     { path: '/customers', icon: UserCheck, label: t('nav.customers') },
     { path: '/workers', icon: Users, label: t('nav.workers') },
     { path: '/products', icon: Package, label: t('nav.products') },
-    { path: '/stats', icon: BarChart3, label: t('nav.stats') },
     { path: '/settings', icon: Settings, label: t('nav.settings') },
   ];
 
-  const navItems = role === 'admin' ? adminNavItems : workerNavItems;
+  const mainNavItems = role === 'admin' ? adminMainNavItems : workerNavItems;
+  const moreNavItems = role === 'admin' ? adminMoreNavItems : [];
+  const isMoreActive = moreNavItems.some(item => location.pathname === item.path);
 
   return (
     <div className="min-h-screen bg-background flex flex-col" dir={dir}>
@@ -67,7 +80,7 @@ const MobileLayout: React.FC<MobileLayoutProps> = ({ children }) => {
       {/* Bottom Navigation */}
       <nav className="fixed bottom-0 left-0 right-0 bg-secondary border-t border-border safe-bottom z-50">
         <div className="flex items-center justify-around py-2">
-          {navItems.map((item) => {
+          {mainNavItems.map((item) => {
             const isActive = location.pathname === item.path;
             return (
               <Link
@@ -85,6 +98,44 @@ const MobileLayout: React.FC<MobileLayoutProps> = ({ children }) => {
               </Link>
             );
           })}
+          
+          {/* More Menu for Admin */}
+          {role === 'admin' && moreNavItems.length > 0 && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button
+                  className={cn(
+                    'flex flex-col items-center gap-1 px-4 py-2 rounded-lg transition-colors',
+                    isMoreActive
+                      ? 'text-primary bg-primary/10'
+                      : 'text-muted-foreground hover:text-foreground'
+                  )}
+                >
+                  <MoreHorizontal className="w-5 h-5" />
+                  <span className="text-xs font-medium">المزيد</span>
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" side="top" className="w-48 mb-2">
+                {moreNavItems.map((item) => {
+                  const isActive = location.pathname === item.path;
+                  return (
+                    <DropdownMenuItem key={item.path} asChild>
+                      <Link
+                        to={item.path}
+                        className={cn(
+                          'flex items-center gap-3 w-full cursor-pointer',
+                          isActive && 'text-primary font-semibold'
+                        )}
+                      >
+                        <item.icon className="w-4 h-4" />
+                        <span>{item.label}</span>
+                      </Link>
+                    </DropdownMenuItem>
+                  );
+                })}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
         </div>
       </nav>
     </div>
