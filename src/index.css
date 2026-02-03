@@ -178,43 +178,44 @@
     print-color-adjust: exact !important;
   }
 
-  /* Hide everything by default (without removing layout flow) */
-  body * {
-    visibility: hidden !important;
-  }
-
-  body {
+  /* Hide EVERYTHING first */
+  html, body {
+    margin: 0 !important;
+    padding: 0 !important;
     background: white !important;
-    margin: 0;
-    padding: 0;
   }
 
-  .no-print,
-  nav,
-  header,
-  footer,
-  aside,
-  .fixed,
-  .sticky {
+  body > *:not(.print-container) {
+    display: none !important;
+    visibility: hidden !important;
+    height: 0 !important;
+    width: 0 !important;
+    overflow: hidden !important;
+  }
+
+  .no-print {
     display: none !important;
   }
 
-  /* Only show print container */
-  .print-container,
-  .print-container * {
-    visibility: visible !important;
-  }
-
+  /* Show ONLY print container */
   .print-container {
     display: block !important;
-    position: fixed !important;
-    inset: 0 !important;
+    visibility: visible !important;
+    position: static !important;
     width: 100% !important;
-    z-index: 99999 !important;
+    height: auto !important;
+    overflow: visible !important;
     font-family: 'Cairo', 'Traditional Arabic', 'Arial', sans-serif;
     font-size: 11pt;
-    color: #000;
-    background: white;
+    color: #000 !important;
+    background: white !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+
+  .print-container * {
+    visibility: visible !important;
+    color: #000 !important;
   }
 
   .print-title-header {
@@ -233,7 +234,7 @@
 
   .print-title-header p {
     font-size: 10pt;
-    color: #333;
+    color: #333 !important;
     margin: 0;
   }
 
@@ -311,6 +312,6 @@
     padding-top: 5px;
     border-top: 1px solid #999;
     font-size: 8pt;
-    color: #666;
+    color: #666 !important;
   }
 }

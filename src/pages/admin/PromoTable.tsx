@@ -1,12 +1,12 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { supabase } from '@/integrations/supabase/client';
-import { PromoWithDetails, Worker } from '@/types/database';
+import { PromoWithDetails, Worker, Product } from '@/types/database';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { Users, Calendar, Loader2, FileSpreadsheet, Search, Printer } from 'lucide-react';
+import { Users, Calendar, Loader2, FileSpreadsheet, Search, Printer, Package, Download } from 'lucide-react';
 import { format, startOfMonth, endOfMonth, subMonths } from 'date-fns';
 import { ar } from 'date-fns/locale';
 import { toast } from 'sonner';
@@ -15,10 +15,13 @@ import PromoPrintView from '@/components/print/PromoPrintView';
 const PromoTable: React.FC = () => {
   const [promos, setPromos] = useState<PromoWithDetails[]>([]);
   const [workers, setWorkers] = useState<Worker[]>([]);
+  const [products, setProducts] = useState<Product[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [selectedWorker, setSelectedWorker] = useState<string>('all');
   const [selectedMonth, setSelectedMonth] = useState<string>('current');
+  const [selectedProduct, setSelectedProduct] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState('');
+  const [productSearchQuery, setProductSearchQuery] = useState('');
   const printRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -27,7 +30,7 @@ const PromoTable: React.FC = () => {
 
   const fetchData = async () => {
     try {
-      const [promosRes, workersRes] = await Promise.all([
+      const [promosRes, workersRes, productsRes] = await Promise.all([
         supabase
           .from('promos')
           .select(`
@@ -41,13 +44,20 @@ const PromoTable: React.FC = () => {
           .from('workers_safe')
           .select('*')
           .eq('role', 'worker'),
+        supabase
+          .from('products')
+          .select('*')
+          .eq('is_active', true)
+          .order('name'),
       ]);
 
       if (promosRes.error) throw promosRes.error;
       if (workersRes.error) throw workersRes.error;
+      if (productsRes.error) throw productsRes.error;
 
       setPromos(promosRes.data as PromoWithDetails[] || []);
       setWorkers(workersRes.data || []);
+      setProducts(productsRes.data || []);
     } catch (error) {
       console.error('Error fetching data:', error);
       toast.error('فشل تحميل البيانات');
@@ -74,6 +84,7 @@ const PromoTable: React.FC = () => {
       const promoDate = new Date(promo.promo_date);
       const inDateRange = promoDate >= start && promoDate <= end;
       const matchesWorker = selectedWorker === 'all' || promo.worker_id === selectedWorker;
+      const matchesProduct = selectedProduct === 'all' || promo.product_id === selectedProduct;
       
       // Search filter
       const query = searchQuery.toLowerCase().trim();
@@ -85,9 +96,17 @@ const PromoTable: React.FC = () => {
         promo.product?.name?.toLowerCase().includes(query) ||
         promo.worker?.full_name?.toLowerCase().includes(query);
       
-      return inDateRange && matchesWorker && matchesSearch;
+      return inDateRange && matchesWorker && matchesProduct && matchesSearch;
     });
-  }, [promos, selectedWorker, selectedMonth, searchQuery]);
+  }, [promos, selectedWorker, selectedMonth, selectedProduct, searchQuery]);
+
+  // Filter products for dropdown based on search
+  const filteredProducts = useMemo(() => {
+    if (!productSearchQuery.trim()) return products;
+    return products.filter(p => 
+      p.name.toLowerCase().includes(productSearchQuery.toLowerCase())
+    );
+  }, [products, productSearchQuery]);
 
   const getWorkerName = () => {
     if (selectedWorker === 'all') return 'جميع العمال';
@@ -117,6 +136,54 @@ const PromoTable: React.FC = () => {
     }
   };
 
+  const handleExportCSV = () => {
+    if (filteredPromos.length === 0) {
+      toast.error('لا توجد بيانات للتصدير');
+      return;
+    }
+
+    // CSV headers
+    const headers = ['الرقم', 'الاسم', 'العنوان', 'الولاية', 'الهاتف', 'المنتج', 'مبيعات', 'مجاني', 'العامل', 'التاريخ'];
+    
+    // CSV rows
+    const rows = filteredPromos.map((promo, index) => [
+      index + 1,
+      promo.customer?.name || '',
+      promo.customer?.address || '',
+      promo.customer?.wilaya || '',
+      promo.customer?.phone || '',
+      promo.product?.name || '',
+      promo.vente_quantity,
+      promo.gratuite_quantity,
+      promo.worker?.full_name || '',
+      format(new Date(promo.promo_date), 'dd/MM/yyyy')
+    ]);
+
+    // Add totals row
+    const totalVente = filteredPromos.reduce((sum, p) => sum + p.vente_quantity, 0);
+    const totalGratuite = filteredPromos.reduce((sum, p) => sum + p.gratuite_quantity, 0);
+    rows.push(['', '', '', '', '', 'المجموع', totalVente, totalGratuite, '', '']);
+
+    // Convert to CSV string with BOM for Arabic support
+    const csvContent = '\uFEFF' + [
+      headers.join(','),
+      ...rows.map(row => row.map(cell => `"${cell}"`).join(','))
+    ].join('\n');
+
+    // Create and download file
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `promo_${format(new Date(), 'yyyy-MM-dd')}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+    
+    toast.success('تم تصدير الملف بنجاح');
+  };
+
   if (isLoading) {
     return (
       <div className="flex items-center justify-center py-20">
@@ -140,15 +207,26 @@ const PromoTable: React.FC = () => {
           <FileSpreadsheet className="w-6 h-6 text-primary" />
           <h2 className="text-xl font-bold">جدول البرومو</h2>
         </div>
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={handlePrint}
-          disabled={filteredPromos.length === 0}
-        >
-          <Printer className="w-4 h-4 ml-2" />
-          طباعة
-        </Button>
+        <div className="flex gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleExportCSV}
+            disabled={filteredPromos.length === 0}
+          >
+            <Download className="w-4 h-4 ml-2" />
+            تصدير CSV
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handlePrint}
+            disabled={filteredPromos.length === 0}
+          >
+            <Printer className="w-4 h-4 ml-2" />
+            طباعة
+          </Button>
+        </div>
       </div>
 
       {/* Search */}
@@ -163,9 +241,9 @@ const PromoTable: React.FC = () => {
       </div>
 
       {/* Filters */}
-      <div className="flex gap-2 no-print">
+      <div className="flex flex-wrap gap-2 no-print">
         <Select value={selectedMonth} onValueChange={setSelectedMonth}>
-          <SelectTrigger className="flex-1">
+          <SelectTrigger className="flex-1 min-w-[140px]">
             <Calendar className="w-4 h-4 ml-2" />
             <SelectValue />
           </SelectTrigger>
@@ -177,7 +255,7 @@ const PromoTable: React.FC = () => {
         </Select>
 
         <Select value={selectedWorker} onValueChange={setSelectedWorker}>
-          <SelectTrigger className="flex-1">
+          <SelectTrigger className="flex-1 min-w-[140px]">
             <Users className="w-4 h-4 ml-2" />
             <SelectValue />
           </SelectTrigger>
@@ -186,6 +264,34 @@ const PromoTable: React.FC = () => {
             {workers.map((worker) => (
               <SelectItem key={worker.id} value={worker.id}>
                 {worker.full_name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+
+        {/* Product Filter with Search */}
+        <Select value={selectedProduct} onValueChange={(value) => {
+          setSelectedProduct(value);
+          setProductSearchQuery('');
+        }}>
+          <SelectTrigger className="flex-1 min-w-[140px]">
+            <Package className="w-4 h-4 ml-2" />
+            <SelectValue placeholder="المنتج" />
+          </SelectTrigger>
+          <SelectContent className="bg-popover z-50">
+            <div className="p-2">
+              <Input
+                value={productSearchQuery}
+                onChange={(e) => setProductSearchQuery(e.target.value)}
+                placeholder="بحث عن منتج..."
+                className="h-8 text-sm"
+                onClick={(e) => e.stopPropagation()}
+              />
+            </div>
+            <SelectItem value="all">جميع المنتجات</SelectItem>
+            {filteredProducts.map((product) => (
+              <SelectItem key={product.id} value={product.id}>
+                {product.name}
               </SelectItem>
             ))}
           </SelectContent>
