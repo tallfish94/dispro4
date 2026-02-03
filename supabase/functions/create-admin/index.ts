@@ -22,7 +22,7 @@ serve(async (req) => {
       },
     });
 
-    const { username, password, fullName } = await req.json();
+    const { username, password, fullName, role = "admin" } = await req.json();
 
     if (!username || !password || !fullName) {
       return new Response(
@@ -30,6 +30,9 @@ serve(async (req) => {
         { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
+
+    // Validate role
+    const validRole = role === "worker" ? "worker" : "admin";
 
     const email = `${username.toLowerCase()}@aromaproma.local`;
 
@@ -63,7 +66,7 @@ serve(async (req) => {
         username: username.toLowerCase(),
         full_name: fullName,
         password_hash: passwordHash,
-        role: "admin",
+        role: validRole,
         is_active: true,
       })
       .select()
@@ -85,7 +88,7 @@ serve(async (req) => {
       .insert({
         user_id: authData.user.id,
         worker_id: workerData.id,
-        role: "admin",
+        role: validRole,
       });
 
     if (roleError) {
@@ -99,11 +102,12 @@ serve(async (req) => {
     return new Response(
       JSON.stringify({ 
         success: true, 
-        message: "Admin account created successfully",
+        message: `${validRole === 'admin' ? 'Admin' : 'Worker'} account created successfully`,
         user: {
           id: workerData.id,
           username: workerData.username,
           fullName: workerData.full_name,
+          role: validRole,
         }
       }),
       { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
