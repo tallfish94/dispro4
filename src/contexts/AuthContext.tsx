@@ -57,7 +57,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const verifyStoredSession = async (session: StoredSession) => {
     try {
       const { data: workerData, error } = await supabase
-        .from('workers')
+        .from('workers_safe')
         .select('*')
         .eq('id', session.workerId)
         .maybeSingle();
