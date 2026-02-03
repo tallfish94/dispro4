@@ -1,14 +1,17 @@
-// Update this page (the content is just a fallback if you fail to update the page)
+import React from 'react';
+import { useAuth } from '@/contexts/AuthContext';
+import WorkerHome from './WorkerHome';
+import Stats from './admin/Stats';
 
-const Index = () => {
-  return (
-    <div className="flex min-h-screen items-center justify-center bg-background">
-      <div className="text-center">
-        <h1 className="mb-4 text-4xl font-bold">Welcome to Your Blank App</h1>
-        <p className="text-xl text-muted-foreground">Start building your amazing project here!</p>
-      </div>
-    </div>
-  );
+const Index: React.FC = () => {
+  const { role } = useAuth();
+
+  // Admin sees stats overview, worker sees product grid
+  if (role === 'admin') {
+    return <Stats />;
+  }
+
+  return <WorkerHome />;
 };
 
 export default Index;
