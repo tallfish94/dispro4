@@ -1,14 +1,16 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { PromoWithDetails, Worker } from '@/types/database';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Input } from '@/components/ui/input';
-import { Users, Calendar, Loader2, FileSpreadsheet, Search } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Users, Calendar, Loader2, FileSpreadsheet, Search, Printer } from 'lucide-react';
 import { format, startOfMonth, endOfMonth, subMonths } from 'date-fns';
 import { ar } from 'date-fns/locale';
 import { toast } from 'sonner';
+import PromoPrintView from '@/components/print/PromoPrintView';
 
 const PromoTable: React.FC = () => {
   const [promos, setPromos] = useState<PromoWithDetails[]>([]);
@@ -17,6 +19,7 @@ const PromoTable: React.FC = () => {
   const [selectedWorker, setSelectedWorker] = useState<string>('all');
   const [selectedMonth, setSelectedMonth] = useState<string>('current');
   const [searchQuery, setSearchQuery] = useState('');
+  const printRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     fetchData();
@@ -86,6 +89,34 @@ const PromoTable: React.FC = () => {
     });
   }, [promos, selectedWorker, selectedMonth, searchQuery]);
 
+  const getWorkerName = () => {
+    if (selectedWorker === 'all') return 'جميع العمال';
+    return workers.find(w => w.id === selectedWorker)?.full_name || '';
+  };
+
+  const getDateRangeText = () => {
+    if (selectedMonth === 'current') return 'الشهر الحالي';
+    if (selectedMonth === 'last') return 'الشهر الماضي';
+    return 'كل الفترات';
+  };
+
+  const handlePrint = () => {
+    if (printRef.current) {
+      // Show print content
+      printRef.current.style.display = 'block';
+      
+      // Trigger print
+      window.print();
+      
+      // Hide print content after printing
+      setTimeout(() => {
+        if (printRef.current) {
+          printRef.current.style.display = 'none';
+        }
+      }, 100);
+    }
+  };
+
   if (isLoading) {
     return (
       <div className="flex items-center justify-center py-20">
@@ -96,13 +127,32 @@ const PromoTable: React.FC = () => {
 
   return (
     <div className="p-4 space-y-4">
-      <div className="flex items-center gap-2">
-        <FileSpreadsheet className="w-6 h-6 text-primary" />
-        <h2 className="text-xl font-bold">جدول البرومو</h2>
+      {/* Print View (hidden, shown only during print) */}
+      <PromoPrintView
+        ref={printRef}
+        promos={filteredPromos}
+        workerName={getWorkerName()}
+        dateRange={getDateRangeText()}
+      />
+
+      <div className="flex items-center justify-between no-print">
+        <div className="flex items-center gap-2">
+          <FileSpreadsheet className="w-6 h-6 text-primary" />
+          <h2 className="text-xl font-bold">جدول البرومو</h2>
+        </div>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={handlePrint}
+          disabled={filteredPromos.length === 0}
+        >
+          <Printer className="w-4 h-4 ml-2" />
+          طباعة
+        </Button>
       </div>
 
       {/* Search */}
-      <div className="relative">
+      <div className="relative no-print">
         <Search className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
         <Input
           value={searchQuery}
@@ -113,7 +163,7 @@ const PromoTable: React.FC = () => {
       </div>
 
       {/* Filters */}
-      <div className="flex gap-2">
+      <div className="flex gap-2 no-print">
         <Select value={selectedMonth} onValueChange={setSelectedMonth}>
           <SelectTrigger className="flex-1">
             <Calendar className="w-4 h-4 ml-2" />
@@ -143,7 +193,7 @@ const PromoTable: React.FC = () => {
       </div>
 
       {/* Summary */}
-      <Card className="bg-primary/5">
+      <Card className="bg-primary/5 no-print">
         <CardContent className="p-3">
           <div className="flex justify-between items-center">
             <span className="text-sm text-muted-foreground">إجمالي العمليات:</span>
@@ -155,13 +205,13 @@ const PromoTable: React.FC = () => {
           </div>
           <div className="flex justify-between items-center">
             <span className="text-sm text-muted-foreground">إجمالي المجاني:</span>
-            <span className="font-bold text-green-600">{filteredPromos.reduce((sum, p) => sum + p.gratuite_quantity, 0)}</span>
+            <span className="font-bold text-primary">{filteredPromos.reduce((sum, p) => sum + p.gratuite_quantity, 0)}</span>
           </div>
         </CardContent>
       </Card>
 
       {/* Table */}
-      <Card>
+      <Card className="no-print">
         <CardHeader className="pb-2">
           <CardTitle className="text-lg">سجل البرومو</CardTitle>
         </CardHeader>
@@ -197,7 +247,7 @@ const PromoTable: React.FC = () => {
                       </span>
                     </TableCell>
                     <TableCell className="text-center">
-                      <span className="bg-green-100 text-green-700 px-2 py-1 rounded font-bold">
+                      <span className="bg-accent/50 text-accent-foreground px-2 py-1 rounded font-bold">
                         {promo.gratuite_quantity}
                       </span>
                     </TableCell>
