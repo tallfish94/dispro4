@@ -2,6 +2,7 @@ import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { Home, Users, Package, BarChart3, Settings, LogOut, FileSpreadsheet, UserCheck } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
+import { useLanguage } from '@/contexts/LanguageContext';
 import { cn } from '@/lib/utils';
 import icon from '@/assets/icon.png';
 
@@ -11,27 +12,28 @@ interface MobileLayoutProps {
 
 const MobileLayout: React.FC<MobileLayoutProps> = ({ children }) => {
   const { role, user, logout } = useAuth();
+  const { t, dir } = useLanguage();
   const location = useLocation();
 
   const workerNavItems = [
-    { path: '/', icon: Home, label: 'الرئيسية' },
-    { path: '/my-promos', icon: BarChart3, label: 'عروضي' },
+    { path: '/', icon: Home, label: t('nav.home') },
+    { path: '/my-promos', icon: BarChart3, label: t('nav.my_promos') },
   ];
 
   const adminNavItems = [
-    { path: '/', icon: Home, label: 'الرئيسية' },
-    { path: '/promo-table', icon: FileSpreadsheet, label: 'الجدول' },
-    { path: '/customers', icon: UserCheck, label: 'العملاء' },
-    { path: '/workers', icon: Users, label: 'العمال' },
-    { path: '/products', icon: Package, label: 'المنتجات' },
-    { path: '/stats', icon: BarChart3, label: 'الإحصائيات' },
-    { path: '/settings', icon: Settings, label: 'الإعدادات' },
+    { path: '/', icon: Home, label: t('nav.home') },
+    { path: '/promo-table', icon: FileSpreadsheet, label: t('nav.table') },
+    { path: '/customers', icon: UserCheck, label: t('nav.customers') },
+    { path: '/workers', icon: Users, label: t('nav.workers') },
+    { path: '/products', icon: Package, label: t('nav.products') },
+    { path: '/stats', icon: BarChart3, label: t('nav.stats') },
+    { path: '/settings', icon: Settings, label: t('nav.settings') },
   ];
 
   const navItems = role === 'admin' ? adminNavItems : workerNavItems;
 
   return (
-    <div className="min-h-screen bg-background flex flex-col" dir="rtl">
+    <div className="min-h-screen bg-background flex flex-col" dir={dir}>
       {/* Header */}
       <header className="sticky top-0 z-50 bg-secondary text-secondary-foreground safe-top">
         <div className="flex items-center justify-between px-4 py-3">
@@ -42,14 +44,14 @@ const MobileLayout: React.FC<MobileLayoutProps> = ({ children }) => {
             <div>
               <h1 className="font-bold text-lg">Laser Food</h1>
               <p className="text-xs text-muted-foreground">
-                {user?.full_name || 'مدير النظام'}
+                {user?.full_name || t('workers.role_admin')}
               </p>
             </div>
           </div>
           <button
             onClick={logout}
             className="p-2 rounded-lg hover:bg-accent transition-colors"
-            aria-label="تسجيل الخروج"
+            aria-label={t('auth.logout')}
           >
             <LogOut className="w-5 h-5" />
           </button>

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
+import { useLanguage } from '@/contexts/LanguageContext';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -10,6 +11,7 @@ import logo from '@/assets/logo.png';
 
 const LoginForm: React.FC = () => {
   const { login } = useAuth();
+  const { t, dir } = useLanguage();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -19,66 +21,65 @@ const LoginForm: React.FC = () => {
     e.preventDefault();
     
     if (!username.trim() || !password.trim()) {
-      toast.error('الرجاء إدخال اسم المستخدم وكلمة المرور');
+      toast.error(t('auth.fill_all_fields'));
       return;
     }
 
     setIsLoading(true);
     try {
       await login(username.trim(), password);
-      toast.success('تم تسجيل الدخول بنجاح');
+      toast.success(t('auth.login') + ' ✓');
     } catch (error: any) {
       console.error('Login error:', error);
-      toast.error(error.message || 'فشل تسجيل الدخول');
+      toast.error(error.message || t('auth.invalid_credentials'));
     } finally {
       setIsLoading(false);
     }
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-4 bg-secondary" dir="rtl">
+    <div className="min-h-screen flex items-center justify-center p-4 bg-secondary" dir={dir}>
       <Card className="w-full max-w-sm glass-card">
         <CardHeader className="text-center space-y-4">
           <div className="mx-auto w-28 h-28">
             <img src={logo} alt="Laser Food Logo" className="w-full h-full object-contain" />
           </div>
           <div>
-            <CardTitle className="text-2xl font-bold">Laser Food</CardTitle>
-            <CardDescription>نظام إدارة العروض الترويجية</CardDescription>
+            <CardTitle className="text-2xl font-bold">{t('app.name')}</CardTitle>
+            <CardDescription>{t('app.description')}</CardDescription>
           </div>
         </CardHeader>
         <CardContent>
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="email">اسم المستخدم</Label>
+              <Label htmlFor="email">{t('auth.username')}</Label>
               <Input
                 id="username"
                 type="text"
-                placeholder="أدخل اسم المستخدم"
+                placeholder={t('auth.enter_username')}
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
-                className="text-right"
                 autoComplete="username"
                 disabled={isLoading}
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="password">كلمة المرور</Label>
+              <Label htmlFor="password">{t('auth.password')}</Label>
               <div className="relative">
                 <Input
                   id="password"
                   type={showPassword ? 'text' : 'password'}
-                  placeholder="أدخل كلمة المرور"
+                  placeholder={t('auth.enter_password')}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="text-right pl-10"
+                  className="ps-10"
                   autoComplete="current-password"
                   disabled={isLoading}
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                  className="absolute start-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
                 >
                   {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
@@ -92,11 +93,11 @@ const LoginForm: React.FC = () => {
             >
               {isLoading ? (
                 <>
-                  <Loader2 className="w-4 h-4 ml-2 animate-spin" />
-                  جاري تسجيل الدخول...
+                  <Loader2 className="w-4 h-4 ms-2 animate-spin" />
+                  {t('auth.logging_in')}
                 </>
               ) : (
-                'تسجيل الدخول'
+                t('auth.login')
               )}
             </Button>
           </form>

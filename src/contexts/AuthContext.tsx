@@ -114,7 +114,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       .maybeSingle();
 
     if (workerError || !workerData) {
-      throw new Error('حسابك غير مفعل');
+      throw new Error('حسابك غير مفعل. يرجى التواصل مع المدير لتفعيله.');
     }
 
     // Store session
