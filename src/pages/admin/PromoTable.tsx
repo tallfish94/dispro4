@@ -6,6 +6,14 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
+import {
+  Pagination,
+  PaginationContent,
+  PaginationItem,
+  PaginationLink,
+  PaginationNext,
+  PaginationPrevious,
+} from '@/components/ui/pagination';
 import { Calendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Users, Calendar as CalendarIcon, Loader2, FileSpreadsheet, Search, Printer, Package, Download } from 'lucide-react';
@@ -28,6 +36,8 @@ const PromoTable: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [productSearchQuery, setProductSearchQuery] = useState('');
   const [isPrintVisible, setIsPrintVisible] = useState(false);
+  const [currentPage, setCurrentPage] = useState(1);
+  const pageSize = 20;
 
   useEffect(() => {
     fetchData();
@@ -109,6 +119,21 @@ const PromoTable: React.FC = () => {
       return inDateRange && matchesWorker && matchesProduct && matchesSearch;
     });
   }, [promos, selectedWorker, dateFilterType, startDate, endDate, selectedProduct, searchQuery]);
+
+  // Reset pagination when filters change
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [selectedWorker, dateFilterType, startDate, endDate, selectedProduct, searchQuery]);
+
+  const totalPages = useMemo(() => {
+    return Math.max(1, Math.ceil(filteredPromos.length / pageSize));
+  }, [filteredPromos.length]);
+
+  const paginatedPromos = useMemo(() => {
+    const safePage = Math.min(Math.max(1, currentPage), totalPages);
+    const startIndex = (safePage - 1) * pageSize;
+    return filteredPromos.slice(startIndex, startIndex + pageSize);
+  }, [filteredPromos, currentPage, totalPages]);
 
   // Filter products for dropdown based on search
   const filteredProducts = useMemo(() => {
@@ -411,9 +436,9 @@ const PromoTable: React.FC = () => {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {filteredPromos.map((promo, index) => (
+                {paginatedPromos.map((promo, index) => (
                   <TableRow key={promo.id} className="hover:bg-muted/30">
-                    <TableCell className="font-medium">{index + 1}</TableCell>
+                    <TableCell className="font-medium">{(currentPage - 1) * pageSize + index + 1}</TableCell>
                     <TableCell className="font-medium">{promo.customer?.name || '-'}</TableCell>
                     <TableCell className="text-sm text-muted-foreground">{promo.customer?.address || '-'}</TableCell>
                     <TableCell className="text-sm">{promo.customer?.wilaya || '-'}</TableCell>
@@ -448,6 +473,64 @@ const PromoTable: React.FC = () => {
           </div>
         </CardContent>
       </Card>
+
+      {/* Pagination */}
+      {filteredPromos.length > pageSize && (
+        <div className="no-print">
+          <Pagination>
+            <PaginationContent>
+              <PaginationItem>
+                <PaginationPrevious
+                  href="#"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    setCurrentPage((p) => Math.max(1, p - 1));
+                  }}
+                  className={cn(currentPage === 1 && 'pointer-events-none opacity-50')}
+                />
+              </PaginationItem>
+
+              {Array.from({ length: totalPages }).slice(0, 7).map((_, i) => {
+                // For simplicity: show first 7 pages (enough for most cases). Can be enhanced later.
+                const page = i + 1;
+                return (
+                  <PaginationItem key={page}>
+                    <PaginationLink
+                      href="#"
+                      isActive={page === currentPage}
+                      onClick={(e) => {
+                        e.preventDefault();
+                        setCurrentPage(page);
+                      }}
+                    >
+                      {page}
+                    </PaginationLink>
+                  </PaginationItem>
+                );
+              })}
+
+              {totalPages > 7 && (
+                <PaginationItem>
+                  <span className="px-2 text-sm text-muted-foreground">
+                    ... ({currentPage}/{totalPages})
+                  </span>
+                </PaginationItem>
+              )}
+
+              <PaginationItem>
+                <PaginationNext
+                  href="#"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    setCurrentPage((p) => Math.min(totalPages, p + 1));
+                  }}
+                  className={cn(currentPage === totalPages && 'pointer-events-none opacity-50')}
+                />
+              </PaginationItem>
+            </PaginationContent>
+          </Pagination>
+        </div>
+      )}
     </div>
   );
 };

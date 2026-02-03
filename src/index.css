@@ -185,12 +185,21 @@
     background: white !important;
   }
 
-  body > *:not(.print-container) {
+  /* Portal container holds the printable content */
+  body > *:not(#print-portal) {
     display: none !important;
     visibility: hidden !important;
     height: 0 !important;
     width: 0 !important;
     overflow: hidden !important;
+  }
+
+  #print-portal {
+    display: block !important;
+    visibility: visible !important;
+    height: auto !important;
+    width: auto !important;
+    overflow: visible !important;
   }
 
   .no-print {
