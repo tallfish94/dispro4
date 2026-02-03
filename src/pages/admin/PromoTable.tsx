@@ -148,6 +148,11 @@ const PromoTable: React.FC = () => {
     return workers.find(w => w.id === selectedWorker)?.full_name || '';
   };
 
+  const getProductName = () => {
+    if (selectedProduct === 'all') return 'جميع المنتجات';
+    return products.find(p => p.id === selectedProduct)?.name || '';
+  };
+
   const getDateRangeText = () => {
     if (dateFilterType === 'custom' && startDate && endDate) {
       return `${format(startDate, 'dd/MM/yyyy')} - ${format(endDate, 'dd/MM/yyyy')}`;
@@ -233,6 +238,7 @@ const PromoTable: React.FC = () => {
       <PromoPrintView
         promos={filteredPromos}
         workerName={getWorkerName()}
+        productName={getProductName()}
         dateRange={getDateRangeText()}
         isVisible={isPrintVisible}
       />

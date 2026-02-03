@@ -2,17 +2,19 @@ import React, { forwardRef, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { PromoWithDetails } from '@/types/database';
 import { format } from 'date-fns';
+import logoImage from '@/assets/logo.png';
 
 interface PromoPrintViewProps {
   promos: PromoWithDetails[];
   title?: string;
   workerName?: string;
   dateRange?: string;
+  productName?: string;
   isVisible?: boolean;
 }
 
 const PromoPrintView = forwardRef<HTMLDivElement, PromoPrintViewProps>(
-  ({ promos, title = 'سجل البرومو', workerName, dateRange, isVisible = false }, ref) => {
+  ({ promos, title = 'سجل البرومو', workerName, dateRange, productName, isVisible = false }, ref) => {
     const [container, setContainer] = useState<HTMLDivElement | null>(null);
     
     const totalVente = promos.reduce((sum, p) => sum + p.vente_quantity, 0);
@@ -34,6 +36,27 @@ const PromoPrintView = forwardRef<HTMLDivElement, PromoPrintViewProps>(
       };
     }, []);
 
+    // Build filter criteria text
+    const getFilterCriteria = () => {
+      const criteria: string[] = [];
+      
+      if (workerName && workerName !== 'جميع العمال') {
+        criteria.push(`العامل: ${workerName}`);
+      }
+      
+      if (productName && productName !== 'جميع المنتجات') {
+        criteria.push(`المنتج: ${productName}`);
+      }
+      
+      if (dateRange) {
+        criteria.push(`الفترة: ${dateRange}`);
+      }
+      
+      return criteria;
+    };
+
+    const filterCriteria = getFilterCriteria();
+
     const content = (
       <div 
         ref={ref} 
@@ -41,13 +64,29 @@ const PromoPrintView = forwardRef<HTMLDivElement, PromoPrintViewProps>(
         dir="rtl" 
         style={{ display: isVisible ? 'block' : 'none' }}
       >
-        {/* Header - Title */}
-        <div className="print-title-header">
-          <h1>{title}</h1>
-          <p>
-            {workerName && workerName !== 'جميع العمال' && `العامل: ${workerName}`}
-            {dateRange && ` | ${dateRange}`}
-          </p>
+        {/* Watermark */}
+        <div className="print-watermark">
+          <img src={logoImage} alt="" />
+        </div>
+
+        {/* Header with Logo */}
+        <div className="print-header-with-logo">
+          <div className="print-logo">
+            <img src={logoImage} alt="Laser Food" />
+          </div>
+          <div className="print-title-section">
+            <h1>{title}</h1>
+            {filterCriteria.length > 0 && (
+              <div className="print-filter-criteria">
+                {filterCriteria.map((criterion, index) => (
+                  <span key={index} className="filter-item">{criterion}</span>
+                ))}
+              </div>
+            )}
+          </div>
+          <div className="print-logo">
+            <img src={logoImage} alt="Laser Food" />
+          </div>
         </div>
 
         {/* Main Table - Word-like style */}
