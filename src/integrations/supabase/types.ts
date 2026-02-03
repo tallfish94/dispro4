@@ -22,6 +22,7 @@ export type Database = {
           id: string
           name: string
           phone: string | null
+          wilaya: string | null
         }
         Insert: {
           address?: string | null
@@ -30,6 +31,7 @@ export type Database = {
           id?: string
           name: string
           phone?: string | null
+          wilaya?: string | null
         }
         Update: {
           address?: string | null
@@ -38,6 +40,7 @@ export type Database = {
           id?: string
           name?: string
           phone?: string | null
+          wilaya?: string | null
         }
         Relationships: [
           {
@@ -85,31 +88,34 @@ export type Database = {
         Row: {
           created_at: string
           customer_id: string
+          gratuite_quantity: number
           id: string
           notes: string | null
           product_id: string
           promo_date: string
-          quantity: number
+          vente_quantity: number
           worker_id: string
         }
         Insert: {
           created_at?: string
           customer_id: string
+          gratuite_quantity?: number
           id?: string
           notes?: string | null
           product_id: string
           promo_date?: string
-          quantity: number
+          vente_quantity: number
           worker_id: string
         }
         Update: {
           created_at?: string
           customer_id?: string
+          gratuite_quantity?: number
           id?: string
           notes?: string | null
           product_id?: string
           promo_date?: string
-          quantity?: number
+          vente_quantity?: number
           worker_id?: string
         }
         Relationships: [
