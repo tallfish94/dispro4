@@ -53,44 +53,29 @@ const Workers: React.FC = () => {
 
     setIsSaving(true);
     try {
-      // Create Supabase auth user
-      const email = `${username.trim().toLowerCase()}@aromaproma.local`;
-      const { data: authData, error: authError } = await supabase.auth.signUp({
-        email,
-        password,
-      });
+      // Check if username already exists
+      const { data: existingWorker } = await supabase
+        .from('workers')
+        .select('id')
+        .eq('username', username.trim().toLowerCase())
+        .maybeSingle();
 
-      if (authError) throw authError;
-
-      if (!authData.user) {
-        throw new Error('فشل إنشاء الحساب');
+      if (existingWorker) {
+        throw new Error('اسم المستخدم موجود مسبقاً');
       }
 
-      // Create worker record
-      const passwordHash = btoa(password); // Simple hash for demo - use proper hashing in production
-      const { data: workerData, error: workerError } = await supabase
+      // Create worker record directly (no Supabase Auth needed)
+      const passwordHash = btoa(password);
+      const { error: workerError } = await supabase
         .from('workers')
         .insert({
           username: username.trim().toLowerCase(),
           full_name: fullName.trim(),
           password_hash: passwordHash,
           role: 'worker',
-        })
-        .select()
-        .single();
-
-      if (workerError) throw workerError;
-
-      // Create user role
-      const { error: roleError } = await supabase
-        .from('user_roles')
-        .insert({
-          user_id: authData.user.id,
-          worker_id: workerData.id,
-          role: 'worker',
         });
 
-      if (roleError) throw roleError;
+      if (workerError) throw workerError;
 
       toast.success('تم إضافة العامل بنجاح');
       setShowAddDialog(false);
