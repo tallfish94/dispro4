@@ -17,7 +17,7 @@ import {
 import { Calendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Users, Calendar as CalendarIcon, Loader2, FileSpreadsheet, Search, Printer, Package, Download } from 'lucide-react';
-import { format, startOfMonth, endOfMonth, subMonths } from 'date-fns';
+import { format, startOfMonth, endOfMonth, subMonths, startOfDay, endOfDay, subDays } from 'date-fns';
 import { ar } from 'date-fns/locale';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
@@ -85,9 +85,14 @@ const PromoTable: React.FC = () => {
     const now = new Date();
     if (dateFilterType === 'custom' && startDate && endDate) {
       // Set end date to end of day
-      const endOfDay = new Date(endDate);
-      endOfDay.setHours(23, 59, 59, 999);
-      return { start: startDate, end: endOfDay };
+      const endDateTime = new Date(endDate);
+      endDateTime.setHours(23, 59, 59, 999);
+      return { start: startDate, end: endDateTime };
+    } else if (dateFilterType === 'today') {
+      return { start: startOfDay(now), end: endOfDay(now) };
+    } else if (dateFilterType === 'yesterday') {
+      const yesterday = subDays(now, 1);
+      return { start: startOfDay(yesterday), end: endOfDay(yesterday) };
     } else if (dateFilterType === 'current') {
       return { start: startOfMonth(now), end: endOfMonth(now) };
     } else if (dateFilterType === 'last') {
@@ -169,6 +174,13 @@ const PromoTable: React.FC = () => {
     const now = new Date();
     if (dateFilterType === 'custom' && startDate && endDate) {
       return `${format(startDate, 'dd/MM/yyyy')} - ${format(endDate, 'dd/MM/yyyy')}`;
+    }
+    if (dateFilterType === 'today') {
+      return `اليوم - ${format(now, 'dd/MM/yyyy')}`;
+    }
+    if (dateFilterType === 'yesterday') {
+      const yesterday = subDays(now, 1);
+      return `أمس - ${format(yesterday, 'dd/MM/yyyy')}`;
     }
     if (dateFilterType === 'current') {
       return formatAlgerianDate(now);
@@ -313,6 +325,8 @@ const PromoTable: React.FC = () => {
             <SelectValue />
           </SelectTrigger>
           <SelectContent className="bg-popover z-50">
+            <SelectItem value="today">اليوم</SelectItem>
+            <SelectItem value="yesterday">أمس</SelectItem>
             <SelectItem value="current">الشهر الحالي</SelectItem>
             <SelectItem value="last">الشهر الماضي</SelectItem>
             <SelectItem value="custom">نطاق مخصص</SelectItem>
