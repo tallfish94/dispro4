@@ -9,7 +9,7 @@ import { Label } from '@/components/ui/label';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { Switch } from '@/components/ui/switch';
-import { Plus, Package, Loader2, Trash2 } from 'lucide-react';
+import { Plus, Package, Loader2, Trash2, Box } from 'lucide-react';
 import { toast } from 'sonner';
 
 const Products: React.FC = () => {
@@ -18,6 +18,7 @@ const Products: React.FC = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [showAddDialog, setShowAddDialog] = useState(false);
   const [productName, setProductName] = useState('');
+  const [piecesPerBox, setPiecesPerBox] = useState<number>(1);
   const [isSaving, setIsSaving] = useState(false);
   const [productToDelete, setProductToDelete] = useState<Product | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -52,10 +53,16 @@ const Products: React.FC = () => {
       return;
     }
 
+    if (piecesPerBox < 1) {
+      toast.error('عدد القطع يجب أن يكون 1 على الأقل');
+      return;
+    }
+
     setIsSaving(true);
     try {
       const { error } = await supabase.from('products').insert({
         name: productName.trim(),
+        pieces_per_box: piecesPerBox,
         created_by: workerId,
       });
 
@@ -64,6 +71,7 @@ const Products: React.FC = () => {
       toast.success('تم إضافة المنتج بنجاح');
       setShowAddDialog(false);
       setProductName('');
+      setPiecesPerBox(1);
       fetchProducts();
     } catch (error: any) {
       console.error('Error adding product:', error);
@@ -152,6 +160,20 @@ const Products: React.FC = () => {
                   autoFocus
                 />
               </div>
+              <div className="space-y-2">
+                <Label className="flex items-center gap-2">
+                  <Box className="w-4 h-4" />
+                  عدد القطع في العلبة
+                </Label>
+                <Input
+                  type="number"
+                  min={1}
+                  value={piecesPerBox}
+                  onChange={(e) => setPiecesPerBox(parseInt(e.target.value) || 1)}
+                  placeholder="أدخل عدد القطع"
+                  className="text-right"
+                />
+              </div>
               <Button type="submit" className="w-full" disabled={isSaving}>
                 {isSaving ? (
                   <>
@@ -203,7 +225,13 @@ const Products: React.FC = () => {
                   <div className="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center">
                     <Package className="w-5 h-5 text-primary" />
                   </div>
-                  <p className="font-bold">{product.name}</p>
+                  <div>
+                    <p className="font-bold">{product.name}</p>
+                    <p className="text-xs text-muted-foreground flex items-center gap-1">
+                      <Box className="w-3 h-3" />
+                      {product.pieces_per_box} قطعة/علبة
+                    </p>
+                  </div>
                 </div>
                 <div className="flex items-center gap-2">
                   <span className={`text-xs px-2 py-1 rounded ${product.is_active ? 'bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-300' : 'bg-red-100 text-red-700 dark:bg-red-900 dark:text-red-300'}`}>

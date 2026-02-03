@@ -124,6 +124,7 @@ export type Database = {
           id: string
           is_active: boolean
           name: string
+          pieces_per_box: number
         }
         Insert: {
           created_at?: string
@@ -131,6 +132,7 @@ export type Database = {
           id?: string
           is_active?: boolean
           name: string
+          pieces_per_box?: number
         }
         Update: {
           created_at?: string
@@ -138,6 +140,7 @@ export type Database = {
           id?: string
           is_active?: boolean
           name?: string
+          pieces_per_box?: number
         }
         Relationships: [
           {
