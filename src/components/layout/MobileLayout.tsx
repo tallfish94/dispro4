@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Home, Users, Package, BarChart3, Settings, LogOut, FileSpreadsheet, UserCheck } from 'lucide-react';
+import { Home, Users, Package, BarChart3, Settings, LogOut, FileSpreadsheet, UserCheck, Building2 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { cn } from '@/lib/utils';
@@ -23,6 +23,7 @@ const MobileLayout: React.FC<MobileLayoutProps> = ({ children }) => {
   const adminNavItems = [
     { path: '/', icon: Home, label: t('nav.home') },
     { path: '/promo-table', icon: FileSpreadsheet, label: t('nav.table') },
+    { path: '/branches', icon: Building2, label: t('nav.branches') },
     { path: '/customers', icon: UserCheck, label: t('nav.customers') },
     { path: '/workers', icon: Users, label: t('nav.workers') },
     { path: '/products', icon: Package, label: t('nav.products') },

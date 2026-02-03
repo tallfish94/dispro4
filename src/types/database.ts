@@ -1,11 +1,23 @@
 export type AppRole = 'admin' | 'worker' | 'supervisor';
 
+export interface Branch {
+  id: string;
+  name: string;
+  wilaya: string;
+  address: string | null;
+  admin_id: string | null;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
 export interface Worker {
   id: string;
   username: string;
   full_name: string;
   role: AppRole;
   is_active: boolean;
+  branch_id: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -16,6 +28,7 @@ export interface Customer {
   phone: string | null;
   address: string | null;
   wilaya: string | null;
+  branch_id: string | null;
   created_at: string;
   created_by: string | null;
 }
@@ -35,6 +48,8 @@ export interface Promo {
   product_id: string;
   vente_quantity: number;
   gratuite_quantity: number;
+  has_bonus: boolean | null;
+  bonus_amount: number | null;
   promo_date: string;
   notes: string | null;
   created_at: string;

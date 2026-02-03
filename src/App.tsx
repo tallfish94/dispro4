@@ -15,6 +15,7 @@ import Customers from "./pages/admin/Customers";
 import Stats from "./pages/admin/Stats";
 import Settings from "./pages/admin/Settings";
 import PromoTable from "./pages/admin/PromoTable";
+import Branches from "./pages/admin/Branches";
 import NotFound from "./pages/NotFound";
 import { Loader2 } from "lucide-react";
 
@@ -122,6 +123,12 @@ const AppRoutes = () => {
       <Route path="/settings" element={
         <ProtectedRoute adminOnly>
           <Settings />
+        </ProtectedRoute>
+      } />
+
+      <Route path="/branches" element={
+        <ProtectedRoute adminOnly>
+          <Branches />
         </ProtectedRoute>
       } />
 

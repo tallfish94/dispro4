@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { supabase } from '@/integrations/supabase/client';
-import { Customer } from '@/types/database';
+import { Customer, Branch } from '@/types/database';
 import { useAuth } from '@/contexts/AuthContext';
+import { useLanguage } from '@/contexts/LanguageContext';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -9,13 +10,15 @@ import { Label } from '@/components/ui/label';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Plus, User, Loader2, Trash2, Phone, MapPin, Search, Pencil } from 'lucide-react';
+import { Plus, User, Loader2, Trash2, Phone, MapPin, Search, Pencil, Building2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { ALGERIAN_WILAYAS, DEFAULT_WILAYA } from '@/data/algerianWilayas';
 
 const Customers: React.FC = () => {
   const { workerId } = useAuth();
+  const { t } = useLanguage();
   const [customers, setCustomers] = useState<Customer[]>([]);
+  const [branches, setBranches] = useState<Branch[]>([]);
   const [filteredCustomers, setFilteredCustomers] = useState<Customer[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [showAddDialog, setShowAddDialog] = useState(false);
@@ -26,6 +29,7 @@ const Customers: React.FC = () => {
   const [phone, setPhone] = useState('');
   const [address, setAddress] = useState('');
   const [wilaya, setWilaya] = useState(DEFAULT_WILAYA);
+  const [branchId, setBranchId] = useState<string>('');
   const [isSaving, setIsSaving] = useState(false);
   
   // Edit state
@@ -37,7 +41,7 @@ const Customers: React.FC = () => {
   const [isDeleting, setIsDeleting] = useState(false);
 
   useEffect(() => {
-    fetchCustomers();
+    fetchData();
   }, []);
 
   useEffect(() => {
@@ -54,28 +58,36 @@ const Customers: React.FC = () => {
     }
   }, [searchQuery, customers]);
 
-  const fetchCustomers = async () => {
+  const fetchData = async () => {
     try {
-      const { data, error } = await supabase
-        .from('customers')
-        .select('*')
-        .order('name');
+      const [customersRes, branchesRes] = await Promise.all([
+        supabase.from('customers').select('*').order('name'),
+        supabase.from('branches').select('*').eq('is_active', true).order('name')
+      ]);
 
-      if (error) throw error;
-      setCustomers(data || []);
+      if (customersRes.error) throw customersRes.error;
+      if (branchesRes.error) throw branchesRes.error;
+
+      setCustomers(customersRes.data || []);
+      setBranches(branchesRes.data || []);
     } catch (error) {
-      console.error('Error fetching customers:', error);
-      toast.error('فشل تحميل العملاء');
+      console.error('Error fetching data:', error);
+      toast.error(t('common.loading'));
     } finally {
       setIsLoading(false);
     }
+  };
+
+  const getBranchName = (branchId: string | null) => {
+    if (!branchId) return null;
+    return branches.find(b => b.id === branchId)?.name;
   };
 
   const handleAddCustomer = async (e: React.FormEvent) => {
     e.preventDefault();
 
     if (!name.trim()) {
-      toast.error('الرجاء إدخال اسم العميل');
+      toast.error(t('customers.name'));
       return;
     }
 
@@ -86,18 +98,19 @@ const Customers: React.FC = () => {
         phone: phone.trim() || null,
         address: address.trim() || null,
         wilaya: wilaya,
+        branch_id: branchId || null,
         created_by: workerId,
       });
 
       if (error) throw error;
 
-      toast.success('تم إضافة العميل بنجاح');
+      toast.success(t('customers.add') + ' ✓');
       setShowAddDialog(false);
       resetForm();
-      fetchCustomers();
+      fetchData();
     } catch (error: any) {
       console.error('Error adding customer:', error);
-      toast.error(error.message || 'فشل إضافة العميل');
+      toast.error(error.message);
     } finally {
       setIsSaving(false);
     }
@@ -107,7 +120,7 @@ const Customers: React.FC = () => {
     e.preventDefault();
 
     if (!editingCustomer || !name.trim()) {
-      toast.error('الرجاء إدخال اسم العميل');
+      toast.error(t('customers.name'));
       return;
     }
 
@@ -120,19 +133,20 @@ const Customers: React.FC = () => {
           phone: phone.trim() || null,
           address: address.trim() || null,
           wilaya: wilaya,
+          branch_id: branchId || null,
         })
         .eq('id', editingCustomer.id);
 
       if (error) throw error;
 
-      toast.success('تم تحديث بيانات العميل بنجاح');
+      toast.success(t('common.save') + ' ✓');
       setShowEditDialog(false);
       setEditingCustomer(null);
       resetForm();
-      fetchCustomers();
+      fetchData();
     } catch (error: any) {
       console.error('Error updating customer:', error);
-      toast.error(error.message || 'فشل تحديث بيانات العميل');
+      toast.error(error.message);
     } finally {
       setIsSaving(false);
     }
@@ -144,6 +158,7 @@ const Customers: React.FC = () => {
     setPhone(customer.phone || '');
     setAddress(customer.address || '');
     setWilaya(customer.wilaya || DEFAULT_WILAYA);
+    setBranchId(customer.branch_id || '');
     setShowEditDialog(true);
   };
 
@@ -152,6 +167,7 @@ const Customers: React.FC = () => {
     setPhone('');
     setAddress('');
     setWilaya(DEFAULT_WILAYA);
+    setBranchId('');
   };
 
   const handleDeleteCustomer = async () => {
@@ -166,12 +182,12 @@ const Customers: React.FC = () => {
 
       if (error) throw error;
 
-      toast.success('تم حذف العميل بنجاح');
+      toast.success(t('common.delete') + ' ✓');
       setCustomerToDelete(null);
-      fetchCustomers();
+      fetchData();
     } catch (error: any) {
       console.error('Error deleting customer:', error);
-      toast.error(error.message || 'فشل حذف العميل');
+      toast.error(error.message);
     } finally {
       setIsDeleting(false);
     }
@@ -189,7 +205,7 @@ const Customers: React.FC = () => {
     <div className="p-4 space-y-4">
       {/* Header */}
       <div className="flex items-center justify-between">
-        <h2 className="text-xl font-bold">إدارة العملاء</h2>
+        <h2 className="text-xl font-bold">{t('customers.title')}</h2>
         <Dialog open={showAddDialog} onOpenChange={(open) => {
           setShowAddDialog(open);
           if (!open) resetForm();
@@ -197,40 +213,40 @@ const Customers: React.FC = () => {
           <DialogTrigger asChild>
             <Button size="sm">
               <Plus className="w-4 h-4 ml-2" />
-              إضافة عميل
+              {t('customers.add')}
             </Button>
           </DialogTrigger>
           <DialogContent className="max-w-sm" dir="rtl">
             <DialogHeader>
-              <DialogTitle>إضافة عميل جديد</DialogTitle>
+              <DialogTitle>{t('customers.add_new')}</DialogTitle>
             </DialogHeader>
             <form onSubmit={handleAddCustomer} className="space-y-4">
               <div className="space-y-2">
-                <Label>اسم العميل *</Label>
+                <Label>{t('customers.name')} *</Label>
                 <Input
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  placeholder="أدخل اسم العميل"
+                  placeholder={t('customers.name')}
                   className="text-right"
                   autoFocus
                 />
               </div>
               <div className="space-y-2">
-                <Label>رقم الهاتف</Label>
+                <Label>{t('common.phone')}</Label>
                 <Input
                   type="tel"
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
-                  placeholder="أدخل رقم الهاتف"
+                  placeholder={t('common.phone')}
                   className="text-right"
                   dir="ltr"
                 />
               </div>
               <div className="space-y-2">
-                <Label>الولاية</Label>
+                <Label>{t('customers.wilaya')}</Label>
                 <Select value={wilaya} onValueChange={setWilaya}>
                   <SelectTrigger>
-                    <SelectValue placeholder="اختر الولاية" />
+                    <SelectValue placeholder={t('customers.select_wilaya')} />
                   </SelectTrigger>
                   <SelectContent className="bg-popover z-50 max-h-60">
                     {ALGERIAN_WILAYAS.map((w) => (
@@ -242,11 +258,27 @@ const Customers: React.FC = () => {
                 </Select>
               </div>
               <div className="space-y-2">
-                <Label>العنوان</Label>
+                <Label>{t('nav.branches')}</Label>
+                <Select value={branchId} onValueChange={setBranchId}>
+                  <SelectTrigger>
+                    <SelectValue placeholder={t('branches.select')} />
+                  </SelectTrigger>
+                  <SelectContent className="bg-popover z-50 max-h-60">
+                    <SelectItem value="">{t('branches.no_admin')}</SelectItem>
+                    {branches.map((branch) => (
+                      <SelectItem key={branch.id} value={branch.id}>
+                        {branch.name} - {branch.wilaya}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label>{t('common.address')}</Label>
                 <Input
                   value={address}
                   onChange={(e) => setAddress(e.target.value)}
-                  placeholder="أدخل العنوان"
+                  placeholder={t('common.address')}
                   className="text-right"
                 />
               </div>
@@ -254,10 +286,10 @@ const Customers: React.FC = () => {
                 {isSaving ? (
                   <>
                     <Loader2 className="w-4 h-4 ml-2 animate-spin" />
-                    جاري الإضافة...
+                    {t('common.loading')}
                   </>
                 ) : (
-                  'إضافة العميل'
+                  t('customers.add')
                 )}
               </Button>
             </form>
@@ -272,7 +304,7 @@ const Customers: React.FC = () => {
             <User className="w-5 h-5 text-primary" />
           </div>
           <div>
-            <p className="text-xs text-muted-foreground">إجمالي العملاء</p>
+            <p className="text-xs text-muted-foreground">{t('customers.total')}</p>
             <p className="text-xl font-bold">{customers.length}</p>
           </div>
         </CardContent>
@@ -284,7 +316,7 @@ const Customers: React.FC = () => {
         <Input
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
-          placeholder="بحث عن عميل..."
+          placeholder={t('customers.search')}
           className="pr-10 text-right"
         />
       </div>
@@ -311,6 +343,12 @@ const Customers: React.FC = () => {
                       <div className="flex items-center gap-1 text-sm text-muted-foreground">
                         <MapPin className="w-3 h-3" />
                         <span>{customer.wilaya}</span>
+                      </div>
+                    )}
+                    {customer.branch_id && (
+                      <div className="flex items-center gap-1 text-sm text-muted-foreground">
+                        <Building2 className="w-3 h-3" />
+                        <span>{getBranchName(customer.branch_id)}</span>
                       </div>
                     )}
                     {customer.address && (
@@ -344,7 +382,7 @@ const Customers: React.FC = () => {
         {filteredCustomers.length === 0 && (
           <div className="text-center py-12 text-muted-foreground">
             <User className="w-12 h-12 mx-auto mb-3 opacity-50" />
-            <p>{searchQuery ? 'لا توجد نتائج' : 'لا يوجد عملاء'}</p>
+            <p>{searchQuery ? t('customers.no_results') : t('customers.no_customers')}</p>
           </div>
         )}
       </div>
@@ -359,35 +397,35 @@ const Customers: React.FC = () => {
       }}>
         <DialogContent className="max-w-sm" dir="rtl">
           <DialogHeader>
-            <DialogTitle>تعديل بيانات العميل</DialogTitle>
+            <DialogTitle>{t('customers.edit')}</DialogTitle>
           </DialogHeader>
           <form onSubmit={handleEditCustomer} className="space-y-4">
             <div className="space-y-2">
-              <Label>اسم العميل *</Label>
+              <Label>{t('customers.name')} *</Label>
               <Input
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="أدخل اسم العميل"
+                placeholder={t('customers.name')}
                 className="text-right"
                 autoFocus
               />
             </div>
             <div className="space-y-2">
-              <Label>رقم الهاتف</Label>
+              <Label>{t('common.phone')}</Label>
               <Input
                 type="tel"
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
-                placeholder="أدخل رقم الهاتف"
+                placeholder={t('common.phone')}
                 className="text-right"
                 dir="ltr"
               />
             </div>
             <div className="space-y-2">
-              <Label>الولاية</Label>
+              <Label>{t('customers.wilaya')}</Label>
               <Select value={wilaya} onValueChange={setWilaya}>
                 <SelectTrigger>
-                  <SelectValue placeholder="اختر الولاية" />
+                  <SelectValue placeholder={t('customers.select_wilaya')} />
                 </SelectTrigger>
                 <SelectContent className="bg-popover z-50 max-h-60">
                   {ALGERIAN_WILAYAS.map((w) => (
@@ -399,11 +437,27 @@ const Customers: React.FC = () => {
               </Select>
             </div>
             <div className="space-y-2">
-              <Label>العنوان</Label>
+              <Label>{t('nav.branches')}</Label>
+              <Select value={branchId} onValueChange={setBranchId}>
+                <SelectTrigger>
+                  <SelectValue placeholder={t('branches.select')} />
+                </SelectTrigger>
+                <SelectContent className="bg-popover z-50 max-h-60">
+                  <SelectItem value="">{t('branches.no_admin')}</SelectItem>
+                  {branches.map((branch) => (
+                    <SelectItem key={branch.id} value={branch.id}>
+                      {branch.name} - {branch.wilaya}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label>{t('common.address')}</Label>
               <Input
                 value={address}
                 onChange={(e) => setAddress(e.target.value)}
-                placeholder="أدخل العنوان"
+                placeholder={t('common.address')}
                 className="text-right"
               />
             </div>
@@ -411,10 +465,10 @@ const Customers: React.FC = () => {
               {isSaving ? (
                 <>
                   <Loader2 className="w-4 h-4 ml-2 animate-spin" />
-                  جاري الحفظ...
+                  {t('common.loading')}
                 </>
               ) : (
-                'حفظ التغييرات'
+                t('common.save')
               )}
             </Button>
           </form>
@@ -425,13 +479,13 @@ const Customers: React.FC = () => {
       <AlertDialog open={!!customerToDelete} onOpenChange={(open) => !open && setCustomerToDelete(null)}>
         <AlertDialogContent dir="rtl">
           <AlertDialogHeader>
-            <AlertDialogTitle>تأكيد الحذف</AlertDialogTitle>
+            <AlertDialogTitle>{t('customers.confirm_delete')}</AlertDialogTitle>
             <AlertDialogDescription>
-              هل أنت متأكد من حذف العميل "{customerToDelete?.name}"؟ لا يمكن التراجع عن هذا الإجراء.
+              {t('customers.delete_message')} "{customerToDelete?.name}"؟
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter className="flex gap-2">
-            <AlertDialogCancel>إلغاء</AlertDialogCancel>
+            <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
             <AlertDialogAction
               onClick={handleDeleteCustomer}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
@@ -440,10 +494,10 @@ const Customers: React.FC = () => {
               {isDeleting ? (
                 <>
                   <Loader2 className="w-4 h-4 ml-2 animate-spin" />
-                  جاري الحذف...
+                  {t('common.loading')}
                 </>
               ) : (
-                'حذف'
+                t('common.delete')
               )}
             </AlertDialogAction>
           </AlertDialogFooter>

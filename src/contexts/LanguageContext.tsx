@@ -34,6 +34,24 @@ export const translations: Translations = {
   'nav.stats': { ar: 'الإحصائيات', fr: 'Statistiques' },
   'nav.settings': { ar: 'الإعدادات', fr: 'Paramètres' },
   'nav.my_promos': { ar: 'عروضي', fr: 'Mes promos' },
+  'nav.branches': { ar: 'الفروع', fr: 'Succursales' },
+  
+  // Branches
+  'branches.title': { ar: 'إدارة الفروع', fr: 'Gestion des succursales' },
+  'branches.add': { ar: 'إضافة فرع', fr: 'Ajouter une succursale' },
+  'branches.add_new': { ar: 'إضافة فرع جديد', fr: 'Ajouter une nouvelle succursale' },
+  'branches.edit': { ar: 'تعديل الفرع', fr: 'Modifier la succursale' },
+  'branches.name': { ar: 'اسم الفرع', fr: 'Nom de la succursale' },
+  'branches.enter_name': { ar: 'أدخل اسم الفرع', fr: 'Entrez le nom de la succursale' },
+  'branches.admin': { ar: 'مدير الفرع', fr: 'Administrateur de la succursale' },
+  'branches.select_admin': { ar: 'اختر مدير الفرع', fr: 'Choisir l\'administrateur' },
+  'branches.no_admin': { ar: 'بدون مدير', fr: 'Sans administrateur' },
+  'branches.total': { ar: 'إجمالي الفروع', fr: 'Total succursales' },
+  'branches.no_branches': { ar: 'لا توجد فروع', fr: 'Aucune succursale' },
+  'branches.select': { ar: 'اختر الفرع', fr: 'Choisir la succursale' },
+  'branches.activated': { ar: 'تم تفعيل الفرع', fr: 'Succursale activée' },
+  'branches.deactivated': { ar: 'تم تعطيل الفرع', fr: 'Succursale désactivée' },
+  'branches.confirm_delete': { ar: 'هل أنت متأكد من حذف الفرع', fr: 'Voulez-vous vraiment supprimer la succursale' },
   
   // Common
   'common.add': { ar: 'إضافة', fr: 'Ajouter' },
