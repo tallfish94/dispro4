@@ -69,27 +69,30 @@ const Stats: React.FC = () => {
     return inDateRange && matchesWorker;
   });
 
-  const totalQuantity = filteredPromos.reduce((sum, p) => sum + p.quantity, 0);
+  const totalVente = filteredPromos.reduce((sum, p) => sum + p.vente_quantity, 0);
+  const totalGratuite = filteredPromos.reduce((sum, p) => sum + p.gratuite_quantity, 0);
   const totalPromos = filteredPromos.length;
 
   const workerStats = workers.map((worker) => {
     const workerPromos = filteredPromos.filter((p) => p.worker_id === worker.id);
     return {
       worker,
-      totalQuantity: workerPromos.reduce((sum, p) => sum + p.quantity, 0),
+      totalVente: workerPromos.reduce((sum, p) => sum + p.vente_quantity, 0),
+      totalGratuite: workerPromos.reduce((sum, p) => sum + p.gratuite_quantity, 0),
       totalPromos: workerPromos.length,
     };
-  }).sort((a, b) => b.totalQuantity - a.totalQuantity);
+  }).sort((a, b) => b.totalVente - a.totalVente);
 
   const productStats = filteredPromos.reduce((acc, promo) => {
     const productName = promo.product?.name || 'غير معروف';
     if (!acc[productName]) {
-      acc[productName] = { quantity: 0, count: 0 };
+      acc[productName] = { vente: 0, gratuite: 0, count: 0 };
     }
-    acc[productName].quantity += promo.quantity;
+    acc[productName].vente += promo.vente_quantity;
+    acc[productName].gratuite += promo.gratuite_quantity;
     acc[productName].count += 1;
     return acc;
-  }, {} as Record<string, { quantity: number; count: number }>);
+  }, {} as Record<string, { vente: number; gratuite: number; count: number }>);
 
   if (isLoading) {
     return (
@@ -134,19 +137,26 @@ const Stats: React.FC = () => {
       </div>
 
       {/* Summary Stats */}
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-3 gap-3">
         <Card className="bg-primary text-primary-foreground">
-          <CardContent className="p-4 text-center">
-            <Package className="w-8 h-8 mx-auto mb-2" />
-            <p className="text-3xl font-bold">{totalQuantity}</p>
-            <p className="text-sm opacity-80">إجمالي العلب</p>
+          <CardContent className="p-3 text-center">
+            <Package className="w-6 h-6 mx-auto mb-1" />
+            <p className="text-2xl font-bold">{totalVente}</p>
+            <p className="text-xs opacity-80">المبيعات</p>
+          </CardContent>
+        </Card>
+        <Card className="bg-green-600 text-white">
+          <CardContent className="p-3 text-center">
+            <Package className="w-6 h-6 mx-auto mb-1" />
+            <p className="text-2xl font-bold">{totalGratuite}</p>
+            <p className="text-xs opacity-80">المجاني</p>
           </CardContent>
         </Card>
         <Card className="bg-secondary text-secondary-foreground">
-          <CardContent className="p-4 text-center">
-            <TrendingUp className="w-8 h-8 mx-auto mb-2" />
-            <p className="text-3xl font-bold">{totalPromos}</p>
-            <p className="text-sm opacity-80">عدد العمليات</p>
+          <CardContent className="p-3 text-center">
+            <TrendingUp className="w-6 h-6 mx-auto mb-1" />
+            <p className="text-2xl font-bold">{totalPromos}</p>
+            <p className="text-xs opacity-80">العمليات</p>
           </CardContent>
         </Card>
       </div>
@@ -157,7 +167,7 @@ const Stats: React.FC = () => {
           <CardTitle className="text-lg">أداء العمال</CardTitle>
         </CardHeader>
         <CardContent className="space-y-3">
-          {workerStats.map(({ worker, totalQuantity, totalPromos }) => (
+          {workerStats.map(({ worker, totalVente, totalGratuite, totalPromos }) => (
             <div key={worker.id} className="flex items-center justify-between p-3 bg-muted/50 rounded-lg">
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-full bg-primary flex items-center justify-center text-primary-foreground font-bold">
@@ -168,9 +178,15 @@ const Stats: React.FC = () => {
                   <p className="text-xs text-muted-foreground">{totalPromos} عملية</p>
                 </div>
               </div>
-              <div className="text-left">
-                <p className="text-xl font-bold text-primary">{totalQuantity}</p>
-                <p className="text-xs text-muted-foreground">علبة</p>
+              <div className="text-left flex gap-3">
+                <div>
+                  <p className="text-lg font-bold text-primary">{totalVente}</p>
+                  <p className="text-xs text-muted-foreground">مبيعات</p>
+                </div>
+                <div>
+                  <p className="text-lg font-bold text-green-600">{totalGratuite}</p>
+                  <p className="text-xs text-muted-foreground">مجاني</p>
+                </div>
               </div>
             </div>
           ))}
@@ -190,7 +206,10 @@ const Stats: React.FC = () => {
           {Object.entries(productStats).map(([name, stats]) => (
             <div key={name} className="flex items-center justify-between p-2 border-b last:border-0">
               <span className="font-medium">{name}</span>
-              <span className="text-primary font-bold">{stats.quantity} علبة</span>
+              <div className="flex gap-3">
+                <span className="text-primary font-bold">{stats.vente} مبيعات</span>
+                <span className="text-green-600 font-bold">{stats.gratuite} مجاني</span>
+              </div>
             </div>
           ))}
 

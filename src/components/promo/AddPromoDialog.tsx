@@ -28,7 +28,8 @@ const AddPromoDialog: React.FC<AddPromoDialogProps> = ({
   const { workerId } = useAuth();
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [selectedCustomerId, setSelectedCustomerId] = useState<string>('');
-  const [quantity, setQuantity] = useState(1);
+  const [venteQuantity, setVenteQuantity] = useState(1);
+  const [gratuiteQuantity, setGratuiteQuantity] = useState(0);
   const [notes, setNotes] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [isLoadingCustomers, setIsLoadingCustomers] = useState(true);
@@ -37,7 +38,8 @@ const AddPromoDialog: React.FC<AddPromoDialogProps> = ({
   useEffect(() => {
     if (open) {
       fetchCustomers();
-      setQuantity(1);
+      setVenteQuantity(1);
+      setGratuiteQuantity(0);
       setNotes('');
       setSelectedCustomerId('');
     }
@@ -80,13 +82,14 @@ const AddPromoDialog: React.FC<AddPromoDialogProps> = ({
         worker_id: workerId,
         customer_id: selectedCustomerId,
         product_id: product.id,
-        quantity,
+        vente_quantity: venteQuantity,
+        gratuite_quantity: gratuiteQuantity,
         notes: notes.trim() || null,
       });
 
       if (error) throw error;
 
-      toast.success(`تم تسجيل ${quantity} علبة ${product.name} بنجاح`);
+      toast.success(`تم تسجيل ${venteQuantity} مبيعات + ${gratuiteQuantity} مجاني من ${product.name}`);
       onSuccess();
       onOpenChange(false);
     } catch (error: any) {
@@ -152,31 +155,60 @@ const AddPromoDialog: React.FC<AddPromoDialogProps> = ({
               )}
             </div>
 
-            {/* Quantity */}
+            {/* Vente Quantity */}
             <div className="space-y-2">
-              <Label>عدد العلب</Label>
+              <Label>كمية المبيعات</Label>
               <div className="flex items-center gap-3 justify-center">
                 <Button
                   type="button"
                   variant="outline"
                   size="icon"
-                  onClick={() => setQuantity(Math.max(1, quantity - 1))}
-                  disabled={quantity <= 1}
-                  className="h-12 w-12 rounded-full"
+                  onClick={() => setVenteQuantity(Math.max(0, venteQuantity - 1))}
+                  disabled={venteQuantity <= 0}
+                  className="h-10 w-10 rounded-full"
                 >
-                  <Minus className="w-5 h-5" />
+                  <Minus className="w-4 h-4" />
                 </Button>
-                <div className="w-20 h-16 flex items-center justify-center bg-secondary rounded-xl">
-                  <span className="text-3xl font-bold">{quantity}</span>
+                <div className="w-16 h-14 flex items-center justify-center bg-secondary rounded-xl">
+                  <span className="text-2xl font-bold">{venteQuantity}</span>
                 </div>
                 <Button
                   type="button"
                   variant="outline"
                   size="icon"
-                  onClick={() => setQuantity(quantity + 1)}
-                  className="h-12 w-12 rounded-full"
+                  onClick={() => setVenteQuantity(venteQuantity + 1)}
+                  className="h-10 w-10 rounded-full"
                 >
-                  <Plus className="w-5 h-5" />
+                  <Plus className="w-4 h-4" />
+                </Button>
+              </div>
+            </div>
+
+            {/* Gratuite Quantity */}
+            <div className="space-y-2">
+              <Label>الكمية المجانية</Label>
+              <div className="flex items-center gap-3 justify-center">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon"
+                  onClick={() => setGratuiteQuantity(Math.max(0, gratuiteQuantity - 1))}
+                  disabled={gratuiteQuantity <= 0}
+                  className="h-10 w-10 rounded-full"
+                >
+                  <Minus className="w-4 h-4" />
+                </Button>
+                <div className="w-16 h-14 flex items-center justify-center bg-green-100 dark:bg-green-900 rounded-xl">
+                  <span className="text-2xl font-bold text-green-600">{gratuiteQuantity}</span>
+                </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon"
+                  onClick={() => setGratuiteQuantity(gratuiteQuantity + 1)}
+                  className="h-10 w-10 rounded-full"
+                >
+                  <Plus className="w-4 h-4" />
                 </Button>
               </div>
             </div>
@@ -197,7 +229,7 @@ const AddPromoDialog: React.FC<AddPromoDialogProps> = ({
             <Button
               type="submit"
               className="w-full h-12 text-lg font-bold"
-              disabled={isLoading || !selectedCustomerId}
+              disabled={isLoading || !selectedCustomerId || (venteQuantity === 0 && gratuiteQuantity === 0)}
             >
               {isLoading ? (
                 <>
