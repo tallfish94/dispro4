@@ -1,10 +1,11 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { PromoWithDetails, Worker } from '@/types/database';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Users, Calendar, Loader2, FileSpreadsheet } from 'lucide-react';
+import { Input } from '@/components/ui/input';
+import { Users, Calendar, Loader2, FileSpreadsheet, Search } from 'lucide-react';
 import { format, startOfMonth, endOfMonth, subMonths } from 'date-fns';
 import { ar } from 'date-fns/locale';
 import { toast } from 'sonner';
@@ -15,6 +16,7 @@ const PromoTable: React.FC = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [selectedWorker, setSelectedWorker] = useState<string>('all');
   const [selectedMonth, setSelectedMonth] = useState<string>('current');
+  const [searchQuery, setSearchQuery] = useState('');
 
   useEffect(() => {
     fetchData();
@@ -62,13 +64,27 @@ const PromoTable: React.FC = () => {
     return { start: new Date(0), end: now };
   };
 
-  const filteredPromos = promos.filter((promo) => {
+  const filteredPromos = useMemo(() => {
     const { start, end } = getDateRange();
-    const promoDate = new Date(promo.promo_date);
-    const inDateRange = promoDate >= start && promoDate <= end;
-    const matchesWorker = selectedWorker === 'all' || promo.worker_id === selectedWorker;
-    return inDateRange && matchesWorker;
-  });
+    
+    return promos.filter((promo) => {
+      const promoDate = new Date(promo.promo_date);
+      const inDateRange = promoDate >= start && promoDate <= end;
+      const matchesWorker = selectedWorker === 'all' || promo.worker_id === selectedWorker;
+      
+      // Search filter
+      const query = searchQuery.toLowerCase().trim();
+      const matchesSearch = !query || 
+        promo.customer?.name?.toLowerCase().includes(query) ||
+        promo.customer?.phone?.toLowerCase().includes(query) ||
+        promo.customer?.wilaya?.toLowerCase().includes(query) ||
+        promo.customer?.address?.toLowerCase().includes(query) ||
+        promo.product?.name?.toLowerCase().includes(query) ||
+        promo.worker?.full_name?.toLowerCase().includes(query);
+      
+      return inDateRange && matchesWorker && matchesSearch;
+    });
+  }, [promos, selectedWorker, selectedMonth, searchQuery]);
 
   if (isLoading) {
     return (
@@ -83,6 +99,17 @@ const PromoTable: React.FC = () => {
       <div className="flex items-center gap-2">
         <FileSpreadsheet className="w-6 h-6 text-primary" />
         <h2 className="text-xl font-bold">جدول البرومو</h2>
+      </div>
+
+      {/* Search */}
+      <div className="relative">
+        <Search className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+        <Input
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+          placeholder="البحث عن عميل، منتج، عامل..."
+          className="pr-10 text-right"
+        />
       </div>
 
       {/* Filters */}
