@@ -153,17 +153,29 @@ const PromoTable: React.FC = () => {
     return products.find(p => p.id === selectedProduct)?.name || '';
   };
 
+  // Algerian French month names
+  const algerianMonths = [
+    'جانفي', 'فيفري', 'مارس', 'أفريل', 'ماي', 'جوان',
+    'جويلية', 'أوت', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'
+  ];
+
+  const formatAlgerianDate = (date: Date) => {
+    const month = algerianMonths[date.getMonth()];
+    const year = date.getFullYear();
+    return `${month} ${year}`;
+  };
+
   const getDateRangeText = () => {
     const now = new Date();
     if (dateFilterType === 'custom' && startDate && endDate) {
       return `${format(startDate, 'dd/MM/yyyy')} - ${format(endDate, 'dd/MM/yyyy')}`;
     }
     if (dateFilterType === 'current') {
-      return format(now, 'MMMM yyyy', { locale: ar });
+      return formatAlgerianDate(now);
     }
     if (dateFilterType === 'last') {
       const lastMonth = subMonths(now, 1);
-      return format(lastMonth, 'MMMM yyyy', { locale: ar });
+      return formatAlgerianDate(lastMonth);
     }
     return 'كل الفترات';
   };
