@@ -5,10 +5,12 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
-import { Plus, Minus, User, Package, Loader2 } from 'lucide-react';
+import { Switch } from '@/components/ui/switch';
+import { Plus, Minus, User, Package, Loader2, Gift } from 'lucide-react';
 import { Product, Customer } from '@/types/database';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
+import { useLanguage } from '@/contexts/LanguageContext';
 import { toast } from 'sonner';
 import AddCustomerDialog from './AddCustomerDialog';
 
@@ -25,15 +27,20 @@ const AddPromoDialog: React.FC<AddPromoDialogProps> = ({
   product,
   onSuccess,
 }) => {
-  const { workerId } = useAuth();
+  const { workerId, role } = useAuth();
+  const { t } = useLanguage();
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [selectedCustomerId, setSelectedCustomerId] = useState<string>('');
   const [venteQuantity, setVenteQuantity] = useState(1);
   const [gratuiteQuantity, setGratuiteQuantity] = useState(0);
   const [notes, setNotes] = useState('');
+  const [hasBonus, setHasBonus] = useState(false);
+  const [bonusAmount, setBonusAmount] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [isLoadingCustomers, setIsLoadingCustomers] = useState(true);
   const [showAddCustomer, setShowAddCustomer] = useState(false);
+
+  const isAdmin = role === 'admin';
 
   useEffect(() => {
     if (open) {
@@ -42,6 +49,8 @@ const AddPromoDialog: React.FC<AddPromoDialogProps> = ({
       setGratuiteQuantity(0);
       setNotes('');
       setSelectedCustomerId('');
+      setHasBonus(false);
+      setBonusAmount('');
     }
   }, [open]);
 
@@ -67,7 +76,7 @@ const AddPromoDialog: React.FC<AddPromoDialogProps> = ({
     e.preventDefault();
 
     if (!selectedCustomerId) {
-      toast.error('الرجاء اختيار العميل');
+      toast.error(t('promos.select_customer'));
       return;
     }
 
@@ -85,11 +94,14 @@ const AddPromoDialog: React.FC<AddPromoDialogProps> = ({
         vente_quantity: venteQuantity,
         gratuite_quantity: gratuiteQuantity,
         notes: notes.trim() || null,
+        has_bonus: hasBonus,
+        bonus_amount: hasBonus ? parseInt(bonusAmount) || 0 : 0,
       });
 
       if (error) throw error;
 
-      toast.success(`تم تسجيل ${venteQuantity} مبيعات + ${gratuiteQuantity} مجاني من ${product.name}`);
+      const bonusText = hasBonus && bonusAmount ? ` + ${t('promos.has_bonus')} ${bonusAmount} ${t('currency.dzd')}` : '';
+      toast.success(`تم تسجيل ${venteQuantity} ${t('promos.sales')} + ${gratuiteQuantity} ${t('promos.free')} من ${product.name}${bonusText}`);
       onSuccess();
       onOpenChange(false);
     } catch (error: any) {
@@ -109,7 +121,7 @@ const AddPromoDialog: React.FC<AddPromoDialogProps> = ({
   return (
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="max-w-sm mx-auto" dir="rtl">
+        <DialogContent className="max-w-sm mx-auto max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-xl">
               <Package className="w-5 h-5 text-primary" />
@@ -122,7 +134,7 @@ const AddPromoDialog: React.FC<AddPromoDialogProps> = ({
             <div className="space-y-2">
               <Label className="flex items-center gap-2">
                 <User className="w-4 h-4" />
-                العميل
+                {t('nav.customers')}
               </Label>
               {isLoadingCustomers ? (
                 <div className="flex items-center justify-center py-4">
@@ -132,7 +144,7 @@ const AddPromoDialog: React.FC<AddPromoDialogProps> = ({
                 <div className="flex gap-2">
                   <Select value={selectedCustomerId} onValueChange={setSelectedCustomerId}>
                     <SelectTrigger className="flex-1">
-                      <SelectValue placeholder="اختر العميل" />
+                      <SelectValue placeholder={t('promos.select_customer')} />
                     </SelectTrigger>
                     <SelectContent className="bg-popover z-50">
                       {customers.map((customer) => (
@@ -157,7 +169,7 @@ const AddPromoDialog: React.FC<AddPromoDialogProps> = ({
 
             {/* Vente Quantity */}
             <div className="space-y-2">
-              <Label>كمية المبيعات</Label>
+              <Label>{t('promos.sales_quantity')}</Label>
               <div className="flex items-center gap-3 justify-center">
                 <Button
                   type="button"
@@ -186,7 +198,7 @@ const AddPromoDialog: React.FC<AddPromoDialogProps> = ({
 
             {/* Gratuite Quantity */}
             <div className="space-y-2">
-              <Label>الكمية المجانية</Label>
+              <Label>{t('promos.free_quantity')}</Label>
               <div className="flex items-center gap-3 justify-center">
                 <Button
                   type="button"
@@ -213,14 +225,49 @@ const AddPromoDialog: React.FC<AddPromoDialogProps> = ({
               </div>
             </div>
 
+            {/* Admin Only: Bonus Section */}
+            {isAdmin && (
+              <div className="space-y-3 p-3 bg-muted/50 rounded-lg">
+                <div className="flex items-center justify-between">
+                  <Label className="flex items-center gap-2">
+                    <Gift className="w-4 h-4 text-primary" />
+                    {t('promos.has_bonus')}
+                  </Label>
+                  <Switch
+                    checked={hasBonus}
+                    onCheckedChange={setHasBonus}
+                  />
+                </div>
+                
+                {hasBonus && (
+                  <div className="space-y-2">
+                    <Label>{t('promos.bonus_amount')}</Label>
+                    <div className="relative">
+                      <Input
+                        type="number"
+                        value={bonusAmount}
+                        onChange={(e) => setBonusAmount(e.target.value)}
+                        placeholder={t('promos.bonus_placeholder')}
+                        className="text-right pe-12"
+                        min="0"
+                      />
+                      <span className="absolute start-3 top-1/2 -translate-y-1/2 text-muted-foreground text-sm">
+                        {t('currency.dzd')}
+                      </span>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
             {/* Notes */}
             <div className="space-y-2">
-              <Label>ملاحظات (اختياري)</Label>
+              <Label>{t('common.notes')} ({t('common.optional')})</Label>
               <Textarea
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
-                placeholder="أضف ملاحظات..."
-                className="resize-none text-right"
+                placeholder={`${t('common.add')} ${t('common.notes')}...`}
+                className="resize-none"
                 rows={2}
               />
             </div>
@@ -233,11 +280,11 @@ const AddPromoDialog: React.FC<AddPromoDialogProps> = ({
             >
               {isLoading ? (
                 <>
-                  <Loader2 className="w-5 h-5 ml-2 animate-spin" />
-                  جاري التسجيل...
+                  <Loader2 className="w-5 h-5 ms-2 animate-spin" />
+                  {t('common.loading')}
                 </>
               ) : (
-                'تسجيل البرومو'
+                t('promos.add')
               )}
             </Button>
           </form>

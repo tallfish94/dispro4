@@ -86,9 +86,11 @@ export type Database = {
       }
       promos: {
         Row: {
+          bonus_amount: number | null
           created_at: string
           customer_id: string
           gratuite_quantity: number
+          has_bonus: boolean | null
           id: string
           notes: string | null
           product_id: string
@@ -97,9 +99,11 @@ export type Database = {
           worker_id: string
         }
         Insert: {
+          bonus_amount?: number | null
           created_at?: string
           customer_id: string
           gratuite_quantity?: number
+          has_bonus?: boolean | null
           id?: string
           notes?: string | null
           product_id: string
@@ -108,9 +112,11 @@ export type Database = {
           worker_id: string
         }
         Update: {
+          bonus_amount?: number | null
           created_at?: string
           customer_id?: string
           gratuite_quantity?: number
+          has_bonus?: boolean | null
           id?: string
           notes?: string | null
           product_id?: string
