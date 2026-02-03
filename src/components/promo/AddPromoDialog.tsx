@@ -125,24 +125,29 @@ const AddPromoDialog: React.FC<AddPromoDialogProps> = ({
   return (
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="max-w-sm mx-auto max-h-[90vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-xl">
-              <Package className="w-5 h-5 text-primary" />
+        <DialogContent className="max-w-sm mx-auto max-h-[90vh] overflow-y-auto p-0 gap-0 border-0">
+          {/* Header with gradient */}
+          <div className="bg-gradient-to-l from-primary to-primary/90 text-primary-foreground p-5 rounded-t-lg">
+            <DialogTitle className="flex items-center justify-center gap-3 text-xl font-bold">
+              <div className="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center">
+                <Package className="w-5 h-5" />
+              </div>
               {product?.name}
             </DialogTitle>
-          </DialogHeader>
+          </div>
 
-          <form onSubmit={handleSubmit} className="space-y-5">
+          <form onSubmit={handleSubmit} className="p-5 space-y-6">
             {/* Customer Selection */}
-            <div className="space-y-2">
-              <Label className="flex items-center gap-2">
-                <User className="w-4 h-4" />
+            <div className="space-y-3">
+              <Label className="flex items-center gap-2 text-base font-semibold">
+                <div className="w-8 h-8 rounded-lg bg-secondary flex items-center justify-center">
+                  <User className="w-4 h-4 text-secondary-foreground" />
+                </div>
                 {t('nav.customers')}
               </Label>
               {isLoadingCustomers ? (
-                <div className="flex items-center justify-center py-4">
-                  <Loader2 className="w-5 h-5 animate-spin" />
+                <div className="flex items-center justify-center py-6">
+                  <Loader2 className="w-6 h-6 animate-spin text-primary" />
                 </div>
               ) : (
                 <div className="flex gap-2">
@@ -152,16 +157,25 @@ const AddPromoDialog: React.FC<AddPromoDialogProps> = ({
                         variant="outline"
                         role="combobox"
                         aria-expanded={customerSearchOpen}
-                        className="flex-1 justify-between font-normal"
+                        className={cn(
+                          "flex-1 justify-between font-normal h-12 text-base border-2 transition-colors",
+                          selectedCustomer 
+                            ? "border-primary/30 bg-primary/5" 
+                            : "border-border hover:border-primary/50"
+                        )}
                       >
-                        {selectedCustomer ? selectedCustomer.name : t('promos.select_customer')}
+                        {selectedCustomer ? (
+                          <span className="font-medium">{selectedCustomer.name}</span>
+                        ) : (
+                          <span className="text-muted-foreground">{t('promos.select_customer')}</span>
+                        )}
                         <ChevronsUpDown className="ms-2 h-4 w-4 shrink-0 opacity-50" />
                       </Button>
                     </PopoverTrigger>
                     <PopoverContent className="w-[280px] p-0" align="start">
                       <Command>
-                        <CommandInput placeholder={t('common.search')} className="text-right" dir="rtl" />
-                        <CommandList>
+                        <CommandInput placeholder={t('common.search')} className="text-right h-12" dir="rtl" />
+                        <CommandList className="max-h-60">
                           <CommandEmpty>{t('customers.no_customers')}</CommandEmpty>
                           <CommandGroup>
                             {customers.map((customer) => (
@@ -172,16 +186,16 @@ const AddPromoDialog: React.FC<AddPromoDialogProps> = ({
                                   setSelectedCustomerId(customer.id);
                                   setCustomerSearchOpen(false);
                                 }}
-                                className="text-right"
+                                className="text-right py-3"
                                 dir="rtl"
                               >
                                 <Check
                                   className={cn(
-                                    "me-2 h-4 w-4",
+                                    "me-2 h-4 w-4 text-primary",
                                     selectedCustomerId === customer.id ? "opacity-100" : "opacity-0"
                                   )}
                                 />
-                                {customer.name}
+                                <span className="font-medium">{customer.name}</span>
                                 {customer.wilaya && (
                                   <span className="text-muted-foreground text-xs me-auto">
                                     {customer.wilaya}
@@ -196,81 +210,92 @@ const AddPromoDialog: React.FC<AddPromoDialogProps> = ({
                   </Popover>
                   <Button
                     type="button"
-                    variant="outline"
+                    variant="secondary"
                     size="icon"
                     onClick={() => setShowAddCustomer(true)}
-                    className="shrink-0"
+                    className="shrink-0 h-12 w-12"
                   >
-                    <Plus className="w-4 h-4" />
+                    <Plus className="w-5 h-5" />
                   </Button>
                 </div>
               )}
             </div>
 
-            {/* Vente Quantity */}
-            <div className="space-y-2">
-              <Label>{t('promos.sales_quantity')}</Label>
-              <div className="flex items-center gap-3 justify-center">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="icon"
-                  onClick={() => setVenteQuantity(Math.max(0, venteQuantity - 1))}
-                  disabled={venteQuantity <= 0}
-                  className="h-10 w-10 rounded-full"
-                >
-                  <Minus className="w-4 h-4" />
-                </Button>
-                <div className="w-16 h-14 flex items-center justify-center bg-secondary rounded-xl">
-                  <span className="text-2xl font-bold">{venteQuantity}</span>
+            {/* Quantities Section */}
+            <div className="grid grid-cols-2 gap-4">
+              {/* Vente Quantity */}
+              <div className="space-y-3">
+                <Label className="text-center block text-sm font-semibold text-muted-foreground">
+                  {t('promos.sales_quantity')}
+                </Label>
+                <div className="flex flex-col items-center gap-2">
+                  <div className="w-20 h-20 flex items-center justify-center bg-secondary rounded-2xl border-2 border-secondary shadow-inner">
+                    <span className="text-4xl font-bold text-secondary-foreground">{venteQuantity}</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon"
+                      onClick={() => setVenteQuantity(Math.max(0, venteQuantity - 1))}
+                      disabled={venteQuantity <= 0}
+                      className="h-9 w-9 rounded-full border-2 hover:bg-secondary hover:text-secondary-foreground"
+                    >
+                      <Minus className="w-4 h-4" />
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon"
+                      onClick={() => setVenteQuantity(venteQuantity + 1)}
+                      className="h-9 w-9 rounded-full border-2 hover:bg-secondary hover:text-secondary-foreground"
+                    >
+                      <Plus className="w-4 h-4" />
+                    </Button>
+                  </div>
                 </div>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="icon"
-                  onClick={() => setVenteQuantity(venteQuantity + 1)}
-                  className="h-10 w-10 rounded-full"
-                >
-                  <Plus className="w-4 h-4" />
-                </Button>
               </div>
-            </div>
 
-            {/* Gratuite Quantity */}
-            <div className="space-y-2">
-              <Label>{t('promos.free_quantity')}</Label>
-              <div className="flex items-center gap-3 justify-center">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="icon"
-                  onClick={() => setGratuiteQuantity(Math.max(0, gratuiteQuantity - 1))}
-                  disabled={gratuiteQuantity <= 0}
-                  className="h-10 w-10 rounded-full"
-                >
-                  <Minus className="w-4 h-4" />
-                </Button>
-                <div className="w-16 h-14 flex items-center justify-center bg-green-100 dark:bg-green-900 rounded-xl">
-                  <span className="text-2xl font-bold text-green-600">{gratuiteQuantity}</span>
+              {/* Gratuite Quantity */}
+              <div className="space-y-3">
+                <Label className="text-center block text-sm font-semibold text-muted-foreground">
+                  {t('promos.free_quantity')}
+                </Label>
+                <div className="flex flex-col items-center gap-2">
+                  <div className="w-20 h-20 flex items-center justify-center bg-emerald-500/10 rounded-2xl border-2 border-emerald-500/30 shadow-inner">
+                    <span className="text-4xl font-bold text-emerald-600 dark:text-emerald-400">{gratuiteQuantity}</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon"
+                      onClick={() => setGratuiteQuantity(Math.max(0, gratuiteQuantity - 1))}
+                      disabled={gratuiteQuantity <= 0}
+                      className="h-9 w-9 rounded-full border-2 border-emerald-500/30 hover:bg-emerald-500/10 hover:text-emerald-600"
+                    >
+                      <Minus className="w-4 h-4" />
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon"
+                      onClick={() => setGratuiteQuantity(gratuiteQuantity + 1)}
+                      className="h-9 w-9 rounded-full border-2 border-emerald-500/30 hover:bg-emerald-500/10 hover:text-emerald-600"
+                    >
+                      <Plus className="w-4 h-4" />
+                    </Button>
+                  </div>
                 </div>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="icon"
-                  onClick={() => setGratuiteQuantity(gratuiteQuantity + 1)}
-                  className="h-10 w-10 rounded-full"
-                >
-                  <Plus className="w-4 h-4" />
-                </Button>
               </div>
             </div>
 
             {/* Admin Only: Bonus Section */}
             {isAdmin && (
-              <div className="space-y-3 p-3 bg-muted/50 rounded-lg">
+              <div className="space-y-3 p-4 bg-gradient-to-r from-amber-500/10 to-orange-500/10 rounded-xl border border-amber-500/20">
                 <div className="flex items-center justify-between">
-                  <Label className="flex items-center gap-2">
-                    <Gift className="w-4 h-4 text-primary" />
+                  <Label className="flex items-center gap-2 font-semibold">
+                    <Gift className="w-5 h-5 text-amber-600" />
                     {t('promos.has_bonus')}
                   </Label>
                   <Switch
@@ -280,18 +305,18 @@ const AddPromoDialog: React.FC<AddPromoDialogProps> = ({
                 </div>
                 
                 {hasBonus && (
-                  <div className="space-y-2">
-                    <Label>{t('promos.bonus_amount')}</Label>
+                  <div className="space-y-2 pt-2">
+                    <Label className="text-sm">{t('promos.bonus_amount')}</Label>
                     <div className="relative">
                       <Input
                         type="number"
                         value={bonusAmount}
                         onChange={(e) => setBonusAmount(e.target.value)}
                         placeholder={t('promos.bonus_placeholder')}
-                        className="text-right pe-12"
+                        className="text-right pe-12 h-12 text-lg font-semibold border-2 border-amber-500/30 focus:border-amber-500"
                         min="0"
                       />
-                      <span className="absolute start-3 top-1/2 -translate-y-1/2 text-muted-foreground text-sm">
+                      <span className="absolute start-3 top-1/2 -translate-y-1/2 text-amber-600 font-medium">
                         {t('currency.dzd')}
                       </span>
                     </div>
@@ -302,12 +327,14 @@ const AddPromoDialog: React.FC<AddPromoDialogProps> = ({
 
             {/* Notes */}
             <div className="space-y-2">
-              <Label>{t('common.notes')} ({t('common.optional')})</Label>
+              <Label className="text-sm text-muted-foreground">
+                {t('common.notes')} ({t('common.optional')})
+              </Label>
               <Textarea
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
                 placeholder={`${t('common.add')} ${t('common.notes')}...`}
-                className="resize-none"
+                className="resize-none border-2 focus:border-primary/50 min-h-[60px]"
                 rows={2}
               />
             </div>
@@ -315,7 +342,7 @@ const AddPromoDialog: React.FC<AddPromoDialogProps> = ({
             {/* Submit */}
             <Button
               type="submit"
-              className="w-full h-12 text-lg font-bold"
+              className="w-full h-14 text-lg font-bold rounded-xl shadow-lg shadow-primary/25 transition-all hover:shadow-xl hover:shadow-primary/30 hover:scale-[1.02] active:scale-[0.98]"
               disabled={isLoading || !selectedCustomerId || (venteQuantity === 0 && gratuiteQuantity === 0)}
             >
               {isLoading ? (
@@ -324,7 +351,10 @@ const AddPromoDialog: React.FC<AddPromoDialogProps> = ({
                   {t('common.loading')}
                 </>
               ) : (
-                t('promos.add')
+                <>
+                  <Package className="w-5 h-5 ms-2" />
+                  {t('promos.add')}
+                </>
               )}
             </Button>
           </form>
