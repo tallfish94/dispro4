@@ -19,8 +19,9 @@ const PromoPrintView = forwardRef<HTMLDivElement, PromoPrintViewProps>(
     const minRows = 20;
     const emptyRowsCount = Math.max(0, minRows - promos.length);
 
+    // This component is rendered directly in body for printing
     return (
-      <div ref={ref} className="print-container" dir="rtl">
+      <div ref={ref} className="print-container" dir="rtl" style={{ display: 'none' }}>
         {/* Header - Title */}
         <div className="print-title-header">
           <h1>{title}</h1>
