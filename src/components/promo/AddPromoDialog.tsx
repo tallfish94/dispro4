@@ -3,17 +3,18 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { Textarea } from '@/components/ui/textarea';
 import { Switch } from '@/components/ui/switch';
-import { Plus, Minus, User, Package, Loader2, Gift } from 'lucide-react';
+import { Plus, Minus, User, Package, Loader2, Gift, Check, ChevronsUpDown } from 'lucide-react';
 import { Product, Customer } from '@/types/database';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { toast } from 'sonner';
 import AddCustomerDialog from './AddCustomerDialog';
-
+import { cn } from '@/lib/utils';
 interface AddPromoDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -39,8 +40,11 @@ const AddPromoDialog: React.FC<AddPromoDialogProps> = ({
   const [isLoading, setIsLoading] = useState(false);
   const [isLoadingCustomers, setIsLoadingCustomers] = useState(true);
   const [showAddCustomer, setShowAddCustomer] = useState(false);
+  const [customerSearchOpen, setCustomerSearchOpen] = useState(false);
 
   const isAdmin = role === 'admin';
+  
+  const selectedCustomer = customers.find(c => c.id === selectedCustomerId);
 
   useEffect(() => {
     if (open) {
@@ -142,18 +146,54 @@ const AddPromoDialog: React.FC<AddPromoDialogProps> = ({
                 </div>
               ) : (
                 <div className="flex gap-2">
-                  <Select value={selectedCustomerId} onValueChange={setSelectedCustomerId}>
-                    <SelectTrigger className="flex-1">
-                      <SelectValue placeholder={t('promos.select_customer')} />
-                    </SelectTrigger>
-                    <SelectContent className="bg-popover z-50">
-                      {customers.map((customer) => (
-                        <SelectItem key={customer.id} value={customer.id}>
-                          {customer.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                  <Popover open={customerSearchOpen} onOpenChange={setCustomerSearchOpen}>
+                    <PopoverTrigger asChild>
+                      <Button
+                        variant="outline"
+                        role="combobox"
+                        aria-expanded={customerSearchOpen}
+                        className="flex-1 justify-between font-normal"
+                      >
+                        {selectedCustomer ? selectedCustomer.name : t('promos.select_customer')}
+                        <ChevronsUpDown className="ms-2 h-4 w-4 shrink-0 opacity-50" />
+                      </Button>
+                    </PopoverTrigger>
+                    <PopoverContent className="w-[280px] p-0" align="start">
+                      <Command>
+                        <CommandInput placeholder={t('common.search')} className="text-right" dir="rtl" />
+                        <CommandList>
+                          <CommandEmpty>{t('customers.no_customers')}</CommandEmpty>
+                          <CommandGroup>
+                            {customers.map((customer) => (
+                              <CommandItem
+                                key={customer.id}
+                                value={customer.name}
+                                onSelect={() => {
+                                  setSelectedCustomerId(customer.id);
+                                  setCustomerSearchOpen(false);
+                                }}
+                                className="text-right"
+                                dir="rtl"
+                              >
+                                <Check
+                                  className={cn(
+                                    "me-2 h-4 w-4",
+                                    selectedCustomerId === customer.id ? "opacity-100" : "opacity-0"
+                                  )}
+                                />
+                                {customer.name}
+                                {customer.wilaya && (
+                                  <span className="text-muted-foreground text-xs me-auto">
+                                    {customer.wilaya}
+                                  </span>
+                                )}
+                              </CommandItem>
+                            ))}
+                          </CommandGroup>
+                        </CommandList>
+                      </Command>
+                    </PopoverContent>
+                  </Popover>
                   <Button
                     type="button"
                     variant="outline"
