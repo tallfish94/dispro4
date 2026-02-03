@@ -1,9 +1,9 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { supabase } from '@/integrations/supabase/client';
-import { PromoWithDetails, Worker } from '@/types/database';
+import { PromoWithDetails, Worker, Branch } from '@/types/database';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Package, Users, TrendingUp, Loader2, Calendar } from 'lucide-react';
+import { Package, Users, TrendingUp, Loader2, Calendar, Building2 } from 'lucide-react';
 import { format, startOfMonth, endOfMonth, subMonths } from 'date-fns';
 import { ar } from 'date-fns/locale';
 import { toast } from 'sonner';
@@ -11,9 +11,11 @@ import { toast } from 'sonner';
 const Stats: React.FC = () => {
   const [promos, setPromos] = useState<PromoWithDetails[]>([]);
   const [workers, setWorkers] = useState<Worker[]>([]);
+  const [branches, setBranches] = useState<Branch[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [selectedWorker, setSelectedWorker] = useState<string>('all');
   const [selectedMonth, setSelectedMonth] = useState<string>('current');
+  const [selectedBranch, setSelectedBranch] = useState<string>('all');
 
   useEffect(() => {
     fetchData();
@@ -21,7 +23,7 @@ const Stats: React.FC = () => {
 
   const fetchData = async () => {
     try {
-      const [promosRes, workersRes] = await Promise.all([
+      const [promosRes, workersRes, branchesRes] = await Promise.all([
         supabase
           .from('promos')
           .select(`
@@ -35,13 +37,20 @@ const Stats: React.FC = () => {
           .from('workers_safe')
           .select('*')
           .eq('role', 'worker'),
+        supabase
+          .from('branches')
+          .select('*')
+          .eq('is_active', true)
+          .order('name'),
       ]);
 
       if (promosRes.error) throw promosRes.error;
       if (workersRes.error) throw workersRes.error;
+      if (branchesRes.error) throw branchesRes.error;
 
       setPromos(promosRes.data || []);
       setWorkers(workersRes.data || []);
+      setBranches(branchesRes.data || []);
     } catch (error) {
       console.error('Error fetching data:', error);
       toast.error('فشل تحميل البيانات');
@@ -61,19 +70,32 @@ const Stats: React.FC = () => {
     return { start: new Date(0), end: now };
   };
 
-  const filteredPromos = promos.filter((promo) => {
+  // Filter workers by selected branch
+  const filteredWorkers = useMemo(() => {
+    if (selectedBranch === 'all') return workers;
+    return workers.filter(w => w.branch_id === selectedBranch);
+  }, [workers, selectedBranch]);
+
+  const filteredPromos = useMemo(() => {
     const { start, end } = getDateRange();
-    const promoDate = new Date(promo.promo_date);
-    const inDateRange = promoDate >= start && promoDate <= end;
-    const matchesWorker = selectedWorker === 'all' || promo.worker_id === selectedWorker;
-    return inDateRange && matchesWorker;
-  });
+    
+    return promos.filter((promo) => {
+      const promoDate = new Date(promo.promo_date);
+      const inDateRange = promoDate >= start && promoDate <= end;
+      const matchesWorker = selectedWorker === 'all' || promo.worker_id === selectedWorker;
+      
+      // Branch filter - check worker's branch
+      const matchesBranch = selectedBranch === 'all' || promo.worker?.branch_id === selectedBranch;
+      
+      return inDateRange && matchesWorker && matchesBranch;
+    });
+  }, [promos, selectedWorker, selectedMonth, selectedBranch]);
 
   const totalVente = filteredPromos.reduce((sum, p) => sum + p.vente_quantity, 0);
   const totalGratuite = filteredPromos.reduce((sum, p) => sum + p.gratuite_quantity, 0);
   const totalPromos = filteredPromos.length;
 
-  const workerStats = workers.map((worker) => {
+  const workerStats = filteredWorkers.map((worker) => {
     const workerPromos = filteredPromos.filter((p) => p.worker_id === worker.id);
     return {
       worker,
@@ -107,33 +129,54 @@ const Stats: React.FC = () => {
       <h2 className="text-xl font-bold">الإحصائيات</h2>
 
       {/* Filters */}
-      <div className="flex gap-2">
-        <Select value={selectedMonth} onValueChange={setSelectedMonth}>
-          <SelectTrigger className="flex-1">
-            <Calendar className="w-4 h-4 ml-2" />
+      <div className="space-y-2">
+        {/* Branch Filter */}
+        <Select value={selectedBranch} onValueChange={(val) => {
+          setSelectedBranch(val);
+          setSelectedWorker('all'); // Reset worker when branch changes
+        }}>
+          <SelectTrigger className="w-full">
+            <Building2 className="w-4 h-4 ml-2" />
             <SelectValue />
           </SelectTrigger>
           <SelectContent className="bg-popover z-50">
-            <SelectItem value="current">الشهر الحالي</SelectItem>
-            <SelectItem value="last">الشهر الماضي</SelectItem>
-            <SelectItem value="all">الكل</SelectItem>
-          </SelectContent>
-        </Select>
-
-        <Select value={selectedWorker} onValueChange={setSelectedWorker}>
-          <SelectTrigger className="flex-1">
-            <Users className="w-4 h-4 ml-2" />
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent className="bg-popover z-50">
-            <SelectItem value="all">جميع العمال</SelectItem>
-            {workers.map((worker) => (
-              <SelectItem key={worker.id} value={worker.id}>
-                {worker.full_name}
+            <SelectItem value="all">جميع الفروع</SelectItem>
+            {branches.map((branch) => (
+              <SelectItem key={branch.id} value={branch.id}>
+                {branch.name} - {branch.wilaya}
               </SelectItem>
             ))}
           </SelectContent>
         </Select>
+
+        <div className="flex gap-2">
+          <Select value={selectedMonth} onValueChange={setSelectedMonth}>
+            <SelectTrigger className="flex-1">
+              <Calendar className="w-4 h-4 ml-2" />
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent className="bg-popover z-50">
+              <SelectItem value="current">الشهر الحالي</SelectItem>
+              <SelectItem value="last">الشهر الماضي</SelectItem>
+              <SelectItem value="all">الكل</SelectItem>
+            </SelectContent>
+          </Select>
+
+          <Select value={selectedWorker} onValueChange={setSelectedWorker}>
+            <SelectTrigger className="flex-1">
+              <Users className="w-4 h-4 ml-2" />
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent className="bg-popover z-50">
+              <SelectItem value="all">جميع العمال</SelectItem>
+              {filteredWorkers.map((worker) => (
+                <SelectItem key={worker.id} value={worker.id}>
+                  {worker.full_name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
       </div>
 
       {/* Summary Stats */}
