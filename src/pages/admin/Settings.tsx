@@ -48,7 +48,7 @@ const Settings: React.FC = () => {
         <CardContent className="space-y-2">
           <div className="flex justify-between">
             <span className="text-muted-foreground">اسم التطبيق</span>
-            <span className="font-medium">Aroma Proma</span>
+            <span className="font-medium">Laser Food</span>
           </div>
           <div className="flex justify-between">
             <span className="text-muted-foreground">الإصدار</span>
@@ -67,7 +67,7 @@ const Settings: React.FC = () => {
         </CardHeader>
         <CardContent>
           <p className="text-sm text-muted-foreground leading-relaxed">
-            نظام Aroma Proma لإدارة العروض الترويجية. يتيح للعمال تسجيل العروض المقدمة للعملاء 
+            نظام Laser Food لإدارة العروض الترويجية للقهوة. يتيح للعمال تسجيل العروض المقدمة للعملاء 
             ويوفر للمدراء إحصائيات شاملة عن أداء كل عامل.
           </p>
         </CardContent>

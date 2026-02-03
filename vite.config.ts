@@ -20,8 +20,8 @@ export default defineConfig(({ mode }) => ({
       registerType: "autoUpdate",
       includeAssets: ["favicon.ico", "apple-touch-icon.png", "mask-icon.svg"],
       manifest: {
-        name: "Aroma Proma",
-        short_name: "Aroma Proma",
+        name: "Laser Food",
+        short_name: "Laser Food",
         description: "نظام إدارة العروض الترويجية للقهوة",
         theme_color: "#DC2626",
         background_color: "#0a0a0a",
