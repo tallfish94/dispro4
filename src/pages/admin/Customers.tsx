@@ -9,7 +9,7 @@ import { Label } from '@/components/ui/label';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Plus, User, Loader2, Trash2, Phone, MapPin, Search } from 'lucide-react';
+import { Plus, User, Loader2, Trash2, Phone, MapPin, Search, Pencil } from 'lucide-react';
 import { toast } from 'sonner';
 import { ALGERIAN_WILAYAS, DEFAULT_WILAYA } from '@/data/algerianWilayas';
 
@@ -21,12 +21,16 @@ const Customers: React.FC = () => {
   const [showAddDialog, setShowAddDialog] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   
-  // Add form state
+  // Add/Edit form state
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [address, setAddress] = useState('');
   const [wilaya, setWilaya] = useState(DEFAULT_WILAYA);
   const [isSaving, setIsSaving] = useState(false);
+  
+  // Edit state
+  const [editingCustomer, setEditingCustomer] = useState<Customer | null>(null);
+  const [showEditDialog, setShowEditDialog] = useState(false);
   
   // Delete state
   const [customerToDelete, setCustomerToDelete] = useState<Customer | null>(null);
@@ -99,6 +103,50 @@ const Customers: React.FC = () => {
     }
   };
 
+  const handleEditCustomer = async (e: React.FormEvent) => {
+    e.preventDefault();
+
+    if (!editingCustomer || !name.trim()) {
+      toast.error('الرجاء إدخال اسم العميل');
+      return;
+    }
+
+    setIsSaving(true);
+    try {
+      const { error } = await supabase
+        .from('customers')
+        .update({
+          name: name.trim(),
+          phone: phone.trim() || null,
+          address: address.trim() || null,
+          wilaya: wilaya,
+        })
+        .eq('id', editingCustomer.id);
+
+      if (error) throw error;
+
+      toast.success('تم تحديث بيانات العميل بنجاح');
+      setShowEditDialog(false);
+      setEditingCustomer(null);
+      resetForm();
+      fetchCustomers();
+    } catch (error: any) {
+      console.error('Error updating customer:', error);
+      toast.error(error.message || 'فشل تحديث بيانات العميل');
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const openEditDialog = (customer: Customer) => {
+    setEditingCustomer(customer);
+    setName(customer.name);
+    setPhone(customer.phone || '');
+    setAddress(customer.address || '');
+    setWilaya(customer.wilaya || DEFAULT_WILAYA);
+    setShowEditDialog(true);
+  };
+
   const resetForm = () => {
     setName('');
     setPhone('');
@@ -142,7 +190,10 @@ const Customers: React.FC = () => {
       {/* Header */}
       <div className="flex items-center justify-between">
         <h2 className="text-xl font-bold">إدارة العملاء</h2>
-        <Dialog open={showAddDialog} onOpenChange={setShowAddDialog}>
+        <Dialog open={showAddDialog} onOpenChange={(open) => {
+          setShowAddDialog(open);
+          if (!open) resetForm();
+        }}>
           <DialogTrigger asChild>
             <Button size="sm">
               <Plus className="w-4 h-4 ml-2" />
@@ -262,16 +313,29 @@ const Customers: React.FC = () => {
                         <span>{customer.wilaya}</span>
                       </div>
                     )}
+                    {customer.address && (
+                      <p className="text-xs text-muted-foreground mt-1">{customer.address}</p>
+                    )}
                   </div>
                 </div>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="text-destructive hover:text-destructive hover:bg-destructive/10"
-                  onClick={() => setCustomerToDelete(customer)}
-                >
-                  <Trash2 className="w-4 h-4" />
-                </Button>
+                <div className="flex items-center gap-1">
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="text-muted-foreground hover:text-primary hover:bg-primary/10"
+                    onClick={() => openEditDialog(customer)}
+                  >
+                    <Pencil className="w-4 h-4" />
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="text-destructive hover:text-destructive hover:bg-destructive/10"
+                    onClick={() => setCustomerToDelete(customer)}
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </Button>
+                </div>
               </div>
             </CardContent>
           </Card>
@@ -284,6 +348,78 @@ const Customers: React.FC = () => {
           </div>
         )}
       </div>
+
+      {/* Edit Dialog */}
+      <Dialog open={showEditDialog} onOpenChange={(open) => {
+        setShowEditDialog(open);
+        if (!open) {
+          setEditingCustomer(null);
+          resetForm();
+        }
+      }}>
+        <DialogContent className="max-w-sm" dir="rtl">
+          <DialogHeader>
+            <DialogTitle>تعديل بيانات العميل</DialogTitle>
+          </DialogHeader>
+          <form onSubmit={handleEditCustomer} className="space-y-4">
+            <div className="space-y-2">
+              <Label>اسم العميل *</Label>
+              <Input
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="أدخل اسم العميل"
+                className="text-right"
+                autoFocus
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>رقم الهاتف</Label>
+              <Input
+                type="tel"
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                placeholder="أدخل رقم الهاتف"
+                className="text-right"
+                dir="ltr"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>الولاية</Label>
+              <Select value={wilaya} onValueChange={setWilaya}>
+                <SelectTrigger>
+                  <SelectValue placeholder="اختر الولاية" />
+                </SelectTrigger>
+                <SelectContent className="bg-popover z-50 max-h-60">
+                  {ALGERIAN_WILAYAS.map((w) => (
+                    <SelectItem key={w.code} value={w.name}>
+                      {w.code} - {w.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label>العنوان</Label>
+              <Input
+                value={address}
+                onChange={(e) => setAddress(e.target.value)}
+                placeholder="أدخل العنوان"
+                className="text-right"
+              />
+            </div>
+            <Button type="submit" className="w-full" disabled={isSaving}>
+              {isSaving ? (
+                <>
+                  <Loader2 className="w-4 h-4 ml-2 animate-spin" />
+                  جاري الحفظ...
+                </>
+              ) : (
+                'حفظ التغييرات'
+              )}
+            </Button>
+          </form>
+        </DialogContent>
+      </Dialog>
 
       {/* Delete Confirmation Dialog */}
       <AlertDialog open={!!customerToDelete} onOpenChange={(open) => !open && setCustomerToDelete(null)}>
