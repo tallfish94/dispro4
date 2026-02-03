@@ -2,11 +2,119 @@ import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { AuthProvider, useAuth } from "@/contexts/AuthContext";
+import MobileLayout from "@/components/layout/MobileLayout";
+import LoginForm from "@/components/auth/LoginForm";
 import Index from "./pages/Index";
+import MyPromos from "./pages/MyPromos";
+import Workers from "./pages/admin/Workers";
+import Products from "./pages/admin/Products";
+import Stats from "./pages/admin/Stats";
+import Settings from "./pages/admin/Settings";
 import NotFound from "./pages/NotFound";
+import { Loader2 } from "lucide-react";
 
 const queryClient = new QueryClient();
+
+// Protected Route Component
+const ProtectedRoute: React.FC<{ 
+  children: React.ReactNode;
+  adminOnly?: boolean;
+}> = ({ children, adminOnly = false }) => {
+  const { isAuthenticated, isLoading, role } = useAuth();
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-secondary">
+        <Loader2 className="w-8 h-8 animate-spin text-primary" />
+      </div>
+    );
+  }
+
+  if (!isAuthenticated) {
+    return <Navigate to="/login" replace />;
+  }
+
+  if (adminOnly && role !== 'admin') {
+    return <Navigate to="/" replace />;
+  }
+
+  return <MobileLayout>{children}</MobileLayout>;
+};
+
+// Public Route (redirect if authenticated)
+const PublicRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { isAuthenticated, isLoading } = useAuth();
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-secondary">
+        <Loader2 className="w-8 h-8 animate-spin text-primary" />
+      </div>
+    );
+  }
+
+  if (isAuthenticated) {
+    return <Navigate to="/" replace />;
+  }
+
+  return <>{children}</>;
+};
+
+const AppRoutes = () => {
+  return (
+    <Routes>
+      {/* Public Routes */}
+      <Route path="/login" element={
+        <PublicRoute>
+          <LoginForm />
+        </PublicRoute>
+      } />
+
+      {/* Protected Routes */}
+      <Route path="/" element={
+        <ProtectedRoute>
+          <Index />
+        </ProtectedRoute>
+      } />
+
+      <Route path="/my-promos" element={
+        <ProtectedRoute>
+          <MyPromos />
+        </ProtectedRoute>
+      } />
+
+      {/* Admin Routes */}
+      <Route path="/workers" element={
+        <ProtectedRoute adminOnly>
+          <Workers />
+        </ProtectedRoute>
+      } />
+
+      <Route path="/products" element={
+        <ProtectedRoute adminOnly>
+          <Products />
+        </ProtectedRoute>
+      } />
+
+      <Route path="/stats" element={
+        <ProtectedRoute adminOnly>
+          <Stats />
+        </ProtectedRoute>
+      } />
+
+      <Route path="/settings" element={
+        <ProtectedRoute adminOnly>
+          <Settings />
+        </ProtectedRoute>
+      } />
+
+      {/* 404 */}
+      <Route path="*" element={<NotFound />} />
+    </Routes>
+  );
+};
 
 const App = () => (
   <QueryClientProvider client={queryClient}>
@@ -14,11 +122,9 @@ const App = () => (
       <Toaster />
       <Sonner />
       <BrowserRouter>
-        <Routes>
-          <Route path="/" element={<Index />} />
-          {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
-          <Route path="*" element={<NotFound />} />
-        </Routes>
+        <AuthProvider>
+          <AppRoutes />
+        </AuthProvider>
       </BrowserRouter>
     </TooltipProvider>
   </QueryClientProvider>
