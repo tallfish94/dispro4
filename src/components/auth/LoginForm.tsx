@@ -9,7 +9,7 @@ import { toast } from 'sonner';
 
 const LoginForm: React.FC = () => {
   const { login } = useAuth();
-  const [email, setEmail] = useState('');
+  const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
@@ -17,16 +17,14 @@ const LoginForm: React.FC = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     
-    if (!email.trim() || !password.trim()) {
+    if (!username.trim() || !password.trim()) {
       toast.error('الرجاء إدخال اسم المستخدم وكلمة المرور');
       return;
     }
 
     setIsLoading(true);
     try {
-      // Convert username to email format if needed
-      const emailToUse = email.includes('@') ? email : `${email}@aromaproma.local`;
-      await login(emailToUse, password);
+      await login(username.trim(), password);
       toast.success('تم تسجيل الدخول بنجاح');
     } catch (error: any) {
       console.error('Login error:', error);
@@ -53,11 +51,11 @@ const LoginForm: React.FC = () => {
             <div className="space-y-2">
               <Label htmlFor="email">اسم المستخدم</Label>
               <Input
-                id="email"
+                id="username"
                 type="text"
                 placeholder="أدخل اسم المستخدم"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
                 className="text-right"
                 autoComplete="username"
                 disabled={isLoading}
