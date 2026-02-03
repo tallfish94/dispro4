@@ -74,7 +74,7 @@ const PromoPrintView = forwardRef<HTMLDivElement, PromoPrintViewProps>(
           left: '50%',
           transform: 'translate(-50%, -50%)',
           zIndex: 0,
-          opacity: 0.1,
+          opacity: 0.2,
           pointerEvents: 'none'
         }}>
           <img src={logoImage} alt="" style={{ width: '280px', height: 'auto' }} />
