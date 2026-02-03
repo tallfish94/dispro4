@@ -178,19 +178,41 @@
     print-color-adjust: exact !important;
   }
 
+  /* Hide everything by default */
+  body > * {
+    display: none !important;
+  }
+
   body {
     background: white !important;
     margin: 0;
     padding: 0;
   }
 
-  .no-print {
+  .no-print,
+  nav,
+  header,
+  footer,
+  aside,
+  .fixed,
+  .sticky {
     display: none !important;
+  }
+
+  /* Only show print container */
+  .print-container,
+  .print-container * {
+    visibility: visible !important;
   }
 
   .print-container {
     display: block !important;
-    width: 100%;
+    position: absolute !important;
+    top: 0 !important;
+    left: 0 !important;
+    right: 0 !important;
+    width: 100% !important;
+    z-index: 99999 !important;
     font-family: 'Cairo', 'Traditional Arabic', 'Arial', sans-serif;
     font-size: 11pt;
     color: #000;
