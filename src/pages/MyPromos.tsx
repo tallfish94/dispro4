@@ -1,9 +1,10 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { PromoWithDetails } from '@/types/database';
 import { useAuth } from '@/contexts/AuthContext';
 import { Card, CardContent } from '@/components/ui/card';
-import { Package, Calendar, User, Loader2 } from 'lucide-react';
+import { Input } from '@/components/ui/input';
+import { Package, Calendar, User, Loader2, Search } from 'lucide-react';
 import { format } from 'date-fns';
 import { ar } from 'date-fns/locale';
 import { toast } from 'sonner';
@@ -12,8 +13,7 @@ const MyPromos: React.FC = () => {
   const { workerId } = useAuth();
   const [promos, setPromos] = useState<PromoWithDetails[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [totalVente, setTotalVente] = useState(0);
-  const [totalGratuite, setTotalGratuite] = useState(0);
+  const [searchQuery, setSearchQuery] = useState('');
 
   useEffect(() => {
     if (workerId) {
@@ -37,8 +37,6 @@ const MyPromos: React.FC = () => {
 
       const promosData = data || [];
       setPromos(promosData as PromoWithDetails[]);
-      setTotalVente(promosData.reduce((sum, p) => sum + p.vente_quantity, 0));
-      setTotalGratuite(promosData.reduce((sum, p) => sum + p.gratuite_quantity, 0));
     } catch (error) {
       console.error('Error fetching promos:', error);
       toast.error('فشل تحميل العروض');
@@ -46,6 +44,30 @@ const MyPromos: React.FC = () => {
       setIsLoading(false);
     }
   };
+
+  // Filter promos based on search query
+  const filteredPromos = useMemo(() => {
+    if (!searchQuery.trim()) return promos;
+    
+    const query = searchQuery.toLowerCase();
+    return promos.filter((promo) => 
+      promo.customer?.name?.toLowerCase().includes(query) ||
+      promo.product?.name?.toLowerCase().includes(query) ||
+      promo.customer?.wilaya?.toLowerCase().includes(query) ||
+      promo.notes?.toLowerCase().includes(query)
+    );
+  }, [promos, searchQuery]);
+
+  // Calculate totals based on filtered results
+  const totalVente = useMemo(() => 
+    filteredPromos.reduce((sum, p) => sum + p.vente_quantity, 0), 
+    [filteredPromos]
+  );
+  
+  const totalGratuite = useMemo(() => 
+    filteredPromos.reduce((sum, p) => sum + p.gratuite_quantity, 0), 
+    [filteredPromos]
+  );
 
   if (isLoading) {
     return (
@@ -77,18 +99,29 @@ const MyPromos: React.FC = () => {
         </Card>
       </div>
 
+      {/* Search */}
+      <div className="relative">
+        <Search className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+        <Input
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+          placeholder="البحث عن عميل أو منتج..."
+          className="pr-10 text-right"
+        />
+      </div>
+
       {/* Promos List */}
       <div>
-        <h3 className="text-lg font-bold mb-3">سجل العروض</h3>
+        <h3 className="text-lg font-bold mb-3">سجل العروض ({filteredPromos.length})</h3>
         
-        {promos.length === 0 ? (
+        {filteredPromos.length === 0 ? (
           <div className="text-center py-12 text-muted-foreground">
             <Package className="w-12 h-12 mx-auto mb-3 opacity-50" />
-            <p>لا توجد عروض مسجلة</p>
+            <p>{searchQuery ? 'لا توجد نتائج للبحث' : 'لا توجد عروض مسجلة'}</p>
           </div>
         ) : (
           <div className="space-y-3">
-            {promos.map((promo) => (
+            {filteredPromos.map((promo) => (
               <Card key={promo.id} className="overflow-hidden">
                 <CardContent className="p-4">
                   <div className="flex items-start justify-between">
