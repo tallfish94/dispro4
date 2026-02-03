@@ -259,12 +259,12 @@ const Customers: React.FC = () => {
               </div>
               <div className="space-y-2">
                 <Label>{t('nav.branches')}</Label>
-                <Select value={branchId} onValueChange={setBranchId}>
+                <Select value={branchId || 'none'} onValueChange={(val) => setBranchId(val === 'none' ? '' : val)}>
                   <SelectTrigger>
                     <SelectValue placeholder={t('branches.select')} />
                   </SelectTrigger>
                   <SelectContent className="bg-popover z-50 max-h-60">
-                    <SelectItem value="">{t('branches.no_admin')}</SelectItem>
+                    <SelectItem value="none">{t('branches.no_admin')}</SelectItem>
                     {branches.map((branch) => (
                       <SelectItem key={branch.id} value={branch.id}>
                         {branch.name} - {branch.wilaya}
@@ -438,12 +438,12 @@ const Customers: React.FC = () => {
             </div>
             <div className="space-y-2">
               <Label>{t('nav.branches')}</Label>
-              <Select value={branchId} onValueChange={setBranchId}>
+              <Select value={branchId || 'none'} onValueChange={(val) => setBranchId(val === 'none' ? '' : val)}>
                 <SelectTrigger>
                   <SelectValue placeholder={t('branches.select')} />
                 </SelectTrigger>
                 <SelectContent className="bg-popover z-50 max-h-60">
-                  <SelectItem value="">{t('branches.no_admin')}</SelectItem>
+                  <SelectItem value="none">{t('branches.no_admin')}</SelectItem>
                   {branches.map((branch) => (
                     <SelectItem key={branch.id} value={branch.id}>
                       {branch.name} - {branch.wilaya}
