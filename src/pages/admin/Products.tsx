@@ -9,7 +9,7 @@ import { Label } from '@/components/ui/label';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { Switch } from '@/components/ui/switch';
-import { Plus, Package, Loader2, Trash2, Box } from 'lucide-react';
+import { Plus, Package, Loader2, Trash2, Box, Pencil } from 'lucide-react';
 import { toast } from 'sonner';
 
 const Products: React.FC = () => {
@@ -22,6 +22,12 @@ const Products: React.FC = () => {
   const [isSaving, setIsSaving] = useState(false);
   const [productToDelete, setProductToDelete] = useState<Product | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+  
+  // Edit states
+  const [editingProduct, setEditingProduct] = useState<Product | null>(null);
+  const [editProductName, setEditProductName] = useState('');
+  const [editPiecesPerBox, setEditPiecesPerBox] = useState<number>(1);
+  const [isUpdating, setIsUpdating] = useState(false);
 
   useEffect(() => {
     fetchProducts();
@@ -29,7 +35,6 @@ const Products: React.FC = () => {
 
   const fetchProducts = async () => {
     try {
-      // Admin sees all products
       const { data, error } = await supabase
         .from('products')
         .select('*')
@@ -90,7 +95,6 @@ const Products: React.FC = () => {
 
       if (error) throw error;
 
-      // تحديث الحالة محلياً فوراً
       setProducts(prev => prev.map(p => 
         p.id === product.id ? { ...p, is_active: !p.is_active } : p
       ));
@@ -99,6 +103,54 @@ const Products: React.FC = () => {
     } catch (error) {
       console.error('Error toggling product status:', error);
       toast.error('فشل تحديث الحالة');
+    }
+  };
+
+  const openEditDialog = (product: Product) => {
+    setEditingProduct(product);
+    setEditProductName(product.name);
+    setEditPiecesPerBox(product.pieces_per_box);
+  };
+
+  const handleUpdateProduct = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingProduct) return;
+
+    if (!editProductName.trim()) {
+      toast.error('الرجاء إدخال اسم المنتج');
+      return;
+    }
+
+    if (editPiecesPerBox < 1) {
+      toast.error('عدد القطع يجب أن يكون 1 على الأقل');
+      return;
+    }
+
+    setIsUpdating(true);
+    try {
+      const { error } = await supabase
+        .from('products')
+        .update({
+          name: editProductName.trim(),
+          pieces_per_box: editPiecesPerBox,
+        })
+        .eq('id', editingProduct.id);
+
+      if (error) throw error;
+
+      setProducts(prev => prev.map(p => 
+        p.id === editingProduct.id 
+          ? { ...p, name: editProductName.trim(), pieces_per_box: editPiecesPerBox } 
+          : p
+      ));
+
+      toast.success('تم تحديث المنتج بنجاح');
+      setEditingProduct(null);
+    } catch (error: any) {
+      console.error('Error updating product:', error);
+      toast.error(error.message || 'فشل تحديث المنتج');
+    } finally {
+      setIsUpdating(false);
     }
   };
 
@@ -202,14 +254,14 @@ const Products: React.FC = () => {
             </div>
           </CardContent>
         </Card>
-        <Card className="bg-green-50 dark:bg-green-950">
+        <Card className="bg-accent/50">
           <CardContent className="p-4 flex items-center gap-3">
-            <div className="w-10 h-10 rounded-full bg-green-500/20 flex items-center justify-center">
-              <Package className="w-5 h-5 text-green-600" />
+            <div className="w-10 h-10 rounded-full bg-primary/20 flex items-center justify-center">
+              <Package className="w-5 h-5 text-primary" />
             </div>
             <div>
               <p className="text-xs text-muted-foreground">المنتجات النشطة</p>
-              <p className="text-xl font-bold text-green-600">{products.filter(p => p.is_active).length}</p>
+              <p className="text-xl font-bold text-primary">{products.filter(p => p.is_active).length}</p>
             </div>
           </CardContent>
         </Card>
@@ -234,13 +286,20 @@ const Products: React.FC = () => {
                   </div>
                 </div>
                 <div className="flex items-center gap-2">
-                  <span className={`text-xs px-2 py-1 rounded ${product.is_active ? 'bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-300' : 'bg-red-100 text-red-700 dark:bg-red-900 dark:text-red-300'}`}>
+                  <span className={`text-xs px-2 py-1 rounded ${product.is_active ? 'bg-accent text-accent-foreground' : 'bg-destructive/10 text-destructive'}`}>
                     {product.is_active ? 'نشط' : 'معطل'}
                   </span>
                   <Switch
                     checked={product.is_active}
                     onCheckedChange={() => toggleProductStatus(product)}
                   />
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => openEditDialog(product)}
+                  >
+                    <Pencil className="w-4 h-4" />
+                  </Button>
                   <Button
                     variant="ghost"
                     size="icon"
@@ -262,6 +321,51 @@ const Products: React.FC = () => {
           </div>
         )}
       </div>
+
+      {/* Edit Product Dialog */}
+      <Dialog open={!!editingProduct} onOpenChange={(open) => !open && setEditingProduct(null)}>
+        <DialogContent className="max-w-sm" dir="rtl">
+          <DialogHeader>
+            <DialogTitle>تعديل المنتج</DialogTitle>
+          </DialogHeader>
+          <form onSubmit={handleUpdateProduct} className="space-y-4">
+            <div className="space-y-2">
+              <Label>اسم المنتج</Label>
+              <Input
+                value={editProductName}
+                onChange={(e) => setEditProductName(e.target.value)}
+                placeholder="أدخل اسم المنتج"
+                className="text-right"
+                autoFocus
+              />
+            </div>
+            <div className="space-y-2">
+              <Label className="flex items-center gap-2">
+                <Box className="w-4 h-4" />
+                عدد القطع في العلبة
+              </Label>
+              <Input
+                type="number"
+                min={1}
+                value={editPiecesPerBox}
+                onChange={(e) => setEditPiecesPerBox(parseInt(e.target.value) || 1)}
+                placeholder="أدخل عدد القطع"
+                className="text-right"
+              />
+            </div>
+            <Button type="submit" className="w-full" disabled={isUpdating}>
+              {isUpdating ? (
+                <>
+                  <Loader2 className="w-4 h-4 ml-2 animate-spin" />
+                  جاري التحديث...
+                </>
+              ) : (
+                'حفظ التغييرات'
+              )}
+            </Button>
+          </form>
+        </DialogContent>
+      </Dialog>
 
       {/* Delete Confirmation Dialog */}
       <AlertDialog open={!!productToDelete} onOpenChange={(open) => !open && setProductToDelete(null)}>
