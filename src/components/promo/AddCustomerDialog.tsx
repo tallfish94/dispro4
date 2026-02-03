@@ -71,7 +71,7 @@ const AddCustomerDialog: React.FC<AddCustomerDialogProps> = ({
           phone: phone.trim() || null,
           address: address.trim() || null,
           wilaya: wilaya,
-          branch_id: branchId || null,
+          branch_id: branchId && branchId !== 'none' ? branchId : null,
           created_by: workerId,
         })
         .select()
@@ -153,7 +153,7 @@ const AddCustomerDialog: React.FC<AddCustomerDialogProps> = ({
                 <SelectValue placeholder={t('branches.select')} />
               </SelectTrigger>
               <SelectContent className="bg-popover z-50 max-h-60">
-                <SelectItem value="">{t('branches.no_admin')}</SelectItem>
+                <SelectItem value="none">{t('branches.no_admin')}</SelectItem>
                 {branches.map((branch) => (
                   <SelectItem key={branch.id} value={branch.id}>
                     {branch.name} - {branch.wilaya}
