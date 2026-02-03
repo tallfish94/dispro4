@@ -268,34 +268,48 @@ const Products: React.FC = () => {
       </div>
 
       {/* Products List */}
-      <div className="space-y-3">
+      <div className="space-y-2">
         {products.map((product) => (
-          <Card key={product.id}>
-            <CardContent className="p-4">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center">
+          <Card key={product.id} className="overflow-hidden">
+            <CardContent className="p-0">
+              <div className="flex items-center">
+                {/* Product Info */}
+                <div className="flex-1 flex items-center gap-3 p-3">
+                  <div className="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">
                     <Package className="w-5 h-5 text-primary" />
                   </div>
-                  <div>
-                    <p className="font-bold">{product.name}</p>
+                  <div className="min-w-0 flex-1">
+                    <p className="font-bold truncate">{product.name}</p>
                     <p className="text-xs text-muted-foreground flex items-center gap-1">
                       <Box className="w-3 h-3" />
                       {product.pieces_per_box} قطعة/علبة
                     </p>
                   </div>
                 </div>
-                <div className="flex items-center gap-2">
-                  <span className={`text-xs px-2 py-1 rounded ${product.is_active ? 'bg-accent text-accent-foreground' : 'bg-destructive/10 text-destructive'}`}>
+                
+                {/* Status Badge */}
+                <div className="px-2">
+                  <span className={`text-xs px-2 py-1 rounded-full font-medium ${
+                    product.is_active 
+                      ? 'bg-primary/10 text-primary' 
+                      : 'bg-destructive/10 text-destructive'
+                  }`}>
                     {product.is_active ? 'نشط' : 'معطل'}
                   </span>
-                  <Switch
-                    checked={product.is_active}
-                    onCheckedChange={() => toggleProductStatus(product)}
-                  />
+                </div>
+                
+                {/* Actions */}
+                <div className="flex items-center border-r border-border">
+                  <div className="px-3 py-2 flex items-center">
+                    <Switch
+                      checked={product.is_active}
+                      onCheckedChange={() => toggleProductStatus(product)}
+                    />
+                  </div>
                   <Button
                     variant="ghost"
                     size="icon"
+                    className="h-10 w-10 rounded-none hover:bg-muted"
                     onClick={() => openEditDialog(product)}
                   >
                     <Pencil className="w-4 h-4" />
@@ -303,7 +317,7 @@ const Products: React.FC = () => {
                   <Button
                     variant="ghost"
                     size="icon"
-                    className="text-destructive hover:text-destructive hover:bg-destructive/10"
+                    className="h-10 w-10 rounded-none text-destructive hover:text-destructive hover:bg-destructive/10"
                     onClick={() => setProductToDelete(product)}
                   >
                     <Trash2 className="w-4 h-4" />
