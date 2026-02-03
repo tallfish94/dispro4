@@ -25,6 +25,7 @@ const MobileLayout: React.FC<MobileLayoutProps> = ({ children }) => {
     { path: '/workers', icon: Users, label: 'العمال' },
     { path: '/products', icon: Package, label: 'المنتجات' },
     { path: '/stats', icon: BarChart3, label: 'الإحصائيات' },
+    { path: '/settings', icon: Settings, label: 'الإعدادات' },
   ];
 
   const navItems = role === 'admin' ? adminNavItems : workerNavItems;

@@ -6,9 +6,24 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
-import { UserPlus, Users, Loader2, Eye, EyeOff } from 'lucide-react';
+import { UserPlus, Users, Loader2, Eye, EyeOff, Shield } from 'lucide-react';
 import { toast } from 'sonner';
+
+type AppRole = 'admin' | 'worker' | 'supervisor';
+
+const ROLE_LABELS: Record<AppRole, string> = {
+  admin: 'مدير',
+  supervisor: 'مشرف',
+  worker: 'عامل',
+};
+
+const ROLE_COLORS: Record<AppRole, string> = {
+  admin: 'bg-primary/20 text-primary',
+  supervisor: 'bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-400',
+  worker: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400',
+};
 
 const Workers: React.FC = () => {
   const [workers, setWorkers] = useState<Worker[]>([]);
@@ -19,6 +34,7 @@ const Workers: React.FC = () => {
   const [username, setUsername] = useState('');
   const [fullName, setFullName] = useState('');
   const [password, setPassword] = useState('');
+  const [role, setRole] = useState<AppRole>('worker');
   const [showPassword, setShowPassword] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
 
@@ -72,7 +88,7 @@ const Workers: React.FC = () => {
           username: username.trim().toLowerCase(),
           full_name: fullName.trim(),
           password_hash: passwordHash,
-          role: 'worker',
+          role: role,
         });
 
       if (workerError) throw workerError;
@@ -82,6 +98,7 @@ const Workers: React.FC = () => {
       setUsername('');
       setFullName('');
       setPassword('');
+      setRole('worker');
       fetchWorkers();
     } catch (error: any) {
       console.error('Error adding worker:', error);
@@ -108,6 +125,23 @@ const Workers: React.FC = () => {
     }
   };
 
+  const updateWorkerRole = async (worker: Worker, newRole: AppRole) => {
+    try {
+      const { error } = await supabase
+        .from('workers')
+        .update({ role: newRole })
+        .eq('id', worker.id);
+
+      if (error) throw error;
+
+      toast.success(`تم تغيير الصلاحية إلى ${ROLE_LABELS[newRole]}`);
+      fetchWorkers();
+    } catch (error) {
+      console.error('Error updating worker role:', error);
+      toast.error('فشل تحديث الصلاحية');
+    }
+  };
+
   if (isLoading) {
     return (
       <div className="flex items-center justify-center py-20">
@@ -115,6 +149,10 @@ const Workers: React.FC = () => {
       </div>
     );
   }
+
+  // Filter out current admin from list (don't show self)
+  const nonAdminWorkers = workers.filter(w => w.role !== 'admin');
+  const allWorkers = workers;
 
   return (
     <div className="p-4 space-y-4">
@@ -172,6 +210,19 @@ const Workers: React.FC = () => {
                   </button>
                 </div>
               </div>
+              <div className="space-y-2">
+                <Label>الصلاحية</Label>
+                <Select value={role} onValueChange={(val) => setRole(val as AppRole)}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="اختر الصلاحية" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="worker">عامل</SelectItem>
+                    <SelectItem value="supervisor">مشرف</SelectItem>
+                    <SelectItem value="admin">مدير</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
               <Button type="submit" className="w-full" disabled={isSaving}>
                 {isSaving ? (
                   <>
@@ -195,23 +246,39 @@ const Workers: React.FC = () => {
           </div>
           <div>
             <p className="text-sm text-muted-foreground">إجمالي العمال</p>
-            <p className="text-2xl font-bold">{workers.filter(w => w.role === 'worker').length}</p>
+            <p className="text-2xl font-bold">{allWorkers.length}</p>
           </div>
         </CardContent>
       </Card>
 
       {/* Workers List */}
       <div className="space-y-3">
-        {workers.filter(w => w.role === 'worker').map((worker) => (
+        {allWorkers.map((worker) => (
           <Card key={worker.id}>
             <CardContent className="p-4">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="font-bold">{worker.full_name}</p>
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex-1 min-w-0">
+                  <p className="font-bold truncate">{worker.full_name}</p>
                   <p className="text-sm text-muted-foreground">@{worker.username}</p>
+                  <div className="mt-2 flex items-center gap-2">
+                    <Shield className="w-4 h-4 text-muted-foreground" />
+                    <Select
+                      value={worker.role}
+                      onValueChange={(val) => updateWorkerRole(worker, val as AppRole)}
+                    >
+                      <SelectTrigger className="h-8 w-auto min-w-[100px]">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="worker">عامل</SelectItem>
+                        <SelectItem value="supervisor">مشرف</SelectItem>
+                        <SelectItem value="admin">مدير</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
                 </div>
-                <div className="flex items-center gap-2">
-                  <span className={`text-xs px-2 py-1 rounded ${worker.is_active ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>
+                <div className="flex flex-col items-end gap-2">
+                  <span className={`text-xs px-2 py-1 rounded font-medium ${worker.is_active ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400' : 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400'}`}>
                     {worker.is_active ? 'نشط' : 'معطل'}
                   </span>
                   <Switch
@@ -224,7 +291,7 @@ const Workers: React.FC = () => {
           </Card>
         ))}
 
-        {workers.filter(w => w.role === 'worker').length === 0 && (
+        {allWorkers.length === 0 && (
           <div className="text-center py-12 text-muted-foreground">
             <Users className="w-12 h-12 mx-auto mb-3 opacity-50" />
             <p>لا يوجد عمال</p>
