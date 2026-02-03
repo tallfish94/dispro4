@@ -102,32 +102,33 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       throw new Error('اسم المستخدم أو كلمة المرور غير صحيحة');
     }
 
-    const workerInfo = data[0];
+    const workerData = data[0];
 
-    // Fetch full worker data
-    const { data: workerData, error: workerError } = await supabase
-      .from('workers')
-      .select('*')
-      .eq('id', workerInfo.id)
-      .maybeSingle();
-
-    if (workerError || !workerData) {
-      throw new Error('تعذر تسجيل الدخول. يرجى المحاولة مرة أخرى.');
-    }
+    // Build worker object from returned data
+    const worker: Worker = {
+      id: workerData.id,
+      username: workerData.username,
+      full_name: workerData.full_name,
+      role: workerData.role as AppRole,
+      branch_id: workerData.branch_id,
+      is_active: workerData.is_active,
+      created_at: workerData.created_at,
+      updated_at: workerData.updated_at,
+    };
 
     // Store session
     const session: StoredSession = {
-      workerId: workerData.id,
-      username: workerData.username,
-      fullName: workerData.full_name,
-      role: workerData.role as AppRole,
+      workerId: worker.id,
+      username: worker.username,
+      fullName: worker.full_name,
+      role: worker.role,
     };
     localStorage.setItem(STORAGE_KEY, JSON.stringify(session));
 
-    setWorkerId(workerData.id);
+    setWorkerId(worker.id);
     setAuthState({
-      user: workerData as Worker,
-      role: workerData.role as AppRole,
+      user: worker,
+      role: worker.role,
       isLoading: false,
       isAuthenticated: true,
     });

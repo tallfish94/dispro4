@@ -290,9 +290,13 @@ export type Database = {
       verify_worker_password: {
         Args: { p_password_hash: string; p_username: string }
         Returns: {
+          branch_id: string
+          created_at: string
           full_name: string
           id: string
+          is_active: boolean
           role: Database["public"]["Enums"]["app_role"]
+          updated_at: string
           username: string
         }[]
       }
