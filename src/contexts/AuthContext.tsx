@@ -60,7 +60,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         .from('workers')
         .select('*')
         .eq('id', session.workerId)
-        .eq('is_active', true)
         .maybeSingle();
 
       if (error || !workerData) {
@@ -110,11 +109,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       .from('workers')
       .select('*')
       .eq('id', workerInfo.id)
-      .eq('is_active', true)
       .maybeSingle();
 
     if (workerError || !workerData) {
-      throw new Error('حسابك غير مفعل. يرجى التواصل مع المدير لتفعيله.');
+      throw new Error('تعذر تسجيل الدخول. يرجى المحاولة مرة أخرى.');
     }
 
     // Store session
