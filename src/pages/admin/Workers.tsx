@@ -26,7 +26,7 @@ const Workers: React.FC = () => {
   const [fullName, setFullName] = useState('');
   const [password, setPassword] = useState('');
   const [role, setRole] = useState<AppRole>('worker');
-  const [branchId, setBranchId] = useState<string>('');
+  const [branchId, setBranchId] = useState<string>('none');
   const [showPassword, setShowPassword] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
 
@@ -95,7 +95,7 @@ const Workers: React.FC = () => {
           full_name: fullName.trim(),
           password_hash: passwordHash,
           role: role,
-          branch_id: branchId || null,
+          branch_id: branchId && branchId !== 'none' ? branchId : null,
           is_active: true, // Always active by default
         });
 
@@ -107,7 +107,7 @@ const Workers: React.FC = () => {
       setFullName('');
       setPassword('');
       setRole('worker');
-      setBranchId('');
+      setBranchId('none');
       fetchData();
     } catch (error: any) {
       console.error('Error adding worker:', error);
@@ -155,7 +155,7 @@ const Workers: React.FC = () => {
     try {
       const { error } = await supabase
         .from('workers')
-        .update({ branch_id: newBranchId || null })
+        .update({ branch_id: newBranchId && newBranchId !== 'none' ? newBranchId : null })
         .eq('id', worker.id);
 
       if (error) throw error;
@@ -252,7 +252,7 @@ const Workers: React.FC = () => {
                     <SelectValue placeholder={t('branches.select')} />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="">{t('branches.no_admin')}</SelectItem>
+                    <SelectItem value="none">{t('branches.no_admin')}</SelectItem>
                     {branches.map((branch) => (
                       <SelectItem key={branch.id} value={branch.id}>
                         {branch.name} - {branch.wilaya}
@@ -303,14 +303,14 @@ const Workers: React.FC = () => {
                   <div className="mt-2 flex items-center gap-2">
                     <Building2 className="w-4 h-4 text-muted-foreground" />
                     <Select
-                      value={worker.branch_id || ''}
+                      value={worker.branch_id || 'none'}
                       onValueChange={(val) => updateWorkerBranch(worker, val)}
                     >
                       <SelectTrigger className="h-8 w-auto min-w-[120px]">
                         <SelectValue placeholder={t('branches.select')} />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="">{t('branches.no_admin')}</SelectItem>
+                        <SelectItem value="none">{t('branches.no_admin')}</SelectItem>
                         {branches.map((branch) => (
                           <SelectItem key={branch.id} value={branch.id}>
                             {branch.name}
