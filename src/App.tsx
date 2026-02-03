@@ -12,6 +12,7 @@ import Workers from "./pages/admin/Workers";
 import Products from "./pages/admin/Products";
 import Stats from "./pages/admin/Stats";
 import Settings from "./pages/admin/Settings";
+import PromoTable from "./pages/admin/PromoTable";
 import NotFound from "./pages/NotFound";
 import { Loader2 } from "lucide-react";
 
@@ -101,6 +102,12 @@ const AppRoutes = () => {
       <Route path="/stats" element={
         <ProtectedRoute adminOnly>
           <Stats />
+        </ProtectedRoute>
+      } />
+
+      <Route path="/promo-table" element={
+        <ProtectedRoute adminOnly>
+          <PromoTable />
         </ProtectedRoute>
       } />
 

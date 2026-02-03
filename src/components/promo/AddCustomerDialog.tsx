@@ -3,11 +3,13 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { UserPlus, Loader2 } from 'lucide-react';
 import { Customer } from '@/types/database';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { toast } from 'sonner';
+import { ALGERIAN_WILAYAS, DEFAULT_WILAYA } from '@/data/algerianWilayas';
 
 interface AddCustomerDialogProps {
   open: boolean;
@@ -24,6 +26,7 @@ const AddCustomerDialog: React.FC<AddCustomerDialogProps> = ({
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [address, setAddress] = useState('');
+  const [wilaya, setWilaya] = useState(DEFAULT_WILAYA);
   const [isLoading, setIsLoading] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -42,6 +45,7 @@ const AddCustomerDialog: React.FC<AddCustomerDialogProps> = ({
           name: name.trim(),
           phone: phone.trim() || null,
           address: address.trim() || null,
+          wilaya: wilaya,
           created_by: workerId,
         })
         .select()
@@ -53,6 +57,7 @@ const AddCustomerDialog: React.FC<AddCustomerDialogProps> = ({
       setName('');
       setPhone('');
       setAddress('');
+      setWilaya(DEFAULT_WILAYA);
       onSuccess(data as Customer);
     } catch (error: any) {
       console.error('Error adding customer:', error);
@@ -96,6 +101,22 @@ const AddCustomerDialog: React.FC<AddCustomerDialogProps> = ({
               className="text-right"
               dir="ltr"
             />
+          </div>
+
+          <div className="space-y-2">
+            <Label>الولاية</Label>
+            <Select value={wilaya} onValueChange={setWilaya}>
+              <SelectTrigger>
+                <SelectValue placeholder="اختر الولاية" />
+              </SelectTrigger>
+              <SelectContent className="bg-popover z-50 max-h-60">
+                {ALGERIAN_WILAYAS.map((w) => (
+                  <SelectItem key={w.code} value={w.name}>
+                    {w.code} - {w.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
 
           <div className="space-y-2">
