@@ -36,18 +36,17 @@ const PromoPrintView = forwardRef<HTMLDivElement, PromoPrintViewProps>(
       };
     }, []);
 
-    // Build filter criteria text
+    // Build filter criteria text - always show all criteria
     const getFilterCriteria = () => {
       const criteria: string[] = [];
       
-      if (workerName && workerName !== 'جميع العمال') {
-        criteria.push(`العامل: ${workerName}`);
-      }
+      // Always show worker filter
+      criteria.push(`العامل: ${workerName || 'جميع العمال'}`);
       
-      if (productName && productName !== 'جميع المنتجات') {
-        criteria.push(`المنتج: ${productName}`);
-      }
+      // Always show product filter
+      criteria.push(`المنتج: ${productName || 'جميع المنتجات'}`);
       
+      // Always show date range
       if (dateRange) {
         criteria.push(`الفترة: ${dateRange}`);
       }

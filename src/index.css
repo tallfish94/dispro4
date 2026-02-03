@@ -227,20 +227,26 @@
     color: #000 !important;
   }
 
-  /* Watermark */
+  /* Watermark - behind the table */
   .print-watermark {
-    position: fixed;
+    position: absolute;
     top: 50%;
     left: 50%;
     transform: translate(-50%, -50%);
-    z-index: -1;
-    opacity: 0.06;
+    z-index: 0;
+    opacity: 0.08;
     pointer-events: none;
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
   }
 
   .print-watermark img {
-    width: 400px;
+    width: 350px;
     height: auto;
+    opacity: 1;
   }
 
   /* Header with Logo */
@@ -322,7 +328,7 @@
     margin-top: 5px;
     position: relative;
     z-index: 1;
-    background: white !important;
+    background: transparent !important;
   }
 
   .word-table th,
@@ -336,7 +342,7 @@
   }
 
   .word-table th {
-    background-color: #e8e8e8 !important;
+    background-color: rgba(232, 232, 232, 0.9) !important;
     font-weight: bold;
     font-size: 10pt;
     padding: 6px;
