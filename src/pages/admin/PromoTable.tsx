@@ -250,21 +250,20 @@ const PromoTable: React.FC = () => {
         </div>
         <div className="flex gap-2">
           <Button
-            variant="outline"
-            size="sm"
+            variant="secondary"
             onClick={handleExportCSV}
             disabled={filteredPromos.length === 0}
+            className="gap-2 font-semibold shadow-md"
           >
-            <Download className="w-4 h-4 ml-2" />
+            <Download className="w-5 h-5" />
             تصدير CSV
           </Button>
           <Button
-            variant="outline"
-            size="sm"
             onClick={handlePrint}
             disabled={filteredPromos.length === 0}
+            className="gap-2 font-semibold shadow-md"
           >
-            <Printer className="w-4 h-4 ml-2" />
+            <Printer className="w-5 h-5" />
             طباعة
           </Button>
         </div>
