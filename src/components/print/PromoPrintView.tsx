@@ -63,9 +63,17 @@ const PromoPrintView = forwardRef<HTMLDivElement, PromoPrintViewProps>(
         dir="rtl" 
         style={{ display: isVisible ? 'block' : 'none' }}
       >
-        {/* Watermark */}
-        <div className="print-watermark">
-          <img src={logoImage} alt="" />
+        {/* Watermark - centered behind content */}
+        <div style={{
+          position: 'fixed',
+          top: '50%',
+          left: '50%',
+          transform: 'translate(-50%, -50%)',
+          zIndex: 0,
+          opacity: 0.1,
+          pointerEvents: 'none'
+        }}>
+          <img src={logoImage} alt="" style={{ width: '300px', height: 'auto' }} />
         </div>
 
         {/* Header with Logo */}
@@ -76,11 +84,9 @@ const PromoPrintView = forwardRef<HTMLDivElement, PromoPrintViewProps>(
           <div className="print-title-section">
             <h1>{title}</h1>
             {filterCriteria.length > 0 && (
-              <div className="print-filter-criteria">
-                {filterCriteria.map((criterion, index) => (
-                  <span key={index} className="filter-item">{criterion}</span>
-                ))}
-              </div>
+              <p style={{ fontSize: '11pt', fontWeight: 600, marginTop: '5px' }}>
+                {filterCriteria.join('  |  ')}
+              </p>
             )}
           </div>
           <div className="print-logo">
