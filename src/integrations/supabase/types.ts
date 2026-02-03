@@ -14,9 +14,51 @@ export type Database = {
   }
   public: {
     Tables: {
+      branches: {
+        Row: {
+          address: string | null
+          admin_id: string | null
+          created_at: string
+          id: string
+          is_active: boolean
+          name: string
+          updated_at: string
+          wilaya: string
+        }
+        Insert: {
+          address?: string | null
+          admin_id?: string | null
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          name: string
+          updated_at?: string
+          wilaya: string
+        }
+        Update: {
+          address?: string | null
+          admin_id?: string | null
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          name?: string
+          updated_at?: string
+          wilaya?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "branches_admin_id_fkey"
+            columns: ["admin_id"]
+            isOneToOne: false
+            referencedRelation: "workers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       customers: {
         Row: {
           address: string | null
+          branch_id: string | null
           created_at: string
           created_by: string | null
           id: string
@@ -26,6 +68,7 @@ export type Database = {
         }
         Insert: {
           address?: string | null
+          branch_id?: string | null
           created_at?: string
           created_by?: string | null
           id?: string
@@ -35,6 +78,7 @@ export type Database = {
         }
         Update: {
           address?: string | null
+          branch_id?: string | null
           created_at?: string
           created_by?: string | null
           id?: string
@@ -43,6 +87,13 @@ export type Database = {
           wilaya?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "customers_branch_id_fkey"
+            columns: ["branch_id"]
+            isOneToOne: false
+            referencedRelation: "branches"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "customers_created_by_fkey"
             columns: ["created_by"]
@@ -179,6 +230,7 @@ export type Database = {
       }
       workers: {
         Row: {
+          branch_id: string | null
           created_at: string
           full_name: string
           id: string
@@ -189,6 +241,7 @@ export type Database = {
           username: string
         }
         Insert: {
+          branch_id?: string | null
           created_at?: string
           full_name: string
           id?: string
@@ -199,6 +252,7 @@ export type Database = {
           username: string
         }
         Update: {
+          branch_id?: string | null
           created_at?: string
           full_name?: string
           id?: string
@@ -208,7 +262,15 @@ export type Database = {
           updated_at?: string
           username?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "workers_branch_id_fkey"
+            columns: ["branch_id"]
+            isOneToOne: false
+            referencedRelation: "branches"
+            referencedColumns: ["id"]
+          },
+        ]
       }
     }
     Views: {
@@ -219,8 +281,11 @@ export type Database = {
         Args: never
         Returns: Database["public"]["Enums"]["app_role"]
       }
+      get_worker_branch_id: { Args: never; Returns: string }
       get_worker_id: { Args: never; Returns: string }
       is_admin: { Args: never; Returns: boolean }
+      is_admin_of_branch: { Args: { p_branch_id: string }; Returns: boolean }
+      is_branch_admin: { Args: never; Returns: boolean }
       is_worker: { Args: never; Returns: boolean }
       verify_worker_password: {
         Args: { p_password_hash: string; p_username: string }
