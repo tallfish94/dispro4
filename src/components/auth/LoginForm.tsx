@@ -4,8 +4,9 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Coffee, Eye, EyeOff, Loader2 } from 'lucide-react';
+import { Eye, EyeOff, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
+import logo from '@/assets/logo.png';
 
 const LoginForm: React.FC = () => {
   const { login } = useAuth();
@@ -38,11 +39,11 @@ const LoginForm: React.FC = () => {
     <div className="min-h-screen flex items-center justify-center p-4 bg-secondary" dir="rtl">
       <Card className="w-full max-w-sm glass-card">
         <CardHeader className="text-center space-y-4">
-          <div className="mx-auto w-20 h-20 rounded-full bg-primary flex items-center justify-center">
-            <Coffee className="w-10 h-10 text-primary-foreground" />
+          <div className="mx-auto w-28 h-28">
+            <img src={logo} alt="Laser Food Logo" className="w-full h-full object-contain" />
           </div>
           <div>
-            <CardTitle className="text-2xl font-bold">Aroma Proma</CardTitle>
+            <CardTitle className="text-2xl font-bold">Laser Food</CardTitle>
             <CardDescription>نظام إدارة العروض الترويجية</CardDescription>
           </div>
         </CardHeader>

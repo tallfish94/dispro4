@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { Home, Users, Package, BarChart3, Settings, LogOut, FileSpreadsheet, UserCheck } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { cn } from '@/lib/utils';
+import icon from '@/assets/icon.png';
 
 interface MobileLayoutProps {
   children: React.ReactNode;
@@ -34,13 +35,11 @@ const MobileLayout: React.FC<MobileLayoutProps> = ({ children }) => {
       <header className="sticky top-0 z-50 bg-secondary text-secondary-foreground safe-top">
         <div className="flex items-center justify-between px-4 py-3">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-full bg-primary flex items-center justify-center">
-              <span className="text-primary-foreground font-bold text-lg">
-                {user?.full_name?.charAt(0) || 'A'}
-              </span>
+            <div className="w-10 h-10">
+              <img src={icon} alt="Laser Food Icon" className="w-full h-full object-contain" />
             </div>
             <div>
-              <h1 className="font-bold text-lg">Aroma Proma</h1>
+              <h1 className="font-bold text-lg">Laser Food</h1>
               <p className="text-xs text-muted-foreground">
                 {user?.full_name || 'مدير النظام'}
               </p>
