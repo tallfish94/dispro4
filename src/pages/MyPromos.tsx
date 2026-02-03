@@ -12,7 +12,8 @@ const MyPromos: React.FC = () => {
   const { workerId } = useAuth();
   const [promos, setPromos] = useState<PromoWithDetails[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [totalQuantity, setTotalQuantity] = useState(0);
+  const [totalVente, setTotalVente] = useState(0);
+  const [totalGratuite, setTotalGratuite] = useState(0);
 
   useEffect(() => {
     if (workerId) {
@@ -36,7 +37,8 @@ const MyPromos: React.FC = () => {
 
       const promosData = data || [];
       setPromos(promosData as PromoWithDetails[]);
-      setTotalQuantity(promosData.reduce((sum, p) => sum + p.quantity, 0));
+      setTotalVente(promosData.reduce((sum, p) => sum + p.vente_quantity, 0));
+      setTotalGratuite(promosData.reduce((sum, p) => sum + p.gratuite_quantity, 0));
     } catch (error) {
       console.error('Error fetching promos:', error);
       toast.error('فشل تحميل العروض');
@@ -55,20 +57,25 @@ const MyPromos: React.FC = () => {
 
   return (
     <div className="p-4 space-y-4">
-      {/* Stats Card */}
-      <Card className="bg-gradient-to-l from-primary to-primary/80 text-primary-foreground">
-        <CardContent className="p-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-primary-foreground/80 text-sm">إجمالي العلب</p>
-              <p className="text-4xl font-bold">{totalQuantity}</p>
+      {/* Stats Cards */}
+      <div className="grid grid-cols-2 gap-3">
+        <Card className="bg-gradient-to-l from-primary to-primary/80 text-primary-foreground">
+          <CardContent className="p-4">
+            <div className="text-center">
+              <p className="text-primary-foreground/80 text-sm">المبيعات</p>
+              <p className="text-3xl font-bold">{totalVente}</p>
             </div>
-            <div className="w-16 h-16 rounded-full bg-primary-foreground/20 flex items-center justify-center">
-              <Package className="w-8 h-8" />
+          </CardContent>
+        </Card>
+        <Card className="bg-gradient-to-l from-green-600 to-green-500 text-white">
+          <CardContent className="p-4">
+            <div className="text-center">
+              <p className="text-white/80 text-sm">المجاني</p>
+              <p className="text-3xl font-bold">{totalGratuite}</p>
             </div>
-          </div>
-        </CardContent>
-      </Card>
+          </CardContent>
+        </Card>
+      </div>
 
       {/* Promos List */}
       <div>
@@ -88,8 +95,13 @@ const MyPromos: React.FC = () => {
                     <div className="flex-1">
                       <div className="flex items-center gap-2 mb-2">
                         <span className="bg-primary/10 text-primary px-2 py-1 rounded-md text-sm font-bold">
-                          {promo.quantity} علبة
+                          {promo.vente_quantity} مبيعات
                         </span>
+                        {promo.gratuite_quantity > 0 && (
+                          <span className="bg-green-100 text-green-700 px-2 py-1 rounded-md text-sm font-bold">
+                            {promo.gratuite_quantity} مجاني
+                          </span>
+                        )}
                         <span className="font-bold">{promo.product?.name}</span>
                       </div>
                       <div className="flex items-center gap-2 text-sm text-muted-foreground">

@@ -138,17 +138,30 @@ const Products: React.FC = () => {
       </div>
 
       {/* Stats */}
-      <Card className="bg-secondary text-secondary-foreground">
-        <CardContent className="p-4 flex items-center gap-4">
-          <div className="w-12 h-12 rounded-full bg-primary/20 flex items-center justify-center">
-            <Package className="w-6 h-6 text-primary" />
-          </div>
-          <div>
-            <p className="text-sm text-muted-foreground">إجمالي المنتجات</p>
-            <p className="text-2xl font-bold">{products.length}</p>
-          </div>
-        </CardContent>
-      </Card>
+      <div className="grid grid-cols-2 gap-3">
+        <Card className="bg-secondary text-secondary-foreground">
+          <CardContent className="p-4 flex items-center gap-3">
+            <div className="w-10 h-10 rounded-full bg-primary/20 flex items-center justify-center">
+              <Package className="w-5 h-5 text-primary" />
+            </div>
+            <div>
+              <p className="text-xs text-muted-foreground">إجمالي المنتجات</p>
+              <p className="text-xl font-bold">{products.length}</p>
+            </div>
+          </CardContent>
+        </Card>
+        <Card className="bg-green-50 dark:bg-green-950">
+          <CardContent className="p-4 flex items-center gap-3">
+            <div className="w-10 h-10 rounded-full bg-green-500/20 flex items-center justify-center">
+              <Package className="w-5 h-5 text-green-600" />
+            </div>
+            <div>
+              <p className="text-xs text-muted-foreground">المنتجات النشطة</p>
+              <p className="text-xl font-bold text-green-600">{products.filter(p => p.is_active).length}</p>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
 
       {/* Products List */}
       <div className="space-y-3">

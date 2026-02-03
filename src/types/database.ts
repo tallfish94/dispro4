@@ -15,6 +15,7 @@ export interface Customer {
   name: string;
   phone: string | null;
   address: string | null;
+  wilaya: string | null;
   created_at: string;
   created_by: string | null;
 }
@@ -32,7 +33,8 @@ export interface Promo {
   worker_id: string;
   customer_id: string;
   product_id: string;
-  quantity: number;
+  vente_quantity: number;
+  gratuite_quantity: number;
   promo_date: string;
   notes: string | null;
   created_at: string;
