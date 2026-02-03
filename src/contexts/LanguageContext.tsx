@@ -96,7 +96,8 @@ export const translations: Translations = {
   'workers.select_role': { ar: 'اختر الصلاحية', fr: 'Choisir le rôle' },
   'workers.total': { ar: 'إجمالي العمال', fr: 'Total employés' },
   'workers.no_workers': { ar: 'لا يوجد عمال', fr: 'Aucun employé' },
-  'workers.role_admin': { ar: 'مدير', fr: 'Administrateur' },
+  'workers.role_admin': { ar: 'مدير النظام', fr: 'Administrateur système' },
+  'workers.role_branch_admin': { ar: 'مدير فرع', fr: 'Administrateur de succursale' },
   'workers.role_supervisor': { ar: 'مشرف', fr: 'Superviseur' },
   'workers.role_worker': { ar: 'عامل', fr: 'Employé' },
   
