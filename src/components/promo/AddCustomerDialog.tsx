@@ -23,36 +23,26 @@ const AddCustomerDialog: React.FC<AddCustomerDialogProps> = ({
   onOpenChange,
   onSuccess,
 }) => {
-  const { workerId } = useAuth();
+  const { workerId, activeBranch, role } = useAuth();
   const { t } = useLanguage();
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [address, setAddress] = useState('');
   const [wilaya, setWilaya] = useState(DEFAULT_WILAYA);
-  const [branchId, setBranchId] = useState('');
-  const [branches, setBranches] = useState<Branch[]>([]);
   const [isLoading, setIsLoading] = useState(false);
+  
+  // Use activeBranch automatically for admins
+  const effectiveBranchId = role === 'admin' && activeBranch ? activeBranch.id : null;
 
+  // Reset form when dialog opens
   useEffect(() => {
     if (open) {
-      fetchBranches();
+      setName('');
+      setPhone('');
+      setAddress('');
+      setWilaya(DEFAULT_WILAYA);
     }
   }, [open]);
-
-  const fetchBranches = async () => {
-    try {
-      const { data, error } = await supabase
-        .from('branches')
-        .select('*')
-        .eq('is_active', true)
-        .order('name');
-
-      if (error) throw error;
-      setBranches(data || []);
-    } catch (error) {
-      console.error('Error fetching branches:', error);
-    }
-  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -71,7 +61,7 @@ const AddCustomerDialog: React.FC<AddCustomerDialogProps> = ({
           phone: phone.trim() || null,
           address: address.trim() || null,
           wilaya: wilaya,
-          branch_id: branchId && branchId !== 'none' ? branchId : null,
+          branch_id: effectiveBranchId,
           created_by: workerId,
         })
         .select()
@@ -80,11 +70,6 @@ const AddCustomerDialog: React.FC<AddCustomerDialogProps> = ({
       if (error) throw error;
 
       toast.success(t('customers.add') + ' ✓');
-      setName('');
-      setPhone('');
-      setAddress('');
-      setWilaya(DEFAULT_WILAYA);
-      setBranchId('');
       onSuccess(data as Customer);
     } catch (error: any) {
       console.error('Error adding customer:', error);
@@ -146,22 +131,13 @@ const AddCustomerDialog: React.FC<AddCustomerDialogProps> = ({
             </Select>
           </div>
 
-          <div className="space-y-2">
-            <Label>{t('nav.branches')}</Label>
-            <Select value={branchId} onValueChange={setBranchId}>
-              <SelectTrigger>
-                <SelectValue placeholder={t('branches.select')} />
-              </SelectTrigger>
-              <SelectContent className="bg-popover z-50 max-h-60">
-                <SelectItem value="none">{t('branches.no_admin')}</SelectItem>
-                {branches.map((branch) => (
-                  <SelectItem key={branch.id} value={branch.id}>
-                    {branch.name} - {branch.wilaya}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
+          {/* Show active branch info if admin has selected one */}
+          {role === 'admin' && activeBranch && (
+            <div className="p-3 bg-primary/10 rounded-lg border border-primary/20">
+              <p className="text-sm text-muted-foreground">{t('nav.branches')}</p>
+              <p className="font-medium">{activeBranch.name}</p>
+            </div>
+          )}
 
           <div className="space-y-2">
             <Label htmlFor="customer-address">{t('common.address')}</Label>

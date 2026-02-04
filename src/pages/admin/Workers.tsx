@@ -263,22 +263,33 @@ const Workers: React.FC = () => {
                   </SelectContent>
                 </Select>
               </div>
-              <div className="space-y-2">
-                <Label>{t('nav.branches')}</Label>
-                <Select value={branchId} onValueChange={setBranchId}>
-                  <SelectTrigger>
-                    <SelectValue placeholder={t('branches.select')} />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="none">{t('branches.no_admin')}</SelectItem>
-                    {branches.map((branch) => (
-                      <SelectItem key={branch.id} value={branch.id}>
-                        {branch.name} - {branch.wilaya}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
+              {/* Show active branch info if admin has selected one, otherwise show dropdown */}
+              {role === 'admin' && activeBranch ? (
+                <div className="space-y-2">
+                  <Label>{t('nav.branches')}</Label>
+                  <div className="p-3 bg-primary/10 rounded-lg border border-primary/20">
+                    <p className="font-medium">{activeBranch.name}</p>
+                    <p className="text-sm text-muted-foreground">{activeBranch.wilaya}</p>
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  <Label>{t('nav.branches')}</Label>
+                  <Select value={branchId} onValueChange={setBranchId}>
+                    <SelectTrigger>
+                      <SelectValue placeholder={t('branches.select')} />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">{t('branches.no_admin')}</SelectItem>
+                      {branches.map((branch) => (
+                        <SelectItem key={branch.id} value={branch.id}>
+                          {branch.name} - {branch.wilaya}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
               <Button type="submit" className="w-full" disabled={isSaving}>
                 {isSaving ? (
                   <>
