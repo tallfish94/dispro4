@@ -1,4 +1,4 @@
-import React, { useState, lazy, Suspense } from 'react';
+import React, { useState } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -15,9 +15,7 @@ import { useLogActivity } from '@/hooks/useActivityLogs';
 import { OrderStatus } from '@/types/database';
 import { format } from 'date-fns';
 import { ar } from 'date-fns/locale';
-
-// Lazy load the map component
-const CustomerLocationView = lazy(() => import('@/components/map/CustomerLocationView'));
+import LazyCustomerLocationView from '@/components/map/LazyCustomerLocationView';
 
 const STATUS_CONFIG: Record<OrderStatus, { label: string; color: string; icon: React.ElementType }> = {
   pending: { label: 'قيد الانتظار', color: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400', icon: Clock },
@@ -250,18 +248,12 @@ const MyDeliveries: React.FC = () => {
                   </Button>
                 </CollapsibleTrigger>
                 <CollapsibleContent className="pt-3">
-                  <Suspense fallback={
-                    <div className="h-48 flex items-center justify-center bg-muted rounded-lg">
-                      <Loader2 className="w-6 h-6 animate-spin text-primary" />
-                    </div>
-                  }>
-                    <CustomerLocationView
-                      latitude={selectedOrder.customer.latitude}
-                      longitude={selectedOrder.customer.longitude}
-                      customerName={selectedOrder.customer.name}
-                      address={selectedOrder.customer.address || undefined}
-                    />
-                  </Suspense>
+                  <LazyCustomerLocationView
+                    latitude={selectedOrder.customer.latitude}
+                    longitude={selectedOrder.customer.longitude}
+                    customerName={selectedOrder.customer.name}
+                    address={selectedOrder.customer.address || undefined}
+                  />
                 </CollapsibleContent>
               </Collapsible>
             )}
