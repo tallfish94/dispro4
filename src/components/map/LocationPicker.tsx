@@ -1,5 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { MapContainer, TileLayer, Marker, useMapEvents, useMap } from 'react-leaflet';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Search, MapPin, Loader2, Navigation } from 'lucide-react';
@@ -27,27 +26,6 @@ interface SearchResult {
   lon: string;
 }
 
-// Component to handle map clicks
-const MapClickHandler: React.FC<{
-  onLocationSelect: (lat: number, lng: number) => void;
-}> = ({ onLocationSelect }) => {
-  useMapEvents({
-    click: (e) => {
-      onLocationSelect(e.latlng.lat, e.latlng.lng);
-    },
-  });
-  return null;
-};
-
-// Component to fly to location
-const FlyToLocation: React.FC<{ lat: number; lng: number }> = ({ lat, lng }) => {
-  const map = useMap();
-  useEffect(() => {
-    map.flyTo([lat, lng], 15, { duration: 1 });
-  }, [lat, lng, map]);
-  return null;
-};
-
 const LocationPicker: React.FC<LocationPickerProps> = ({
   latitude,
   longitude,
@@ -58,6 +36,10 @@ const LocationPicker: React.FC<LocationPickerProps> = ({
   const defaultLat = 28.0339;
   const defaultLng = 1.6596;
   
+  const mapContainerRef = useRef<HTMLDivElement>(null);
+  const mapRef = useRef<L.Map | null>(null);
+  const markerRef = useRef<L.Marker | null>(null);
+  
   const [position, setPosition] = useState<[number, number] | null>(
     latitude && longitude ? [latitude, longitude] : null
   );
@@ -66,9 +48,62 @@ const LocationPicker: React.FC<LocationPickerProps> = ({
   const [isSearching, setIsSearching] = useState(false);
   const [isLocating, setIsLocating] = useState(false);
   const [showResults, setShowResults] = useState(false);
+  const [mapReady, setMapReady] = useState(false);
   const searchTimeoutRef = useRef<NodeJS.Timeout>();
 
-  const handleLocationSelect = async (lat: number, lng: number) => {
+  // Initialize map
+  useEffect(() => {
+    if (!mapContainerRef.current || mapRef.current) return;
+
+    const map = L.map(mapContainerRef.current, {
+      center: position || [defaultLat, defaultLng],
+      zoom: position ? 15 : 5,
+      scrollWheelZoom: true,
+    });
+
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+    }).addTo(map);
+
+    // Add click handler
+    map.on('click', (e: L.LeafletMouseEvent) => {
+      handleLocationSelect(e.latlng.lat, e.latlng.lng);
+    });
+
+    mapRef.current = map;
+    setMapReady(true);
+
+    // Add initial marker if position exists
+    if (position) {
+      const marker = L.marker(position).addTo(map);
+      markerRef.current = marker;
+    }
+
+    return () => {
+      map.remove();
+      mapRef.current = null;
+      markerRef.current = null;
+    };
+  }, []);
+
+  // Update marker when position changes
+  useEffect(() => {
+    if (!mapRef.current || !mapReady) return;
+
+    if (position) {
+      if (markerRef.current) {
+        markerRef.current.setLatLng(position);
+      } else {
+        markerRef.current = L.marker(position).addTo(mapRef.current);
+      }
+      mapRef.current.flyTo(position, 15, { duration: 1 });
+    } else if (markerRef.current) {
+      markerRef.current.remove();
+      markerRef.current = null;
+    }
+  }, [position, mapReady]);
+
+  const handleLocationSelect = useCallback(async (lat: number, lng: number) => {
     setPosition([lat, lng]);
     setShowResults(false);
     
@@ -82,7 +117,7 @@ const LocationPicker: React.FC<LocationPickerProps> = ({
     } catch (error) {
       onLocationChange(lat, lng);
     }
-  };
+  }, [onLocationChange]);
 
   const handleSearch = async (query: string) => {
     if (query.length < 3) {
@@ -218,28 +253,11 @@ const LocationPicker: React.FC<LocationPickerProps> = ({
 
       {/* Map Container */}
       <div className="relative h-64 rounded-lg overflow-hidden border">
-        <MapContainer
-          center={position || [defaultLat, defaultLng]}
-          zoom={position ? 15 : 5}
-          style={{ height: '100%', width: '100%' }}
-          scrollWheelZoom={true}
-        >
-          <TileLayer
-            attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-            url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-          />
-          <MapClickHandler onLocationSelect={handleLocationSelect} />
-          {position && (
-            <>
-              <Marker position={position} />
-              <FlyToLocation lat={position[0]} lng={position[1]} />
-            </>
-          )}
-        </MapContainer>
+        <div ref={mapContainerRef} className="h-full w-full" />
         
         {/* Instructions overlay */}
         {!position && (
-          <div className="absolute inset-0 flex items-center justify-center bg-background/50 pointer-events-none">
+          <div className="absolute inset-0 flex items-center justify-center bg-background/50 pointer-events-none z-[1000]">
             <div className="bg-background/90 px-4 py-2 rounded-lg text-sm text-muted-foreground flex items-center gap-2">
               <MapPin className="w-4 h-4" />
               {t('customers.click_to_select') || 'انقر على الخريطة لتحديد الموقع'}
