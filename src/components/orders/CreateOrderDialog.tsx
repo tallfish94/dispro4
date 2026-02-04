@@ -200,12 +200,24 @@ const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({ open, onOpenChang
     }
   }, [paymentType, products]);
 
-  // Calculate totals
+  // Calculate totals including stamp price for invoice payments
   const orderTotals = useMemo(() => {
     const totalItems = orderItems.reduce((sum, item) => sum + item.quantity, 0);
-    const totalAmount = orderItems.reduce((sum, item) => sum + item.totalPrice, 0);
-    return { totalItems, totalAmount };
-  }, [orderItems]);
+    const subtotal = orderItems.reduce((sum, item) => sum + item.totalPrice, 0);
+    
+    // Calculate stamp amount for invoice payments
+    let stampAmount = 0;
+    if (paymentType === 'with_invoice' && stampPrice !== null && stampPrice > 0) {
+      if (stampType === 'percentage') {
+        stampAmount = subtotal * stampPrice / 100;
+      } else {
+        stampAmount = stampPrice;
+      }
+    }
+    
+    const totalAmount = subtotal + stampAmount;
+    return { totalItems, subtotal, stampAmount, totalAmount };
+  }, [orderItems, paymentType, stampPrice, stampType]);
 
   // Customer handlers
   const handleNewCustomerAdded = (newCustomer: Customer) => {
@@ -534,11 +546,26 @@ const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({ open, onOpenChang
                         <span className="text-muted-foreground">إجمالي القطع:</span>
                         <span className="font-medium">{orderTotals.totalItems} قطعة</span>
                       </div>
-                      {orderTotals.totalAmount > 0 && (
-                        <div className="flex items-center justify-between text-base font-bold mt-2 pt-2 border-t border-border/50">
-                          <span>المبلغ الإجمالي:</span>
-                          <span className="text-primary">{orderTotals.totalAmount.toLocaleString()} دج</span>
-                        </div>
+                      {orderTotals.subtotal > 0 && (
+                        <>
+                          <div className="flex items-center justify-between text-sm mt-1">
+                            <span className="text-muted-foreground">المجموع الفرعي:</span>
+                            <span className="font-medium">{orderTotals.subtotal.toLocaleString()} دج</span>
+                          </div>
+                          {orderTotals.stampAmount > 0 && (
+                            <div className="flex items-center justify-between text-sm text-amber-600 dark:text-amber-400">
+                              <span className="flex items-center gap-1">
+                                <Stamp className="w-3 h-3" />
+                                الطابع الجبائي{stampType === 'percentage' ? ` (${stampPrice}%)` : ''}:
+                              </span>
+                              <span className="font-medium">{orderTotals.stampAmount.toLocaleString('ar-DZ', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} دج</span>
+                            </div>
+                          )}
+                          <div className="flex items-center justify-between text-base font-bold mt-2 pt-2 border-t border-border/50">
+                            <span>المبلغ الإجمالي:</span>
+                            <span className="text-primary">{orderTotals.totalAmount.toLocaleString('ar-DZ', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} دج</span>
+                          </div>
+                        </>
                       )}
                     </div>
                   </div>
