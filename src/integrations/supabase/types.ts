@@ -62,6 +62,51 @@ export type Database = {
           },
         ]
       }
+      custom_roles: {
+        Row: {
+          code: string
+          created_at: string
+          created_by: string | null
+          description_ar: string | null
+          id: string
+          is_system: boolean | null
+          name_ar: string
+        }
+        Insert: {
+          code: string
+          created_at?: string
+          created_by?: string | null
+          description_ar?: string | null
+          id?: string
+          is_system?: boolean | null
+          name_ar: string
+        }
+        Update: {
+          code?: string
+          created_at?: string
+          created_by?: string | null
+          description_ar?: string | null
+          id?: string
+          is_system?: boolean | null
+          name_ar?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "custom_roles_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "workers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "custom_roles_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "workers_safe"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       customers: {
         Row: {
           address: string | null
@@ -116,6 +161,36 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      permissions: {
+        Row: {
+          category: string
+          code: string
+          created_at: string
+          description_ar: string | null
+          id: string
+          name_ar: string
+          resource: string | null
+        }
+        Insert: {
+          category: string
+          code: string
+          created_at?: string
+          description_ar?: string | null
+          id?: string
+          name_ar: string
+          resource?: string | null
+        }
+        Update: {
+          category?: string
+          code?: string
+          created_at?: string
+          description_ar?: string | null
+          id?: string
+          name_ar?: string
+          resource?: string | null
+        }
+        Relationships: []
       }
       products: {
         Row: {
@@ -226,6 +301,42 @@ export type Database = {
             columns: ["worker_id"]
             isOneToOne: false
             referencedRelation: "workers_safe"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      role_permissions: {
+        Row: {
+          created_at: string
+          id: string
+          permission_id: string
+          role_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          permission_id: string
+          role_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          permission_id?: string
+          role_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "role_permissions_permission_id_fkey"
+            columns: ["permission_id"]
+            isOneToOne: false
+            referencedRelation: "permissions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "role_permissions_role_id_fkey"
+            columns: ["role_id"]
+            isOneToOne: false
+            referencedRelation: "custom_roles"
             referencedColumns: ["id"]
           },
         ]
@@ -407,6 +518,15 @@ export type Database = {
       }
       get_worker_branch_id: { Args: never; Returns: string }
       get_worker_id: { Args: never; Returns: string }
+      get_worker_permissions: {
+        Args: { p_worker_id: string }
+        Returns: {
+          category: string
+          permission_code: string
+          permission_name: string
+          resource: string
+        }[]
+      }
       get_worker_roles: {
         Args: { p_worker_id: string }
         Returns: {
@@ -431,6 +551,10 @@ export type Database = {
           updated_at: string
           username: string
         }[]
+      }
+      worker_has_permission: {
+        Args: { p_permission_code: string; p_worker_id: string }
+        Returns: boolean
       }
     }
     Enums: {
