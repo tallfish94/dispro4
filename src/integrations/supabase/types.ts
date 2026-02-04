@@ -266,6 +266,7 @@ export type Database = {
           delivery_date: string | null
           id: string
           notes: string | null
+          payment_type: string | null
           status: string
           updated_at: string
         }
@@ -278,6 +279,7 @@ export type Database = {
           delivery_date?: string | null
           id?: string
           notes?: string | null
+          payment_type?: string | null
           status?: string
           updated_at?: string
         }
@@ -290,6 +292,7 @@ export type Database = {
           delivery_date?: string | null
           id?: string
           notes?: string | null
+          payment_type?: string | null
           status?: string
           updated_at?: string
         }

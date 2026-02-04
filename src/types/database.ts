@@ -64,6 +64,8 @@ export interface PromoWithDetails extends Promo {
   worker?: Worker;
 }
 
+export type PaymentType = 'with_invoice' | 'without_invoice';
+
 export interface Order {
   id: string;
   customer_id: string;
@@ -71,6 +73,7 @@ export interface Order {
   assigned_worker_id: string | null;
   branch_id: string | null;
   status: OrderStatus;
+  payment_type: PaymentType;
   notes: string | null;
   delivery_date: string | null;
   created_at: string;
@@ -85,10 +88,16 @@ export interface OrderItem {
   created_at: string;
 }
 
+export interface WorkerBasic {
+  id: string;
+  full_name: string;
+  username: string;
+}
+
 export interface OrderWithDetails extends Order {
   customer?: Customer;
-  created_by_worker?: Worker;
-  assigned_worker?: Worker;
+  created_by_worker?: WorkerBasic;
+  assigned_worker?: WorkerBasic;
   items?: (OrderItem & { product?: Product })[];
 }
 

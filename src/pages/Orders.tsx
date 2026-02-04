@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { supabase } from '@/integrations/supabase/client';
-import { Customer, Product, Worker } from '@/types/database';
+import { Customer, Product, Worker, PaymentType } from '@/types/database';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -12,7 +12,7 @@ import { Badge } from '@/components/ui/badge';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { 
   ShoppingCart, Plus, Minus, Loader2, Package, User, Calendar, 
-  CheckCircle, Clock, Truck, XCircle, UserCheck
+  CheckCircle, Clock, Truck, XCircle, UserCheck, Receipt, ReceiptText
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useLanguage } from '@/contexts/LanguageContext';
@@ -20,6 +20,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useMyOrders, useCreateOrder, useOrderItems, useAssignOrder, useDeleteOrder } from '@/hooks/useOrders';
 import { format } from 'date-fns';
 import { ar } from 'date-fns/locale';
+import ProductQuantityDialog from '@/components/orders/ProductQuantityDialog';
 
 const STATUS_CONFIG = {
   pending: { label: 'قيد الانتظار', color: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400', icon: Clock },
@@ -29,6 +30,11 @@ const STATUS_CONFIG = {
   cancelled: { label: 'ملغي', color: 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400', icon: XCircle },
 };
 
+const PAYMENT_TYPE_CONFIG = {
+  with_invoice: { label: 'بفاتورة', icon: Receipt, color: 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400' },
+  without_invoice: { label: 'بدون فاتورة', icon: ReceiptText, color: 'bg-orange-100 text-orange-800 dark:bg-orange-900/30 dark:text-orange-400' },
+};
+
 const Orders: React.FC = () => {
   const { t } = useLanguage();
   const { workerId, activeBranch } = useAuth();
@@ -36,6 +42,8 @@ const Orders: React.FC = () => {
   const [showAddDialog, setShowAddDialog] = useState(false);
   const [showDetailsDialog, setShowDetailsDialog] = useState(false);
   const [showAssignDialog, setShowAssignDialog] = useState(false);
+  const [showQuantityDialog, setShowQuantityDialog] = useState(false);
+  const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
   
   const [customers, setCustomers] = useState<Customer[]>([]);
@@ -46,6 +54,7 @@ const Orders: React.FC = () => {
   const [orderItems, setOrderItems] = useState<{ productId: string; quantity: number }[]>([]);
   const [notes, setNotes] = useState('');
   const [deliveryDate, setDeliveryDate] = useState('');
+  const [paymentType, setPaymentType] = useState<PaymentType>('with_invoice');
   const [selectedWorker, setSelectedWorker] = useState<string>('');
   
   const { data: orders, isLoading } = useMyOrders();
@@ -72,16 +81,21 @@ const Orders: React.FC = () => {
     if (workersRes.data) setWorkers(workersRes.data.filter(w => w.role === 'worker'));
   };
 
-  const handleAddProduct = (productId: string) => {
+  const handleProductClick = (product: Product) => {
+    setSelectedProduct(product);
+    setShowQuantityDialog(true);
+  };
+
+  const handleAddProductWithQuantity = (productId: string, quantity: number) => {
     const existing = orderItems.find(item => item.productId === productId);
     if (existing) {
       setOrderItems(orderItems.map(item => 
         item.productId === productId 
-          ? { ...item, quantity: item.quantity + 1 }
+          ? { ...item, quantity: item.quantity + quantity }
           : item
       ));
     } else {
-      setOrderItems([...orderItems, { productId, quantity: 1 }]);
+      setOrderItems([...orderItems, { productId, quantity }]);
     }
   };
 
@@ -115,6 +129,7 @@ const Orders: React.FC = () => {
         items: orderItems,
         notes: notes || undefined,
         deliveryDate: deliveryDate || undefined,
+        paymentType,
       });
       
       toast.success('تم إنشاء الطلبية بنجاح');
@@ -155,6 +170,7 @@ const Orders: React.FC = () => {
     setOrderItems([]);
     setNotes('');
     setDeliveryDate('');
+    setPaymentType('with_invoice');
   };
 
   const getProductName = (productId: string) => {
@@ -204,6 +220,31 @@ const Orders: React.FC = () => {
                   </Select>
                 </div>
 
+                {/* Payment Type Selection */}
+                <div className="space-y-2">
+                  <Label>طريقة الشراء</Label>
+                  <div className="grid grid-cols-2 gap-3">
+                    <Button
+                      type="button"
+                      variant={paymentType === 'with_invoice' ? 'default' : 'outline'}
+                      className="h-16 flex flex-col gap-1"
+                      onClick={() => setPaymentType('with_invoice')}
+                    >
+                      <Receipt className="w-5 h-5" />
+                      <span>بفاتورة</span>
+                    </Button>
+                    <Button
+                      type="button"
+                      variant={paymentType === 'without_invoice' ? 'default' : 'outline'}
+                      className="h-16 flex flex-col gap-1"
+                      onClick={() => setPaymentType('without_invoice')}
+                    >
+                      <ReceiptText className="w-5 h-5" />
+                      <span>بدون فاتورة</span>
+                    </Button>
+                  </div>
+                </div>
+
                 {/* Products */}
                 <div className="space-y-2">
                   <Label>المنتجات</Label>
@@ -213,7 +254,7 @@ const Orders: React.FC = () => {
                         key={product.id}
                         variant="outline"
                         size="sm"
-                        onClick={() => handleAddProduct(product.id)}
+                        onClick={() => handleProductClick(product)}
                         className="text-xs h-auto py-2"
                       >
                         <Plus className="w-3 h-3 ml-1" />
@@ -333,10 +374,23 @@ const Orders: React.FC = () => {
                       <span className="font-bold">{order.customer?.name}</span>
                     </div>
                     
-                    <Badge className={STATUS_CONFIG[order.status]?.color}>
-                      <StatusIcon className="w-3 h-3 ml-1" />
-                      {STATUS_CONFIG[order.status]?.label}
-                    </Badge>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <Badge className={STATUS_CONFIG[order.status]?.color}>
+                        <StatusIcon className="w-3 h-3 ml-1" />
+                        {STATUS_CONFIG[order.status]?.label}
+                      </Badge>
+                      
+                      {order.payment_type && (
+                        <Badge className={PAYMENT_TYPE_CONFIG[order.payment_type]?.color || 'bg-muted'}>
+                          {order.payment_type === 'with_invoice' ? (
+                            <Receipt className="w-3 h-3 ml-1" />
+                          ) : (
+                            <ReceiptText className="w-3 h-3 ml-1" />
+                          )}
+                          {PAYMENT_TYPE_CONFIG[order.payment_type]?.label}
+                        </Badge>
+                      )}
+                    </div>
                     
                     {order.delivery_date && (
                       <div className="flex items-center gap-2 mt-2 text-sm text-muted-foreground">
@@ -460,6 +514,14 @@ const Orders: React.FC = () => {
           </div>
         </DialogContent>
       </Dialog>
+
+      {/* Product Quantity Dialog */}
+      <ProductQuantityDialog
+        open={showQuantityDialog}
+        onOpenChange={setShowQuantityDialog}
+        product={selectedProduct}
+        onConfirm={handleAddProductWithQuantity}
+      />
     </div>
   );
 };
