@@ -7,6 +7,7 @@ import { Package, Users, TrendingUp, Loader2, Calendar, Building2 } from 'lucide
 import { format, startOfMonth, endOfMonth, subMonths } from 'date-fns';
 import { ar } from 'date-fns/locale';
 import { toast } from 'sonner';
+import { useAuth } from '@/contexts/AuthContext';
 import { 
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer,
   PieChart, Pie, Cell
@@ -15,6 +16,7 @@ import {
 const CHART_COLORS = ['hsl(var(--primary))', 'hsl(142, 76%, 36%)', 'hsl(var(--secondary))', 'hsl(47, 96%, 53%)', 'hsl(280, 87%, 65%)'];
 
 const Stats: React.FC = () => {
+  const { activeBranch, role } = useAuth();
   const [promos, setPromos] = useState<PromoWithDetails[]>([]);
   const [workers, setWorkers] = useState<Worker[]>([]);
   const [branches, setBranches] = useState<Branch[]>([]);
@@ -22,6 +24,15 @@ const Stats: React.FC = () => {
   const [selectedWorker, setSelectedWorker] = useState<string>('all');
   const [selectedMonth, setSelectedMonth] = useState<string>('current');
   const [selectedBranch, setSelectedBranch] = useState<string>('all');
+
+  // Sync selectedBranch with activeBranch from context
+  useEffect(() => {
+    if (role === 'admin' && activeBranch) {
+      setSelectedBranch(activeBranch.id);
+    } else if (role === 'admin' && !activeBranch) {
+      setSelectedBranch('all');
+    }
+  }, [activeBranch, role]);
 
   useEffect(() => {
     fetchData();
