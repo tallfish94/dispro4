@@ -22,8 +22,10 @@ import { ar } from 'date-fns/locale';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import PromoPrintView from '@/components/print/PromoPrintView';
+import { useAuth } from '@/contexts/AuthContext';
 
 const PromoTable: React.FC = () => {
+  const { activeBranch, role } = useAuth();
   const [promos, setPromos] = useState<PromoWithDetails[]>([]);
   const [workers, setWorkers] = useState<Worker[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
@@ -102,6 +104,14 @@ const PromoTable: React.FC = () => {
     return { start: new Date(0), end: now };
   };
 
+  // Filter workers by activeBranch
+  const filteredWorkers = useMemo(() => {
+    if (role === 'admin' && activeBranch) {
+      return workers.filter(w => w.branch_id === activeBranch.id);
+    }
+    return workers;
+  }, [workers, activeBranch, role]);
+
   const filteredPromos = useMemo(() => {
     const { start, end } = getDateRange();
     
@@ -110,6 +120,9 @@ const PromoTable: React.FC = () => {
       const inDateRange = promoDate >= start && promoDate <= end;
       const matchesWorker = selectedWorker === 'all' || promo.worker_id === selectedWorker;
       const matchesProduct = selectedProduct === 'all' || promo.product_id === selectedProduct;
+      
+      // Branch filter based on activeBranch
+      const matchesBranch = !activeBranch || promo.worker?.branch_id === activeBranch.id;
       
       // Search filter
       const query = searchQuery.toLowerCase().trim();
@@ -121,9 +134,9 @@ const PromoTable: React.FC = () => {
         promo.product?.name?.toLowerCase().includes(query) ||
         promo.worker?.full_name?.toLowerCase().includes(query);
       
-      return inDateRange && matchesWorker && matchesProduct && matchesSearch;
+      return inDateRange && matchesWorker && matchesProduct && matchesSearch && matchesBranch;
     });
-  }, [promos, selectedWorker, dateFilterType, startDate, endDate, selectedProduct, searchQuery]);
+  }, [promos, selectedWorker, dateFilterType, startDate, endDate, selectedProduct, searchQuery, activeBranch]);
 
   // Reset pagination when filters change
   useEffect(() => {
@@ -395,7 +408,7 @@ const PromoTable: React.FC = () => {
           </SelectTrigger>
           <SelectContent className="bg-popover z-50">
             <SelectItem value="all">جميع العمال</SelectItem>
-            {workers.map((worker) => (
+            {filteredWorkers.map((worker) => (
               <SelectItem key={worker.id} value={worker.id}>
                 {worker.full_name}
               </SelectItem>

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { Worker, Branch } from '@/types/database';
 import { Card, CardContent } from '@/components/ui/card';
@@ -11,11 +11,13 @@ import { Switch } from '@/components/ui/switch';
 import { UserPlus, Users, Loader2, Eye, EyeOff, Shield, Building2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useLanguage } from '@/contexts/LanguageContext';
+import { useAuth } from '@/contexts/AuthContext';
 
 type AppRole = 'admin' | 'worker' | 'supervisor' | 'branch_admin';
 
 const Workers: React.FC = () => {
   const { t } = useLanguage();
+  const { activeBranch, role } = useAuth();
   const [workers, setWorkers] = useState<Worker[]>([]);
   const [branches, setBranches] = useState<Branch[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -25,7 +27,7 @@ const Workers: React.FC = () => {
   const [username, setUsername] = useState('');
   const [fullName, setFullName] = useState('');
   const [password, setPassword] = useState('');
-  const [role, setRole] = useState<AppRole>('worker');
+  const [workerRole, setWorkerRole] = useState<AppRole>('worker');
   const [branchId, setBranchId] = useState<string>('none');
   const [showPassword, setShowPassword] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
@@ -40,6 +42,14 @@ const Workers: React.FC = () => {
   useEffect(() => {
     fetchData();
   }, []);
+
+  // Filter workers by activeBranch
+  const filteredWorkers = useMemo(() => {
+    if (role === 'admin' && activeBranch) {
+      return workers.filter(w => w.branch_id === activeBranch.id);
+    }
+    return workers;
+  }, [workers, activeBranch, role]);
 
   const fetchData = async () => {
     try {
@@ -89,14 +99,20 @@ const Workers: React.FC = () => {
 
       // Create worker record directly (no Supabase Auth needed)
       const passwordHash = btoa(password);
+      
+      // Use activeBranch if admin has selected one
+      const finalBranchId = branchId && branchId !== 'none' 
+        ? branchId 
+        : (role === 'admin' && activeBranch ? activeBranch.id : null);
+      
       const { error: workerError } = await supabase
         .from('workers')
         .insert({
           username: username.trim().toLowerCase(),
           full_name: fullName.trim(),
           password_hash: passwordHash,
-          role: role,
-          branch_id: branchId && branchId !== 'none' ? branchId : null,
+          role: workerRole,
+          branch_id: finalBranchId,
           is_active: true, // Always active by default
         });
 
@@ -107,7 +123,7 @@ const Workers: React.FC = () => {
       setUsername('');
       setFullName('');
       setPassword('');
-      setRole('worker');
+      setWorkerRole('worker');
       setBranchId('none');
       fetchData();
     } catch (error: any) {
@@ -235,7 +251,7 @@ const Workers: React.FC = () => {
               </div>
               <div className="space-y-2">
                 <Label>{t('workers.role')}</Label>
-                <Select value={role} onValueChange={(val) => setRole(val as AppRole)}>
+                <Select value={workerRole} onValueChange={(val) => setWorkerRole(val as AppRole)}>
                   <SelectTrigger>
                     <SelectValue placeholder={t('workers.select_role')} />
                   </SelectTrigger>
@@ -286,14 +302,14 @@ const Workers: React.FC = () => {
           </div>
           <div>
             <p className="text-sm text-muted-foreground">{t('workers.total')}</p>
-            <p className="text-2xl font-bold">{workers.length}</p>
+            <p className="text-2xl font-bold">{filteredWorkers.length}</p>
           </div>
         </CardContent>
       </Card>
 
       {/* Workers List */}
       <div className="space-y-3">
-        {workers.map((worker) => (
+        {filteredWorkers.map((worker) => (
           <Card key={worker.id}>
             <CardContent className="p-4">
               <div className="flex items-start justify-between gap-2">

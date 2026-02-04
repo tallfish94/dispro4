@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { Customer, Branch } from '@/types/database';
 import { useAuth } from '@/contexts/AuthContext';
@@ -15,11 +15,10 @@ import { toast } from 'sonner';
 import { ALGERIAN_WILAYAS, DEFAULT_WILAYA } from '@/data/algerianWilayas';
 
 const Customers: React.FC = () => {
-  const { workerId } = useAuth();
+  const { workerId, activeBranch, role } = useAuth();
   const { t } = useLanguage();
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [branches, setBranches] = useState<Branch[]>([]);
-  const [filteredCustomers, setFilteredCustomers] = useState<Customer[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [showAddDialog, setShowAddDialog] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -44,19 +43,25 @@ const Customers: React.FC = () => {
     fetchData();
   }, []);
 
-  useEffect(() => {
-    if (searchQuery.trim()) {
-      setFilteredCustomers(
-        customers.filter(c => 
-          c.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-          c.phone?.includes(searchQuery) ||
-          c.wilaya?.toLowerCase().includes(searchQuery.toLowerCase())
-        )
-      );
-    } else {
-      setFilteredCustomers(customers);
+  // Filter customers by activeBranch
+  const filteredByBranch = useMemo(() => {
+    if (role === 'admin' && activeBranch) {
+      return customers.filter(c => c.branch_id === activeBranch.id);
     }
-  }, [searchQuery, customers]);
+    return customers;
+  }, [customers, activeBranch, role]);
+
+  // Then filter by search query
+  const filteredCustomers = useMemo(() => {
+    if (searchQuery.trim()) {
+      return filteredByBranch.filter(c => 
+        c.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        c.phone?.includes(searchQuery) ||
+        c.wilaya?.toLowerCase().includes(searchQuery.toLowerCase())
+      );
+    }
+    return filteredByBranch;
+  }, [searchQuery, filteredByBranch]);
 
   const fetchData = async () => {
     try {
@@ -93,12 +98,15 @@ const Customers: React.FC = () => {
 
     setIsSaving(true);
     try {
+      // Use activeBranch if admin has selected one
+      const finalBranchId = branchId || (role === 'admin' && activeBranch ? activeBranch.id : null);
+      
       const { error } = await supabase.from('customers').insert({
         name: name.trim(),
         phone: phone.trim() || null,
         address: address.trim() || null,
         wilaya: wilaya,
-        branch_id: branchId || null,
+        branch_id: finalBranchId,
         created_by: workerId,
       });
 
@@ -305,7 +313,7 @@ const Customers: React.FC = () => {
           </div>
           <div>
             <p className="text-xs text-muted-foreground">{t('customers.total')}</p>
-            <p className="text-xl font-bold">{customers.length}</p>
+            <p className="text-xl font-bold">{filteredByBranch.length}</p>
           </div>
         </CardContent>
       </Card>
