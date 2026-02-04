@@ -8,9 +8,11 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Eye, EyeOff, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import logo from '@/assets/logo.png';
+import RoleSelectionDialog from './RoleSelectionDialog';
+import BranchSelectionDialog from './BranchSelectionDialog';
 
 const LoginForm: React.FC = () => {
-  const { login } = useAuth();
+  const { login, selectRole, selectBranch, showRoleSelection, showBranchSelection, availableRoles } = useAuth();
   const { t, dir } = useLanguage();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -27,8 +29,12 @@ const LoginForm: React.FC = () => {
 
     setIsLoading(true);
     try {
-      await login(username.trim(), password);
-      toast.success(t('auth.login') + ' ✓');
+      const result = await login(username.trim(), password);
+      
+      // If no selection needed, show success
+      if (!result.needsRoleSelection && !result.needsBranchSelection) {
+        toast.success(t('auth.login') + ' ✓');
+      }
     } catch (error: any) {
       console.error('Login error:', error);
       toast.error(error.message || t('auth.invalid_credentials'));
@@ -103,6 +109,25 @@ const LoginForm: React.FC = () => {
           </form>
         </CardContent>
       </Card>
+
+      {/* Role Selection Dialog */}
+      <RoleSelectionDialog
+        open={showRoleSelection}
+        roles={availableRoles}
+        onSelectRole={(roleData) => {
+          selectRole(roleData);
+          toast.success(t('auth.login') + ' ✓');
+        }}
+      />
+
+      {/* Branch Selection Dialog */}
+      <BranchSelectionDialog
+        open={showBranchSelection}
+        onSelectBranch={(branch) => {
+          selectBranch(branch);
+          toast.success(t('auth.login') + ' ✓');
+        }}
+      />
     </div>
   );
 };
