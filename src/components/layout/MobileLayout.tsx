@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Home, Users, Package, BarChart3, Settings, LogOut, FileSpreadsheet, UserCheck, Building2, MoreHorizontal, Shield, ShoppingCart, Truck, Activity } from 'lucide-react';
+import { LogOut, MoreHorizontal } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { cn } from '@/lib/utils';
@@ -13,6 +13,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import BranchSelectionDialog from '@/components/auth/BranchSelectionDialog';
 import { ALGERIAN_WILAYAS } from '@/data/algerianWilayas';
+import { useNavigation } from '@/hooks/useNavigation';
 
 interface MobileLayoutProps {
   children: React.ReactNode;
@@ -22,64 +23,8 @@ const MobileLayout: React.FC<MobileLayoutProps> = ({ children }) => {
   const { role, user, logout, activeBranch, switchBranch, showBranchSelection, selectBranch } = useAuth();
   const { t, dir } = useLanguage();
   const location = useLocation();
+  const { main: mainNavItems, more: moreNavItems } = useNavigation();
 
-  // Worker navigation - includes deliveries page
-  const workerNavItems = [
-    { path: '/', icon: Home, label: t('nav.home') },
-    { path: '/my-promos', icon: BarChart3, label: t('nav.my_promos') },
-    { path: '/my-deliveries', icon: Truck, label: 'طلبياتي' },
-  ];
-
-  // Sales rep navigation
-  const salesRepNavItems = [
-    { path: '/', icon: Home, label: t('nav.home') },
-    { path: '/orders', icon: ShoppingCart, label: 'الطلبيات' },
-    { path: '/my-promos', icon: BarChart3, label: t('nav.my_promos') },
-  ];
-
-  // Supervisor navigation - view only
-  const supervisorNavItems = [
-    { path: '/', icon: Home, label: t('nav.home') },
-    { path: '/promo-table', icon: FileSpreadsheet, label: t('nav.table') },
-    { path: '/stats', icon: BarChart3, label: t('nav.stats') },
-    { path: '/orders', icon: ShoppingCart, label: 'الطلبيات' },
-  ];
-
-  // Main nav items shown directly (max 4 for mobile)
-  const adminMainNavItems = [
-    { path: '/', icon: Home, label: t('nav.home') },
-    { path: '/promo-table', icon: FileSpreadsheet, label: t('nav.table') },
-    { path: '/stats', icon: BarChart3, label: t('nav.stats') },
-  ];
-
-  // More menu items
-  const adminMoreNavItems = [
-    { path: '/orders', icon: ShoppingCart, label: 'الطلبيات' },
-    { path: '/activity-logs', icon: Activity, label: 'سجل الأحداث' },
-    { path: '/branches', icon: Building2, label: t('nav.branches') },
-    { path: '/customers', icon: UserCheck, label: t('nav.customers') },
-    { path: '/workers', icon: Users, label: t('nav.workers') },
-    { path: '/products', icon: Package, label: t('nav.products') },
-    { path: '/permissions', icon: Shield, label: 'الصلاحيات' },
-    { path: '/settings', icon: Settings, label: t('nav.settings') },
-  ];
-
-  // Determine navigation based on role
-  const getNavItems = () => {
-    switch (role) {
-      case 'admin':
-        return { main: adminMainNavItems, more: adminMoreNavItems };
-      case 'supervisor':
-        return { main: supervisorNavItems, more: [] };
-      case 'branch_admin':
-        return { main: adminMainNavItems, more: adminMoreNavItems.filter(i => i.path !== '/permissions') };
-      default:
-        // Check if user has sales_rep custom role - for now default to worker
-        return { main: workerNavItems, more: [] };
-    }
-  };
-
-  const { main: mainNavItems, more: moreNavItems } = getNavItems();
   const isMoreActive = moreNavItems.some(item => location.pathname === item.path);
 
   return (
