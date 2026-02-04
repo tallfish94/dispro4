@@ -20,6 +20,7 @@ import PromoTable from "./pages/admin/PromoTable";
 import Branches from "./pages/admin/Branches";
 import Permissions from "./pages/admin/Permissions";
 import ActivityLogs from "./pages/admin/ActivityLogs";
+import NearbyStores from "./pages/admin/NearbyStores";
 import NotFound from "./pages/NotFound";
 import { Loader2 } from "lucide-react";
 
@@ -29,7 +30,8 @@ const queryClient = new QueryClient();
 const ProtectedRoute: React.FC<{ 
   children: React.ReactNode;
   adminOnly?: boolean;
-}> = ({ children, adminOnly = false }) => {
+  allowedRoles?: string[];
+}> = ({ children, adminOnly = false, allowedRoles }) => {
   const { isAuthenticated, isLoading, role } = useAuth();
 
   if (isLoading) {
@@ -44,6 +46,12 @@ const ProtectedRoute: React.FC<{
     return <Navigate to="/login" replace />;
   }
 
+  // Check for specific allowed roles
+  if (allowedRoles && role && !allowedRoles.includes(role)) {
+    return <Navigate to="/" replace />;
+  }
+
+  // Legacy adminOnly check
   if (adminOnly && role !== 'admin') {
     return <Navigate to="/" replace />;
   }
@@ -145,6 +153,12 @@ const AppRoutes = () => {
       <Route path="/activity-logs" element={
         <ProtectedRoute adminOnly>
           <ActivityLogs />
+        </ProtectedRoute>
+      } />
+
+      <Route path="/nearby-stores" element={
+        <ProtectedRoute allowedRoles={['admin', 'branch_admin', 'supervisor']}>
+          <NearbyStores />
         </ProtectedRoute>
       } />
 
