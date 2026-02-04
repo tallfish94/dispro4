@@ -54,6 +54,7 @@ interface NearbyStore {
   lat: number;
   lon: number;
   type: string;
+  distance?: number; // Distance in meters from search location
 }
 
 interface SearchLocation {
@@ -102,6 +103,57 @@ const NearbyStores: React.FC = () => {
   const urlLat = searchParams.get('lat');
   const urlLng = searchParams.get('lng');
 
+  // Calculate distance between two coordinates (Haversine formula)
+  const calculateDistance = (lat1: number, lon1: number, lat2: number, lon2: number): number => {
+    const R = 6371e3; // Earth radius in meters
+    const φ1 = (lat1 * Math.PI) / 180;
+    const φ2 = (lat2 * Math.PI) / 180;
+    const Δφ = ((lat2 - lat1) * Math.PI) / 180;
+    const Δλ = ((lon2 - lon1) * Math.PI) / 180;
+
+    const a = Math.sin(Δφ / 2) * Math.sin(Δφ / 2) +
+              Math.cos(φ1) * Math.cos(φ2) *
+              Math.sin(Δλ / 2) * Math.sin(Δλ / 2);
+    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+
+    return R * c; // Distance in meters
+  };
+
+  // Format distance for display
+  const formatDistance = (meters: number): string => {
+    if (meters < 1000) {
+      return `${Math.round(meters)} م`;
+    }
+    return `${(meters / 1000).toFixed(1)} كم`;
+  };
+
+  // Handle map click for location selection
+  const handleMapClick = useCallback(async (lat: number, lon: number) => {
+    // Clear previous markers
+    markersRef.current.forEach(marker => marker.remove());
+    markersRef.current = [];
+
+    const location: SearchLocation = {
+      lat,
+      lon,
+      display_name: `موقع محدد (${lat.toFixed(4)}, ${lon.toFixed(4)})`
+    };
+    setSelectedLocation(location);
+    setSearchQuery(location.display_name);
+
+    // Add marker for clicked location
+    if (mapRef.current) {
+      const locationMarker = L.marker([lat, lon])
+        .addTo(mapRef.current)
+        .bindPopup(`<div class="text-right" dir="rtl"><strong>الموقع المحدد</strong><br/><small>انقر للبحث عن المحلات</small></div>`)
+        .openPopup();
+      markersRef.current.push(locationMarker);
+    }
+
+    // Search for nearby stores
+    searchNearbyStores(lat, lon);
+  }, []);
+
   // Initialize map
   useEffect(() => {
     if (!mapContainerRef.current || mapRef.current) return;
@@ -116,6 +168,11 @@ const NearbyStores: React.FC = () => {
       attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
     }).addTo(map);
 
+    // Add click handler for map
+    map.on('click', (e: L.LeafletMouseEvent) => {
+      handleMapClick(e.latlng.lat, e.latlng.lng);
+    });
+
     mapRef.current = map;
     setMapReady(true);
 
@@ -123,7 +180,7 @@ const NearbyStores: React.FC = () => {
       map.remove();
       mapRef.current = null;
     };
-  }, []);
+  }, [handleMapClick]);
 
   // Search for location - prioritize cities and populated places
   const handleSearch = async (query: string) => {
@@ -271,6 +328,9 @@ const NearbyStores: React.FC = () => {
         else if (shopType === 'general') { type = 'محل عام'; typeKey = 'convenience'; }
         else if (amenityType === 'marketplace') { type = 'سوق'; typeKey = 'marketplace'; }
 
+        // Calculate distance from search location
+        const distance = calculateDistance(lat, lon, storeLat, storeLon);
+
         return {
           id: element.id,
           name: element.tags?.name || element.tags?.['name:ar'] || type,
@@ -280,8 +340,10 @@ const NearbyStores: React.FC = () => {
           lon: storeLon,
           type,
           typeKey,
+          distance,
         };
-      }).filter((store: NearbyStore) => store.lat && store.lon);
+      }).filter((store: NearbyStore) => store.lat && store.lon)
+        .sort((a, b) => (a.distance || 0) - (b.distance || 0)); // Sort by distance
 
       setStores(storesList);
 
@@ -608,9 +670,19 @@ const NearbyStores: React.FC = () => {
         </div>
       )}
 
-      {/* Map */}
+      {/* Map - Click to search */}
       <div className="relative h-64 rounded-lg overflow-hidden border">
-        <div ref={mapContainerRef} className="h-full w-full" />
+        <div ref={mapContainerRef} className="h-full w-full cursor-crosshair" />
+        
+        {/* Click hint */}
+        {!selectedLocation && !isLoadingStores && (
+          <div className="absolute bottom-2 left-2 right-2 text-center">
+            <Badge variant="secondary" className="bg-background/90 gap-1">
+              <MapPin className="w-3 h-3" />
+              انقر على الخريطة لاختيار موقع البحث
+            </Badge>
+          </div>
+        )}
         
         {isLoadingStores && (
           <div className="absolute inset-0 flex items-center justify-center bg-background/70 z-[1000]">
@@ -670,6 +742,12 @@ const NearbyStores: React.FC = () => {
                       <Badge variant="outline" className="text-xs">
                         {store.type}
                       </Badge>
+                      {store.distance !== undefined && (
+                        <Badge variant="secondary" className="text-xs gap-1">
+                          <Navigation className="w-3 h-3" />
+                          {formatDistance(store.distance)}
+                        </Badge>
+                      )}
                     </div>
                     <div className="flex items-start gap-1 text-sm text-muted-foreground mt-1">
                       <MapPin className="w-3 h-3 mt-0.5 shrink-0" />

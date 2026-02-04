@@ -143,6 +143,15 @@ const WorkerHome: React.FC = () => {
               <ShoppingCart className="w-8 h-8" />
               <span className="text-lg">إدارة الطلبيات</span>
             </Button>
+            <Button 
+              onClick={() => navigate('/my-promos')}
+              className="h-24 flex flex-col items-center justify-center gap-2 bg-secondary hover:bg-secondary/90"
+              variant="secondary"
+              size="lg"
+            >
+              <Gift className="w-8 h-8" />
+              <span className="text-lg">إضافة عرض جديد</span>
+            </Button>
           </div>
         </div>
       ) : (
