@@ -44,6 +44,22 @@ export interface Product {
   is_active: boolean;
   created_at: string;
   created_by: string | null;
+  // Pricing
+  price_super_gros: number | null;
+  price_gros: number | null;
+  price_invoice: number | null;
+  price_retail: number | null;
+  price_no_invoice: number | null;
+}
+
+export interface OrderItem {
+  id: string;
+  order_id: string;
+  product_id: string;
+  quantity: number;
+  unit_price: number | null;
+  total_price: number | null;
+  created_at: string;
 }
 
 export interface Promo {
@@ -78,17 +94,11 @@ export interface Order {
   payment_type: PaymentType;
   notes: string | null;
   delivery_date: string | null;
+  total_amount: number | null;
   created_at: string;
   updated_at: string;
 }
 
-export interface OrderItem {
-  id: string;
-  order_id: string;
-  product_id: string;
-  quantity: number;
-  created_at: string;
-}
 
 export interface WorkerBasic {
   id: string;
