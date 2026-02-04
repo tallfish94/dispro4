@@ -162,6 +162,71 @@ export type Database = {
           },
         ]
       }
+      customer_special_prices: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          customer_id: string
+          id: string
+          notes: string | null
+          price_type: string
+          product_id: string
+          special_price: number
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          customer_id: string
+          id?: string
+          notes?: string | null
+          price_type?: string
+          product_id: string
+          special_price: number
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          customer_id?: string
+          id?: string
+          notes?: string | null
+          price_type?: string
+          product_id?: string
+          special_price?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "customer_special_prices_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "workers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "customer_special_prices_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "workers_safe"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "customer_special_prices_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "customers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "customer_special_prices_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       customers: {
         Row: {
           address: string | null
@@ -169,11 +234,13 @@ export type Database = {
           created_at: string
           created_by: string | null
           id: string
+          is_trusted: boolean | null
           latitude: number | null
           location_type: string | null
           longitude: number | null
           name: string
           phone: string | null
+          trust_notes: string | null
           wilaya: string | null
         }
         Insert: {
@@ -182,11 +249,13 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           id?: string
+          is_trusted?: boolean | null
           latitude?: number | null
           location_type?: string | null
           longitude?: number | null
           name: string
           phone?: string | null
+          trust_notes?: string | null
           wilaya?: string | null
         }
         Update: {
@@ -195,11 +264,13 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           id?: string
+          is_trusted?: boolean | null
           latitude?: number | null
           location_type?: string | null
           longitude?: number | null
           name?: string
           phone?: string | null
+          trust_notes?: string | null
           wilaya?: string | null
         }
         Relationships: [
@@ -585,6 +656,64 @@ export type Database = {
             columns: ["worker_id"]
             isOneToOne: false
             referencedRelation: "workers_safe"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      quantity_price_tiers: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          id: string
+          max_quantity: number | null
+          min_quantity: number
+          notes: string | null
+          price_type: string
+          product_id: string
+          tier_price: number
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          max_quantity?: number | null
+          min_quantity: number
+          notes?: string | null
+          price_type?: string
+          product_id: string
+          tier_price: number
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          max_quantity?: number | null
+          min_quantity?: number
+          notes?: string | null
+          price_type?: string
+          product_id?: string
+          tier_price?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "quantity_price_tiers_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "workers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "quantity_price_tiers_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "workers_safe"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "quantity_price_tiers_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
             referencedColumns: ["id"]
           },
         ]
