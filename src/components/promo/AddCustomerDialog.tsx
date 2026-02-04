@@ -174,8 +174,9 @@ const AddCustomerDialog: React.FC<AddCustomerDialogProps> = ({
               />
               <Button
                 type="button"
-                variant="outline"
+                variant="default"
                 size="icon"
+                className="shrink-0"
                 onClick={() => {
                   if (address.trim()) {
                     setShowMap(true);
@@ -188,6 +189,7 @@ const AddCustomerDialog: React.FC<AddCustomerDialogProps> = ({
                 <Search className="w-4 h-4" />
               </Button>
             </div>
+            <p className="text-xs text-muted-foreground">اكتب العنوان ثم اضغط 🔍 للبحث على الخريطة</p>
           </div>
 
           {/* Location Map Section - GPS Feature */}
