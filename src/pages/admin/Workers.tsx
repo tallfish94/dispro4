@@ -21,8 +21,8 @@ interface WorkerRoleEntry {
   role: AppRole;
   branch_id: string | null;
   branch_name?: string | null;
-  custom_role_id: string | null;
-  custom_role_name?: string | null;
+  custom_role_ids: string[]; // تغيير من custom_role_id إلى مصفوفة
+  custom_role_names?: string[];
 }
 
 interface WorkerWithRoles extends Worker {
@@ -44,7 +44,7 @@ const Workers: React.FC = () => {
   const [username, setUsername] = useState('');
   const [fullName, setFullName] = useState('');
   const [password, setPassword] = useState('');
-  const [workerRoles, setWorkerRoles] = useState<WorkerRoleEntry[]>([{ role: 'worker', branch_id: null, custom_role_id: null }]);
+  const [workerRoles, setWorkerRoles] = useState<WorkerRoleEntry[]>([{ role: 'worker', branch_id: null, custom_role_ids: [] }]);
   const [showPassword, setShowPassword] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
 
@@ -86,20 +86,51 @@ const Workers: React.FC = () => {
       if (workerRolesRes.error) throw workerRolesRes.error;
       if (customRolesRes.error) throw customRolesRes.error;
 
-      // Map worker roles to workers
-      const workersWithRoles: WorkerWithRoles[] = (workersRes.data || []).map(worker => ({
-        ...worker,
-        worker_roles: (workerRolesRes.data || [])
-          .filter(wr => wr.worker_id === worker.id)
-          .map(wr => ({
-            id: wr.id,
+      // Group worker roles by worker_id and branch_id to combine custom roles
+      const workerRolesMap = new Map<string, Map<string, { role: AppRole; branch_id: string | null; branch_name: string | null; custom_role_ids: string[]; custom_role_names: string[] }>>();
+      
+      (workerRolesRes.data || []).forEach(wr => {
+        const workerId = wr.worker_id;
+        const branchKey = `${wr.role}-${wr.branch_id || 'null'}`;
+        
+        if (!workerRolesMap.has(workerId)) {
+          workerRolesMap.set(workerId, new Map());
+        }
+        
+        const workerMap = workerRolesMap.get(workerId)!;
+        
+        if (!workerMap.has(branchKey)) {
+          workerMap.set(branchKey, {
             role: wr.role as AppRole,
             branch_id: wr.branch_id,
             branch_name: (wr.branches as any)?.name || null,
-            custom_role_id: wr.custom_role_id || null,
-            custom_role_name: (wr.custom_roles as any)?.name_ar || null
-          }))
-      }));
+            custom_role_ids: [],
+            custom_role_names: []
+          });
+        }
+        
+        const entry = workerMap.get(branchKey)!;
+        if (wr.custom_role_id) {
+          entry.custom_role_ids.push(wr.custom_role_id);
+          const customRoleName = (wr.custom_roles as any)?.name_ar;
+          if (customRoleName) {
+            entry.custom_role_names.push(customRoleName);
+          }
+        }
+      });
+
+      // Map worker roles to workers
+      const workersWithRoles: WorkerWithRoles[] = (workersRes.data || []).map(worker => {
+        const workerMap = workerRolesMap.get(worker.id);
+        const roles: WorkerRoleEntry[] = workerMap 
+          ? Array.from(workerMap.values())
+          : [];
+        
+        return {
+          ...worker,
+          worker_roles: roles
+        };
+      });
 
       setWorkers(workersWithRoles);
       setBranches(branchesRes.data || []);
@@ -118,7 +149,7 @@ const Workers: React.FC = () => {
   };
 
   const addRoleEntry = () => {
-    setWorkerRoles([...workerRoles, { role: 'worker', branch_id: null, custom_role_id: null }]);
+    setWorkerRoles([...workerRoles, { role: 'worker', branch_id: null, custom_role_ids: [] }]);
   };
 
   const removeRoleEntry = (index: number) => {
@@ -127,14 +158,28 @@ const Workers: React.FC = () => {
     }
   };
 
-  const updateRoleEntry = (index: number, field: 'role' | 'branch_id' | 'custom_role_id', value: string) => {
+  const updateRoleEntry = (index: number, field: 'role' | 'branch_id', value: string) => {
     const updated = [...workerRoles];
     if (field === 'role') {
       updated[index].role = value as AppRole;
+      // Reset custom roles when changing system role
+      if (value !== 'worker') {
+        updated[index].custom_role_ids = [];
+      }
     } else if (field === 'branch_id') {
       updated[index].branch_id = value === 'none' ? null : value;
-    } else if (field === 'custom_role_id') {
-      updated[index].custom_role_id = value === 'none' ? null : value;
+    }
+    setWorkerRoles(updated);
+  };
+
+  const toggleCustomRole = (index: number, customRoleId: string) => {
+    const updated = [...workerRoles];
+    const currentIds = updated[index].custom_role_ids || [];
+    
+    if (currentIds.includes(customRoleId)) {
+      updated[index].custom_role_ids = currentIds.filter(id => id !== customRoleId);
+    } else {
+      updated[index].custom_role_ids = [...currentIds, customRoleId];
     }
     setWorkerRoles(updated);
   };
@@ -192,13 +237,32 @@ const Workers: React.FC = () => {
 
       if (workerError) throw workerError;
 
-      // Insert worker roles
-      const rolesToInsert = workerRoles.map(wr => ({
-        worker_id: newWorker.id,
-        role: wr.role,
-        branch_id: wr.branch_id || (role === 'admin' && activeBranch ? activeBranch.id : null),
-        custom_role_id: wr.custom_role_id
-      }));
+      // Insert worker roles - create one entry per custom role
+      const rolesToInsert: { worker_id: string; role: AppRole; branch_id: string | null; custom_role_id: string | null }[] = [];
+      
+      workerRoles.forEach(wr => {
+        const branchId = wr.branch_id || (role === 'admin' && activeBranch ? activeBranch.id : null);
+        
+        if (wr.custom_role_ids && wr.custom_role_ids.length > 0) {
+          // Insert one row per custom role
+          wr.custom_role_ids.forEach(customRoleId => {
+            rolesToInsert.push({
+              worker_id: newWorker.id,
+              role: wr.role,
+              branch_id: branchId,
+              custom_role_id: customRoleId
+            });
+          });
+        } else {
+          // Insert one row without custom role
+          rolesToInsert.push({
+            worker_id: newWorker.id,
+            role: wr.role,
+            branch_id: branchId,
+            custom_role_id: null
+          });
+        }
+      });
 
       const { error: rolesError } = await supabase
         .from('worker_roles')
@@ -211,7 +275,7 @@ const Workers: React.FC = () => {
       setUsername('');
       setFullName('');
       setPassword('');
-      setWorkerRoles([{ role: 'worker', branch_id: null, custom_role_id: null }]);
+      setWorkerRoles([{ role: 'worker', branch_id: null, custom_role_ids: [] }]);
       fetchData();
     } catch (error: any) {
       console.error('Error adding worker:', error);
@@ -224,8 +288,8 @@ const Workers: React.FC = () => {
   const openRolesDialog = (worker: WorkerWithRoles) => {
     setSelectedWorker(worker);
     setWorkerRoles(worker.worker_roles.length > 0 
-      ? worker.worker_roles.map(wr => ({ role: wr.role, branch_id: wr.branch_id, id: wr.id, custom_role_id: wr.custom_role_id }))
-      : [{ role: worker.role, branch_id: worker.branch_id, custom_role_id: null }]
+      ? worker.worker_roles.map(wr => ({ role: wr.role, branch_id: wr.branch_id, custom_role_ids: wr.custom_role_ids || [] }))
+      : [{ role: worker.role, branch_id: worker.branch_id, custom_role_ids: [] }]
     );
     setShowRolesDialog(true);
   };
@@ -248,13 +312,28 @@ const Workers: React.FC = () => {
 
       if (deleteError) throw deleteError;
 
-      // Insert new roles
-      const rolesToInsert = workerRoles.map(wr => ({
-        worker_id: selectedWorker.id,
-        role: wr.role,
-        branch_id: wr.branch_id,
-        custom_role_id: wr.custom_role_id
-      }));
+      // Insert new roles - create one entry per custom role
+      const rolesToInsert: { worker_id: string; role: AppRole; branch_id: string | null; custom_role_id: string | null }[] = [];
+      
+      workerRoles.forEach(wr => {
+        if (wr.custom_role_ids && wr.custom_role_ids.length > 0) {
+          wr.custom_role_ids.forEach(customRoleId => {
+            rolesToInsert.push({
+              worker_id: selectedWorker.id,
+              role: wr.role,
+              branch_id: wr.branch_id,
+              custom_role_id: customRoleId
+            });
+          });
+        } else {
+          rolesToInsert.push({
+            worker_id: selectedWorker.id,
+            role: wr.role,
+            branch_id: wr.branch_id,
+            custom_role_id: null
+          });
+        }
+      });
 
       const { error: insertError } = await supabase
         .from('worker_roles')
@@ -302,11 +381,12 @@ const Workers: React.FC = () => {
     }
   };
 
-  const RoleEntryForm = ({ roles, onAdd, onRemove, onUpdate, showBranchDefault = false }: {
+  const RoleEntryForm = ({ roles, onAdd, onRemove, onUpdate, onToggleCustomRole, showBranchDefault = false }: {
     roles: WorkerRoleEntry[];
     onAdd: () => void;
     onRemove: (index: number) => void;
-    onUpdate: (index: number, field: 'role' | 'branch_id' | 'custom_role_id', value: string) => void;
+    onUpdate: (index: number, field: 'role' | 'branch_id', value: string) => void;
+    onToggleCustomRole: (index: number, customRoleId: string) => void;
     showBranchDefault?: boolean;
   }) => (
     <div className="space-y-3">
@@ -357,30 +437,30 @@ const Workers: React.FC = () => {
 
           {/* الدور المخصص - Custom Role - يظهر فقط للصفة "عامل" */}
           {roleEntry.role === 'worker' && (
-            <div className="space-y-1">
+            <div className="space-y-2">
               <Label className="text-xs flex items-center gap-1">
                 <Briefcase className="w-3 h-3" />
-                الدور (الصلاحيات)
+                الأدوار (يمكن اختيار أكثر من دور)
               </Label>
-              <Select
-                value={roleEntry.custom_role_id || 'none'}
-                onValueChange={(val) => onUpdate(index, 'custom_role_id', val)}
-              >
-                <SelectTrigger className="h-9">
-                  <SelectValue placeholder="اختر الدور" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="none">بدون دور محدد</SelectItem>
-                  {/* إخفاء الصفات المكررة وعرض الأدوار المخصصة فقط */}
-                  {customRoles
-                    .filter(cr => !['admin', 'branch_admin', 'supervisor', 'worker'].includes(cr.code))
-                    .map((cr) => (
-                      <SelectItem key={cr.id} value={cr.id}>
+              <div className="space-y-2 p-2 border rounded-md bg-background">
+                {customRoles
+                  .filter(cr => !['admin', 'branch_admin', 'supervisor', 'worker'].includes(cr.code))
+                  .map((cr) => (
+                    <div key={cr.id} className="flex items-center gap-2">
+                      <Checkbox
+                        id={`${index}-${cr.id}`}
+                        checked={(roleEntry.custom_role_ids || []).includes(cr.id)}
+                        onCheckedChange={() => onToggleCustomRole(index, cr.id)}
+                      />
+                      <label 
+                        htmlFor={`${index}-${cr.id}`} 
+                        className="text-sm cursor-pointer"
+                      >
                         {cr.name_ar}
-                      </SelectItem>
-                    ))}
-                </SelectContent>
-              </Select>
+                      </label>
+                    </div>
+                  ))}
+              </div>
             </div>
           )}
 
@@ -488,6 +568,7 @@ const Workers: React.FC = () => {
                 onAdd={addRoleEntry}
                 onRemove={removeRoleEntry}
                 onUpdate={updateRoleEntry}
+                onToggleCustomRole={toggleCustomRole}
                 showBranchDefault={true}
               />
 
@@ -538,11 +619,13 @@ const Workers: React.FC = () => {
                             <Shield className="w-3 h-3" />
                             {ROLE_LABELS[wr.role]}
                           </Badge>
-                          {wr.custom_role_name && (
-                            <Badge variant="outline" className="flex items-center gap-1">
-                              <Briefcase className="w-3 h-3" />
-                              {wr.custom_role_name}
-                            </Badge>
+                          {wr.custom_role_names && wr.custom_role_names.length > 0 && (
+                            wr.custom_role_names.map((name, crIdx) => (
+                              <Badge key={crIdx} variant="outline" className="flex items-center gap-1">
+                                <Briefcase className="w-3 h-3" />
+                                {name}
+                              </Badge>
+                            ))
                           )}
                           {wr.branch_name && (
                             <Badge variant="outline" className="text-muted-foreground">
@@ -607,6 +690,7 @@ const Workers: React.FC = () => {
               onAdd={addRoleEntry}
               onRemove={removeRoleEntry}
               onUpdate={updateRoleEntry}
+              onToggleCustomRole={toggleCustomRole}
             />
           </div>
           <div className="flex gap-2 pt-4">
