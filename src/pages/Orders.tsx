@@ -13,7 +13,7 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { 
   ShoppingCart, Plus, Minus, Loader2, Package, User, Calendar, 
   CheckCircle, Clock, Truck, XCircle, UserCheck, Receipt, ReceiptText, Printer,
-  Search, UserPlus, MapPin
+  Search, UserPlus, MapPin, Edit2
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useLanguage } from '@/contexts/LanguageContext';
@@ -27,6 +27,8 @@ import PermissionGate from '@/components/auth/PermissionGate';
 import OrdersPrintView from '@/components/print/OrdersPrintView';
 import PrintOrdersDialog from '@/components/orders/PrintOrdersDialog';
 import AddCustomerDialog from '@/components/promo/AddCustomerDialog';
+import EditCustomerDialog from '@/components/orders/EditCustomerDialog';
+import CustomerRecentOrders from '@/components/orders/CustomerRecentOrders';
 
 const STATUS_CONFIG = {
   pending: { label: 'قيد الانتظار', color: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400', icon: Clock },
@@ -64,9 +66,10 @@ const OrdersContent: React.FC = () => {
   const [selectedWorker, setSelectedWorker] = useState<string>('');
   const [selectedDeliveryWorker, setSelectedDeliveryWorker] = useState<string>('');
   
-  // Customer search and add new customer
+  // Customer search, add and edit
   const [customerSearch, setCustomerSearch] = useState('');
   const [showAddCustomerDialog, setShowAddCustomerDialog] = useState(false);
+  const [showEditCustomerDialog, setShowEditCustomerDialog] = useState(false);
   
   // Print state
   const [isPrintReady, setIsPrintReady] = useState(false);
@@ -249,6 +252,12 @@ const OrdersContent: React.FC = () => {
     setSelectedCustomer(newCustomer.id);
     setShowAddCustomerDialog(false);
     setCustomerSearch('');
+  };
+
+  // Handle customer updated
+  const handleCustomerUpdated = (updatedCustomer: Customer) => {
+    setCustomers(prev => prev.map(c => c.id === updatedCustomer.id ? updatedCustomer : c));
+    setShowEditCustomerDialog(false);
   };
 
   const getProductName = (productId: string) => {
@@ -489,20 +498,10 @@ const OrdersContent: React.FC = () => {
                       <User className="w-4 h-4 ml-2" />
                       <SelectValue placeholder="اختر العميل" />
                     </SelectTrigger>
-                    <SelectContent className="bg-popover z-50 max-h-60">
+                    <SelectContent position="popper" className="bg-popover z-[100] max-h-60">
                       {filteredCustomers.length === 0 ? (
                         <div className="p-4 text-center text-muted-foreground text-sm">
                           لا يوجد عملاء
-                          <Button
-                            type="button"
-                            variant="link"
-                            size="sm"
-                            className="block mx-auto mt-2 text-primary"
-                            onClick={() => setShowAddCustomerDialog(true)}
-                          >
-                            <UserPlus className="w-4 h-4 ml-1" />
-                            إضافة عميل جديد
-                          </Button>
                         </div>
                       ) : (
                         filteredCustomers.map((customer) => (
@@ -514,21 +513,41 @@ const OrdersContent: React.FC = () => {
                     </SelectContent>
                   </Select>
                   
-                  {/* Show selected customer info */}
+                  {/* Show selected customer info with edit button and recent orders */}
                   {selectedCustomerData && (
-                    <div className="p-2 bg-muted/50 rounded-lg text-sm">
-                      <div className="flex items-center gap-2">
-                        <div className="w-8 h-8 rounded-full bg-primary flex items-center justify-center text-primary-foreground font-bold">
-                          {selectedCustomerData.name?.charAt(0) || '?'}
+                    <div className="p-3 bg-muted/50 rounded-lg text-sm space-y-3">
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-2">
+                          <div className="w-8 h-8 rounded-full bg-primary flex items-center justify-center text-primary-foreground font-bold">
+                            {selectedCustomerData.name?.charAt(0) || '?'}
+                          </div>
+                          <div>
+                            <p className="font-bold">{selectedCustomerData.name}</p>
+                            <p className="text-xs text-muted-foreground">
+                              {selectedCustomerData.wilaya}
+                              {selectedCustomerData.phone && ` • ${selectedCustomerData.phone}`}
+                            </p>
+                          </div>
                         </div>
-                        <div>
-                          <p className="font-bold">{selectedCustomerData.name}</p>
-                          <p className="text-xs text-muted-foreground">
-                            {selectedCustomerData.wilaya}
-                            {selectedCustomerData.phone && ` • ${selectedCustomerData.phone}`}
-                          </p>
-                        </div>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          className="h-7 w-7 p-0"
+                          onClick={() => setShowEditCustomerDialog(true)}
+                        >
+                          <Edit2 className="w-3.5 h-3.5" />
+                        </Button>
                       </div>
+                      
+                      {/* Recent Orders for this customer */}
+                      {orders && orders.length > 0 && (
+                        <CustomerRecentOrders
+                          customerId={selectedCustomer}
+                          orders={orders}
+                          maxOrders={3}
+                        />
+                      )}
                     </div>
                   )}
                 </div>
@@ -848,6 +867,14 @@ const OrdersContent: React.FC = () => {
         open={showAddCustomerDialog}
         onOpenChange={setShowAddCustomerDialog}
         onSuccess={handleNewCustomerAdded}
+      />
+
+      {/* Edit Customer Dialog */}
+      <EditCustomerDialog
+        open={showEditCustomerDialog}
+        onOpenChange={setShowEditCustomerDialog}
+        customer={selectedCustomerData || null}
+        onSuccess={handleCustomerUpdated}
       />
     </div>
   );
