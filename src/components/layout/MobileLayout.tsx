@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Home, Users, Package, BarChart3, Settings, LogOut, FileSpreadsheet, UserCheck, Building2, MoreHorizontal, ChevronDown } from 'lucide-react';
+import { Home, Users, Package, BarChart3, Settings, LogOut, FileSpreadsheet, UserCheck, Building2, MoreHorizontal } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { cn } from '@/lib/utils';
@@ -12,6 +12,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import BranchSelectionDialog from '@/components/auth/BranchSelectionDialog';
+import { ALGERIAN_WILAYAS } from '@/data/algerianWilayas';
 
 interface MobileLayoutProps {
   children: React.ReactNode;
@@ -69,13 +70,14 @@ const MobileLayout: React.FC<MobileLayoutProps> = ({ children }) => {
             {role === 'admin' && (
               <button
                 onClick={switchBranch}
-                className="flex items-center gap-1 px-3 py-2 rounded-lg bg-primary/10 hover:bg-primary/20 transition-colors text-sm"
+                className="flex items-center justify-center w-10 h-10 rounded-lg bg-primary/10 hover:bg-primary/20 transition-colors"
+                title={activeBranch ? activeBranch.name : 'جميع الفروع'}
               >
-                <Building2 className="w-4 h-4" />
-                <span className="max-w-20 truncate">
-                  {activeBranch ? activeBranch.name : 'الكل'}
+                <span className="text-sm font-bold text-primary">
+                  {activeBranch 
+                    ? ALGERIAN_WILAYAS.find(w => w.name === activeBranch.wilaya)?.code || '∞'
+                    : '∞'}
                 </span>
-                <ChevronDown className="w-3 h-3" />
               </button>
             )}
             
