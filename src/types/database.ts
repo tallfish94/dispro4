@@ -1,5 +1,7 @@
 export type AppRole = 'admin' | 'worker' | 'supervisor' | 'branch_admin';
 
+export type OrderStatus = 'pending' | 'assigned' | 'in_progress' | 'delivered' | 'cancelled';
+
 export interface Branch {
   id: string;
   name: string;
@@ -60,6 +62,34 @@ export interface PromoWithDetails extends Promo {
   customer?: Customer;
   product?: Product;
   worker?: Worker;
+}
+
+export interface Order {
+  id: string;
+  customer_id: string;
+  created_by: string;
+  assigned_worker_id: string | null;
+  branch_id: string | null;
+  status: OrderStatus;
+  notes: string | null;
+  delivery_date: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface OrderItem {
+  id: string;
+  order_id: string;
+  product_id: string;
+  quantity: number;
+  created_at: string;
+}
+
+export interface OrderWithDetails extends Order {
+  customer?: Customer;
+  created_by_worker?: Worker;
+  assigned_worker?: Worker;
+  items?: (OrderItem & { product?: Product })[];
 }
 
 export interface UserRole {

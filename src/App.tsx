@@ -9,6 +9,8 @@ import MobileLayout from "@/components/layout/MobileLayout";
 import LoginForm from "@/components/auth/LoginForm";
 import Index from "./pages/Index";
 import MyPromos from "./pages/MyPromos";
+import Orders from "./pages/Orders";
+import MyDeliveries from "./pages/MyDeliveries";
 import Workers from "./pages/admin/Workers";
 import Products from "./pages/admin/Products";
 import Customers from "./pages/admin/Customers";
@@ -136,6 +138,18 @@ const AppRoutes = () => {
       <Route path="/permissions" element={
         <ProtectedRoute adminOnly>
           <Permissions />
+        </ProtectedRoute>
+      } />
+
+      <Route path="/orders" element={
+        <ProtectedRoute>
+          <Orders />
+        </ProtectedRoute>
+      } />
+
+      <Route path="/my-deliveries" element={
+        <ProtectedRoute>
+          <MyDeliveries />
         </ProtectedRoute>
       } />
 

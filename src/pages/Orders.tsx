@@ -1,0 +1,467 @@
+import React, { useState, useEffect } from 'react';
+import { supabase } from '@/integrations/supabase/client';
+import { Customer, Product, Worker } from '@/types/database';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Badge } from '@/components/ui/badge';
+import { ScrollArea } from '@/components/ui/scroll-area';
+import { 
+  ShoppingCart, Plus, Minus, Loader2, Package, User, Calendar, 
+  CheckCircle, Clock, Truck, XCircle, UserCheck
+} from 'lucide-react';
+import { toast } from 'sonner';
+import { useLanguage } from '@/contexts/LanguageContext';
+import { useAuth } from '@/contexts/AuthContext';
+import { useMyOrders, useCreateOrder, useOrderItems, useAssignOrder, useDeleteOrder } from '@/hooks/useOrders';
+import { format } from 'date-fns';
+import { ar } from 'date-fns/locale';
+
+const STATUS_CONFIG = {
+  pending: { label: 'قيد الانتظار', color: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400', icon: Clock },
+  assigned: { label: 'تم التعيين', color: 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400', icon: UserCheck },
+  in_progress: { label: 'قيد التوصيل', color: 'bg-purple-100 text-purple-800 dark:bg-purple-900/30 dark:text-purple-400', icon: Truck },
+  delivered: { label: 'تم التوصيل', color: 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400', icon: CheckCircle },
+  cancelled: { label: 'ملغي', color: 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400', icon: XCircle },
+};
+
+const Orders: React.FC = () => {
+  const { t } = useLanguage();
+  const { workerId, activeBranch } = useAuth();
+  
+  const [showAddDialog, setShowAddDialog] = useState(false);
+  const [showDetailsDialog, setShowDetailsDialog] = useState(false);
+  const [showAssignDialog, setShowAssignDialog] = useState(false);
+  const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
+  
+  const [customers, setCustomers] = useState<Customer[]>([]);
+  const [products, setProducts] = useState<Product[]>([]);
+  const [workers, setWorkers] = useState<Worker[]>([]);
+  
+  const [selectedCustomer, setSelectedCustomer] = useState<string>('');
+  const [orderItems, setOrderItems] = useState<{ productId: string; quantity: number }[]>([]);
+  const [notes, setNotes] = useState('');
+  const [deliveryDate, setDeliveryDate] = useState('');
+  const [selectedWorker, setSelectedWorker] = useState<string>('');
+  
+  const { data: orders, isLoading } = useMyOrders();
+  const { data: selectedOrderItems } = useOrderItems(selectedOrderId);
+  const createOrder = useCreateOrder();
+  const assignOrder = useAssignOrder();
+  const deleteOrder = useDeleteOrder();
+
+  useEffect(() => {
+    fetchData();
+  }, [activeBranch]);
+
+  const fetchData = async () => {
+    const branchFilter = activeBranch ? { branch_id: activeBranch.id } : {};
+    
+    const [customersRes, productsRes, workersRes] = await Promise.all([
+      supabase.from('customers').select('*').match(branchFilter).order('name'),
+      supabase.from('products').select('*').eq('is_active', true).order('name'),
+      supabase.from('workers').select('*').eq('is_active', true).match(branchFilter).order('full_name'),
+    ]);
+
+    if (customersRes.data) setCustomers(customersRes.data);
+    if (productsRes.data) setProducts(productsRes.data);
+    if (workersRes.data) setWorkers(workersRes.data.filter(w => w.role === 'worker'));
+  };
+
+  const handleAddProduct = (productId: string) => {
+    const existing = orderItems.find(item => item.productId === productId);
+    if (existing) {
+      setOrderItems(orderItems.map(item => 
+        item.productId === productId 
+          ? { ...item, quantity: item.quantity + 1 }
+          : item
+      ));
+    } else {
+      setOrderItems([...orderItems, { productId, quantity: 1 }]);
+    }
+  };
+
+  const handleUpdateQuantity = (productId: string, delta: number) => {
+    setOrderItems(orderItems.map(item => {
+      if (item.productId === productId) {
+        const newQuantity = item.quantity + delta;
+        return newQuantity > 0 ? { ...item, quantity: newQuantity } : item;
+      }
+      return item;
+    }).filter(item => item.quantity > 0));
+  };
+
+  const handleRemoveProduct = (productId: string) => {
+    setOrderItems(orderItems.filter(item => item.productId !== productId));
+  };
+
+  const handleCreateOrder = async () => {
+    if (!selectedCustomer) {
+      toast.error('يرجى اختيار العميل');
+      return;
+    }
+    if (orderItems.length === 0) {
+      toast.error('يرجى إضافة منتجات للطلبية');
+      return;
+    }
+
+    try {
+      await createOrder.mutateAsync({
+        customerId: selectedCustomer,
+        items: orderItems,
+        notes: notes || undefined,
+        deliveryDate: deliveryDate || undefined,
+      });
+      
+      toast.success('تم إنشاء الطلبية بنجاح');
+      setShowAddDialog(false);
+      resetForm();
+    } catch (error: any) {
+      toast.error(error.message);
+    }
+  };
+
+  const handleAssignOrder = async () => {
+    if (!selectedOrderId || !selectedWorker) return;
+
+    try {
+      await assignOrder.mutateAsync({
+        orderId: selectedOrderId,
+        workerId: selectedWorker,
+      });
+      toast.success('تم تعيين العامل بنجاح');
+      setShowAssignDialog(false);
+      setSelectedWorker('');
+    } catch (error: any) {
+      toast.error(error.message);
+    }
+  };
+
+  const handleDeleteOrder = async (orderId: string) => {
+    try {
+      await deleteOrder.mutateAsync(orderId);
+      toast.success('تم حذف الطلبية');
+    } catch (error: any) {
+      toast.error(error.message);
+    }
+  };
+
+  const resetForm = () => {
+    setSelectedCustomer('');
+    setOrderItems([]);
+    setNotes('');
+    setDeliveryDate('');
+  };
+
+  const getProductName = (productId: string) => {
+    return products.find(p => p.id === productId)?.name || '';
+  };
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center py-20">
+        <Loader2 className="w-8 h-8 animate-spin text-primary" />
+      </div>
+    );
+  }
+
+  return (
+    <div className="p-4 space-y-4">
+      {/* Header */}
+      <div className="flex items-center justify-between">
+        <h2 className="text-xl font-bold">الطلبيات</h2>
+        <Dialog open={showAddDialog} onOpenChange={setShowAddDialog}>
+          <DialogTrigger asChild>
+            <Button size="sm">
+              <ShoppingCart className="w-4 h-4 ml-2" />
+              طلبية جديدة
+            </Button>
+          </DialogTrigger>
+          <DialogContent className="max-w-lg max-h-[90vh]" dir="rtl">
+            <DialogHeader>
+              <DialogTitle>إنشاء طلبية جديدة</DialogTitle>
+            </DialogHeader>
+            <ScrollArea className="max-h-[70vh] pr-4">
+              <div className="space-y-4">
+                {/* Customer Selection */}
+                <div className="space-y-2">
+                  <Label>العميل</Label>
+                  <Select value={selectedCustomer} onValueChange={setSelectedCustomer}>
+                    <SelectTrigger>
+                      <SelectValue placeholder="اختر العميل" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {customers.map((customer) => (
+                        <SelectItem key={customer.id} value={customer.id}>
+                          {customer.name} {customer.wilaya && `- ${customer.wilaya}`}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                {/* Products */}
+                <div className="space-y-2">
+                  <Label>المنتجات</Label>
+                  <div className="grid grid-cols-2 gap-2">
+                    {products.map((product) => (
+                      <Button
+                        key={product.id}
+                        variant="outline"
+                        size="sm"
+                        onClick={() => handleAddProduct(product.id)}
+                        className="text-xs h-auto py-2"
+                      >
+                        <Plus className="w-3 h-3 ml-1" />
+                        {product.name}
+                      </Button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Selected Items */}
+                {orderItems.length > 0 && (
+                  <div className="space-y-2">
+                    <Label>المنتجات المختارة</Label>
+                    <div className="space-y-2 bg-muted/50 rounded-lg p-3">
+                      {orderItems.map((item) => (
+                        <div key={item.productId} className="flex items-center justify-between">
+                          <span className="font-medium">{getProductName(item.productId)}</span>
+                          <div className="flex items-center gap-2">
+                            <Button
+                              variant="outline"
+                              size="icon"
+                              className="h-7 w-7"
+                              onClick={() => handleUpdateQuantity(item.productId, -1)}
+                            >
+                              <Minus className="w-3 h-3" />
+                            </Button>
+                            <span className="w-8 text-center font-bold">{item.quantity}</span>
+                            <Button
+                              variant="outline"
+                              size="icon"
+                              className="h-7 w-7"
+                              onClick={() => handleUpdateQuantity(item.productId, 1)}
+                            >
+                              <Plus className="w-3 h-3" />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-7 w-7 text-destructive"
+                              onClick={() => handleRemoveProduct(item.productId)}
+                            >
+                              <XCircle className="w-4 h-4" />
+                            </Button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Delivery Date */}
+                <div className="space-y-2">
+                  <Label>تاريخ التوصيل (اختياري)</Label>
+                  <Input
+                    type="date"
+                    value={deliveryDate}
+                    onChange={(e) => setDeliveryDate(e.target.value)}
+                  />
+                </div>
+
+                {/* Notes */}
+                <div className="space-y-2">
+                  <Label>ملاحظات (اختياري)</Label>
+                  <Textarea
+                    value={notes}
+                    onChange={(e) => setNotes(e.target.value)}
+                    placeholder="أي ملاحظات إضافية..."
+                    className="text-right"
+                  />
+                </div>
+
+                <Button 
+                  onClick={handleCreateOrder} 
+                  className="w-full"
+                  disabled={createOrder.isPending}
+                >
+                  {createOrder.isPending ? (
+                    <Loader2 className="w-4 h-4 ml-2 animate-spin" />
+                  ) : (
+                    <ShoppingCart className="w-4 h-4 ml-2" />
+                  )}
+                  إنشاء الطلبية
+                </Button>
+              </div>
+            </ScrollArea>
+          </DialogContent>
+        </Dialog>
+      </div>
+
+      {/* Stats */}
+      <div className="grid grid-cols-2 gap-3">
+        <Card className="bg-primary/10">
+          <CardContent className="p-4 text-center">
+            <p className="text-2xl font-bold">{orders?.length || 0}</p>
+            <p className="text-sm text-muted-foreground">إجمالي الطلبيات</p>
+          </CardContent>
+        </Card>
+        <Card className="bg-yellow-500/10">
+          <CardContent className="p-4 text-center">
+            <p className="text-2xl font-bold">{orders?.filter(o => o.status === 'pending').length || 0}</p>
+            <p className="text-sm text-muted-foreground">قيد الانتظار</p>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Orders List */}
+      <div className="space-y-3">
+        {orders?.map((order) => {
+          const StatusIcon = STATUS_CONFIG[order.status]?.icon || Clock;
+          return (
+            <Card key={order.id}>
+              <CardContent className="p-4">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex-1">
+                    <div className="flex items-center gap-2 mb-2">
+                      <User className="w-4 h-4 text-muted-foreground" />
+                      <span className="font-bold">{order.customer?.name}</span>
+                    </div>
+                    
+                    <Badge className={STATUS_CONFIG[order.status]?.color}>
+                      <StatusIcon className="w-3 h-3 ml-1" />
+                      {STATUS_CONFIG[order.status]?.label}
+                    </Badge>
+                    
+                    {order.delivery_date && (
+                      <div className="flex items-center gap-2 mt-2 text-sm text-muted-foreground">
+                        <Calendar className="w-4 h-4" />
+                        {format(new Date(order.delivery_date), 'dd MMMM yyyy', { locale: ar })}
+                      </div>
+                    )}
+                    
+                    {order.assigned_worker && (
+                      <div className="flex items-center gap-2 mt-2 text-sm">
+                        <UserCheck className="w-4 h-4 text-green-600" />
+                        <span>العامل: {order.assigned_worker.full_name}</span>
+                      </div>
+                    )}
+                    
+                    <p className="text-xs text-muted-foreground mt-2">
+                      {format(new Date(order.created_at), 'dd/MM/yyyy HH:mm', { locale: ar })}
+                    </p>
+                  </div>
+                  
+                  <div className="flex flex-col gap-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        setSelectedOrderId(order.id);
+                        setShowDetailsDialog(true);
+                      }}
+                    >
+                      <Package className="w-4 h-4" />
+                    </Button>
+                    
+                    {order.status === 'pending' && (
+                      <>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => {
+                            setSelectedOrderId(order.id);
+                            setShowAssignDialog(true);
+                          }}
+                        >
+                          <UserCheck className="w-4 h-4" />
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="text-destructive"
+                          onClick={() => handleDeleteOrder(order.id)}
+                        >
+                          <XCircle className="w-4 h-4" />
+                        </Button>
+                      </>
+                    )}
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          );
+        })}
+
+        {(!orders || orders.length === 0) && (
+          <div className="text-center py-12 text-muted-foreground">
+            <ShoppingCart className="w-12 h-12 mx-auto mb-3 opacity-50" />
+            <p>لا توجد طلبيات</p>
+          </div>
+        )}
+      </div>
+
+      {/* Order Details Dialog */}
+      <Dialog open={showDetailsDialog} onOpenChange={setShowDetailsDialog}>
+        <DialogContent className="max-w-sm" dir="rtl">
+          <DialogHeader>
+            <DialogTitle>تفاصيل الطلبية</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3">
+            {selectedOrderItems?.map((item) => (
+              <div key={item.id} className="flex items-center justify-between p-3 bg-muted/50 rounded-lg">
+                <span className="font-medium">{item.product?.name}</span>
+                <Badge variant="secondary">{item.quantity} صندوق</Badge>
+              </div>
+            ))}
+            {(!selectedOrderItems || selectedOrderItems.length === 0) && (
+              <p className="text-center text-muted-foreground py-4">لا توجد منتجات</p>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Assign Worker Dialog */}
+      <Dialog open={showAssignDialog} onOpenChange={setShowAssignDialog}>
+        <DialogContent className="max-w-sm" dir="rtl">
+          <DialogHeader>
+            <DialogTitle>تعيين عامل للطلبية</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <Select value={selectedWorker} onValueChange={setSelectedWorker}>
+              <SelectTrigger>
+                <SelectValue placeholder="اختر العامل" />
+              </SelectTrigger>
+              <SelectContent>
+                {workers.map((worker) => (
+                  <SelectItem key={worker.id} value={worker.id}>
+                    {worker.full_name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Button 
+              onClick={handleAssignOrder} 
+              className="w-full"
+              disabled={assignOrder.isPending || !selectedWorker}
+            >
+              {assignOrder.isPending ? (
+                <Loader2 className="w-4 h-4 ml-2 animate-spin" />
+              ) : (
+                <UserCheck className="w-4 h-4 ml-2" />
+              )}
+              تعيين العامل
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+};
+
+export default Orders;
