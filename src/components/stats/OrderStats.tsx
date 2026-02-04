@@ -1,8 +1,8 @@
 import React, { useMemo } from 'react';
-import { OrderWithDetails, Worker, Branch } from '@/types/database';
+import { OrderWithDetails, Worker } from '@/types/database';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { ShoppingCart, Users, Calendar, Building2, Clock, Truck, CheckCircle, XCircle, UserCheck } from 'lucide-react';
+import { ShoppingCart, Calendar, Clock, Truck, CheckCircle, XCircle, UserCheck } from 'lucide-react';
 import { 
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer,
   PieChart, Pie, Cell
@@ -22,28 +22,16 @@ const CHART_COLORS = ['hsl(var(--primary))', 'hsl(142, 76%, 36%)', 'hsl(47, 96%,
 interface OrderStatsProps {
   orders: OrderWithDetails[];
   workers: Worker[];
-  branches: Branch[];
   selectedMonth: string;
   setSelectedMonth: (value: string) => void;
-  selectedBranch: string;
-  setSelectedBranch: (value: string) => void;
 }
 
 const OrderStats: React.FC<OrderStatsProps> = ({
   orders,
   workers,
-  branches,
   selectedMonth,
   setSelectedMonth,
-  selectedBranch,
-  setSelectedBranch,
 }) => {
-  // Filter workers by selected branch
-  const filteredWorkers = useMemo(() => {
-    if (selectedBranch === 'all') return workers;
-    return workers.filter(w => w.branch_id === selectedBranch);
-  }, [workers, selectedBranch]);
-
   // Calculate order stats
   const totalOrders = orders.length;
   const deliveredOrders = orders.filter(o => o.status === 'delivered').length;
@@ -136,35 +124,17 @@ const OrderStats: React.FC<OrderStatsProps> = ({
   return (
     <div className="space-y-4">
       {/* Filters */}
-      <div className="space-y-2">
-        {/* Branch Filter */}
-        <Select value={selectedBranch} onValueChange={setSelectedBranch}>
-          <SelectTrigger className="w-full">
-            <Building2 className="w-4 h-4 ml-2" />
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent className="bg-popover z-50">
-            <SelectItem value="all">جميع الفروع</SelectItem>
-            {branches.map((branch) => (
-              <SelectItem key={branch.id} value={branch.id}>
-                {branch.name} - {branch.wilaya}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-
-        <Select value={selectedMonth} onValueChange={setSelectedMonth}>
-          <SelectTrigger className="w-full">
-            <Calendar className="w-4 h-4 ml-2" />
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent className="bg-popover z-50">
-            <SelectItem value="current">الشهر الحالي</SelectItem>
-            <SelectItem value="last">الشهر الماضي</SelectItem>
-            <SelectItem value="all">الكل</SelectItem>
-          </SelectContent>
-        </Select>
-      </div>
+      <Select value={selectedMonth} onValueChange={setSelectedMonth}>
+        <SelectTrigger className="w-full">
+          <Calendar className="w-4 h-4 ml-2" />
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent className="bg-popover z-50">
+          <SelectItem value="current">الشهر الحالي</SelectItem>
+          <SelectItem value="last">الشهر الماضي</SelectItem>
+          <SelectItem value="all">الكل</SelectItem>
+        </SelectContent>
+      </Select>
 
       {/* Summary Stats */}
       <div className="grid grid-cols-2 gap-3">

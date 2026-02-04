@@ -1,8 +1,8 @@
 import React, { useMemo } from 'react';
-import { PromoWithDetails, Worker, Branch } from '@/types/database';
+import { PromoWithDetails, Worker } from '@/types/database';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Package, Users, TrendingUp, Calendar, Building2 } from 'lucide-react';
+import { Package, Users, TrendingUp, Calendar } from 'lucide-react';
 import { 
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer,
   PieChart, Pie, Cell
@@ -13,37 +13,25 @@ const CHART_COLORS = ['hsl(var(--primary))', 'hsl(142, 76%, 36%)', 'hsl(var(--se
 interface PromoStatsProps {
   promos: PromoWithDetails[];
   workers: Worker[];
-  branches: Branch[];
   selectedWorker: string;
   setSelectedWorker: (value: string) => void;
   selectedMonth: string;
   setSelectedMonth: (value: string) => void;
-  selectedBranch: string;
-  setSelectedBranch: (value: string) => void;
 }
 
 const PromoStats: React.FC<PromoStatsProps> = ({
   promos,
   workers,
-  branches,
   selectedWorker,
   setSelectedWorker,
   selectedMonth,
   setSelectedMonth,
-  selectedBranch,
-  setSelectedBranch,
 }) => {
-  // Filter workers by selected branch
-  const filteredWorkers = useMemo(() => {
-    if (selectedBranch === 'all') return workers;
-    return workers.filter(w => w.branch_id === selectedBranch);
-  }, [workers, selectedBranch]);
-
   const totalVente = promos.reduce((sum, p) => sum + p.vente_quantity, 0);
   const totalGratuite = promos.reduce((sum, p) => sum + p.gratuite_quantity, 0);
   const totalPromos = promos.length;
 
-  const workerStats = filteredWorkers.map((worker) => {
+  const workerStats = workers.map((worker) => {
     const workerPromos = promos.filter((p) => p.worker_id === worker.id);
     return {
       worker,
@@ -89,54 +77,33 @@ const PromoStats: React.FC<PromoStatsProps> = ({
   return (
     <div className="space-y-4">
       {/* Filters */}
-      <div className="space-y-2">
-        {/* Branch Filter */}
-        <Select value={selectedBranch} onValueChange={(val) => {
-          setSelectedBranch(val);
-          setSelectedWorker('all');
-        }}>
-          <SelectTrigger className="w-full">
-            <Building2 className="w-4 h-4 ml-2" />
+      <div className="flex gap-2">
+        <Select value={selectedMonth} onValueChange={setSelectedMonth}>
+          <SelectTrigger className="flex-1">
+            <Calendar className="w-4 h-4 ml-2" />
             <SelectValue />
           </SelectTrigger>
           <SelectContent className="bg-popover z-50">
-            <SelectItem value="all">جميع الفروع</SelectItem>
-            {branches.map((branch) => (
-              <SelectItem key={branch.id} value={branch.id}>
-                {branch.name} - {branch.wilaya}
+            <SelectItem value="current">الشهر الحالي</SelectItem>
+            <SelectItem value="last">الشهر الماضي</SelectItem>
+            <SelectItem value="all">الكل</SelectItem>
+          </SelectContent>
+        </Select>
+
+        <Select value={selectedWorker} onValueChange={setSelectedWorker}>
+          <SelectTrigger className="flex-1">
+            <Users className="w-4 h-4 ml-2" />
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent className="bg-popover z-50">
+            <SelectItem value="all">جميع العمال</SelectItem>
+            {workers.map((worker) => (
+              <SelectItem key={worker.id} value={worker.id}>
+                {worker.full_name}
               </SelectItem>
             ))}
           </SelectContent>
         </Select>
-
-        <div className="flex gap-2">
-          <Select value={selectedMonth} onValueChange={setSelectedMonth}>
-            <SelectTrigger className="flex-1">
-              <Calendar className="w-4 h-4 ml-2" />
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent className="bg-popover z-50">
-              <SelectItem value="current">الشهر الحالي</SelectItem>
-              <SelectItem value="last">الشهر الماضي</SelectItem>
-              <SelectItem value="all">الكل</SelectItem>
-            </SelectContent>
-          </Select>
-
-          <Select value={selectedWorker} onValueChange={setSelectedWorker}>
-            <SelectTrigger className="flex-1">
-              <Users className="w-4 h-4 ml-2" />
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent className="bg-popover z-50">
-              <SelectItem value="all">جميع العمال</SelectItem>
-              {filteredWorkers.map((worker) => (
-                <SelectItem key={worker.id} value={worker.id}>
-                  {worker.full_name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
       </div>
 
       {/* Summary Stats */}
@@ -148,7 +115,7 @@ const PromoStats: React.FC<PromoStatsProps> = ({
             <p className="text-xs opacity-80">المبيعات</p>
           </CardContent>
         </Card>
-        <Card className="bg-green-600 text-white">
+        <Card className="bg-[hsl(142,76%,36%)] text-primary-foreground">
           <CardContent className="p-3 text-center">
             <Package className="w-6 h-6 mx-auto mb-1" />
             <p className="text-2xl font-bold">{totalGratuite}</p>
@@ -267,7 +234,7 @@ const PromoStats: React.FC<PromoStatsProps> = ({
                   <p className="text-xs text-muted-foreground">مبيعات</p>
                 </div>
                 <div>
-                  <p className="text-lg font-bold text-green-600">{totalGratuite}</p>
+                  <p className="text-lg font-bold text-[hsl(142,76%,36%)]">{totalGratuite}</p>
                   <p className="text-xs text-muted-foreground">مجاني</p>
                 </div>
               </div>
@@ -291,7 +258,7 @@ const PromoStats: React.FC<PromoStatsProps> = ({
               <span className="font-medium">{name}</span>
               <div className="flex gap-3">
                 <span className="text-primary font-bold">{stats.vente} مبيعات</span>
-                <span className="text-green-600 font-bold">{stats.gratuite} مجاني</span>
+                <span className="text-[hsl(142,76%,36%)] font-bold">{stats.gratuite} مجاني</span>
               </div>
             </div>
           ))}

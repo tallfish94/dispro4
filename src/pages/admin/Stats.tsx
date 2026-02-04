@@ -14,28 +14,14 @@ const Stats: React.FC = () => {
   const [promos, setPromos] = useState<PromoWithDetails[]>([]);
   const [orders, setOrders] = useState<OrderWithDetails[]>([]);
   const [workers, setWorkers] = useState<Worker[]>([]);
-  const [branches, setBranches] = useState<Branch[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   
   // Promo filters
   const [selectedWorker, setSelectedWorker] = useState<string>('all');
   const [selectedPromoMonth, setSelectedPromoMonth] = useState<string>('current');
-  const [selectedPromoBranch, setSelectedPromoBranch] = useState<string>('all');
   
   // Order filters
   const [selectedOrderMonth, setSelectedOrderMonth] = useState<string>('current');
-  const [selectedOrderBranch, setSelectedOrderBranch] = useState<string>('all');
-
-  // Sync selectedBranch with activeBranch from context
-  useEffect(() => {
-    if (role === 'admin' && activeBranch) {
-      setSelectedPromoBranch(activeBranch.id);
-      setSelectedOrderBranch(activeBranch.id);
-    } else if (role === 'admin' && !activeBranch) {
-      setSelectedPromoBranch('all');
-      setSelectedOrderBranch('all');
-    }
-  }, [activeBranch, role]);
 
   useEffect(() => {
     fetchData();
@@ -43,7 +29,7 @@ const Stats: React.FC = () => {
 
   const fetchData = async () => {
     try {
-      const [promosRes, ordersRes, workersRes, branchesRes] = await Promise.all([
+      const [promosRes, ordersRes, workersRes] = await Promise.all([
         supabase
           .from('promos')
           .select(`
@@ -66,22 +52,15 @@ const Stats: React.FC = () => {
           .from('workers_safe')
           .select('*')
           .eq('role', 'worker'),
-        supabase
-          .from('branches')
-          .select('*')
-          .eq('is_active', true)
-          .order('name'),
       ]);
 
       if (promosRes.error) throw promosRes.error;
       if (ordersRes.error) throw ordersRes.error;
       if (workersRes.error) throw workersRes.error;
-      if (branchesRes.error) throw branchesRes.error;
 
       setPromos(promosRes.data || []);
       setOrders((ordersRes.data || []) as OrderWithDetails[]);
       setWorkers(workersRes.data || []);
-      setBranches(branchesRes.data || []);
     } catch (error) {
       console.error('Error fetching data:', error);
       toast.error('فشل تحميل البيانات');
@@ -101,7 +80,16 @@ const Stats: React.FC = () => {
     return { start: new Date(0), end: now };
   };
 
-  // Filtered promos
+  // Get selected branch ID from context
+  const selectedBranchId = activeBranch?.id || null;
+
+  // Filter workers by active branch
+  const filteredWorkers = useMemo(() => {
+    if (!selectedBranchId) return workers;
+    return workers.filter(w => w.branch_id === selectedBranchId);
+  }, [workers, selectedBranchId]);
+
+  // Filtered promos - use activeBranch from context
   const filteredPromos = useMemo(() => {
     const { start, end } = getDateRange(selectedPromoMonth);
     
@@ -109,24 +97,27 @@ const Stats: React.FC = () => {
       const promoDate = new Date(promo.promo_date);
       const inDateRange = promoDate >= start && promoDate <= end;
       const matchesWorker = selectedWorker === 'all' || promo.worker_id === selectedWorker;
-      const matchesBranch = selectedPromoBranch === 'all' || promo.worker?.branch_id === selectedPromoBranch;
+      // Filter by branch using worker's branch_id, or show all if no branch selected
+      const matchesBranch = !selectedBranchId || promo.worker?.branch_id === selectedBranchId;
       
       return inDateRange && matchesWorker && matchesBranch;
     });
-  }, [promos, selectedWorker, selectedPromoMonth, selectedPromoBranch]);
+  }, [promos, selectedWorker, selectedPromoMonth, selectedBranchId]);
 
-  // Filtered orders
+  // Filtered orders - use activeBranch from context
   const filteredOrders = useMemo(() => {
     const { start, end } = getDateRange(selectedOrderMonth);
     
     return orders.filter((order) => {
       const orderDate = new Date(order.created_at);
       const inDateRange = orderDate >= start && orderDate <= end;
-      const matchesBranch = selectedOrderBranch === 'all' || order.branch_id === selectedOrderBranch;
+      // Filter by branch_id, or show all if no branch selected
+      // Also include orders with null branch_id when filtering
+      const matchesBranch = !selectedBranchId || order.branch_id === selectedBranchId || order.branch_id === null;
       
       return inDateRange && matchesBranch;
     });
-  }, [orders, selectedOrderMonth, selectedOrderBranch]);
+  }, [orders, selectedOrderMonth, selectedBranchId]);
 
   if (isLoading) {
     return (
@@ -149,26 +140,20 @@ const Stats: React.FC = () => {
         <TabsContent value="promos" className="mt-4">
           <PromoStats
             promos={filteredPromos}
-            workers={workers}
-            branches={branches}
+            workers={filteredWorkers}
             selectedWorker={selectedWorker}
             setSelectedWorker={setSelectedWorker}
             selectedMonth={selectedPromoMonth}
             setSelectedMonth={setSelectedPromoMonth}
-            selectedBranch={selectedPromoBranch}
-            setSelectedBranch={setSelectedPromoBranch}
           />
         </TabsContent>
         
         <TabsContent value="orders" className="mt-4">
           <OrderStats
             orders={filteredOrders}
-            workers={workers}
-            branches={branches}
+            workers={filteredWorkers}
             selectedMonth={selectedOrderMonth}
             setSelectedMonth={setSelectedOrderMonth}
-            selectedBranch={selectedOrderBranch}
-            setSelectedBranch={setSelectedOrderBranch}
           />
         </TabsContent>
       </Tabs>
