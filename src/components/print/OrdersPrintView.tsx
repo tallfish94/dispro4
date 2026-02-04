@@ -2,6 +2,7 @@ import React, { forwardRef, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { OrderWithDetails, Product } from '@/types/database';
 import { format } from 'date-fns';
+import { QRCodeSVG } from 'qrcode.react';
 import logoImage from '@/assets/logo.png';
 
 interface OrderItemWithProduct {
@@ -57,17 +58,23 @@ const OrdersPrintView = forwardRef<HTMLDivElement, OrdersPrintViewProps>(
       return item?.quantity || 0;
     };
 
-    // Calculate totals for each product
-    const productTotals = products.reduce((acc, product) => {
+    // Filter products to only show those that have orders
+    const productsWithOrders = products.filter(product => {
+      return orders.some(order => getQuantity(order.id, product.id) > 0);
+    });
+
+    // Calculate totals for each product (only for products with orders)
+    const productTotals = productsWithOrders.reduce((acc, product) => {
       acc[product.id] = orders.reduce((sum, order) => {
         return sum + getQuantity(order.id, product.id);
       }, 0);
       return acc;
     }, {} as Record<string, number>);
 
-    // Generate empty rows to fill the page
-    const minRows = 20;
-    const emptyRowsCount = Math.max(0, minRows - orders.length);
+    // Generate short order ID (first 8 characters)
+    const getShortOrderId = (orderId: string): string => {
+      return orderId.substring(0, 8).toUpperCase();
+    };
 
     const content = (
       <div 
@@ -76,13 +83,12 @@ const OrdersPrintView = forwardRef<HTMLDivElement, OrdersPrintViewProps>(
         dir="rtl" 
         style={{ 
           display: isVisible ? 'block' : 'none',
-          position: 'relative',
-          minHeight: '100vh'
+          position: 'relative'
         }}
       >
         {/* Watermark - absolutely positioned in center of container */}
         <div style={{
-          position: 'absolute',
+          position: 'fixed',
           top: '45%',
           left: '50%',
           transform: 'translate(-50%, -50%)',
@@ -115,12 +121,14 @@ const OrdersPrintView = forwardRef<HTMLDivElement, OrdersPrintViewProps>(
         <table className="word-table" style={{ position: 'relative', zIndex: 1 }}>
           <thead>
             <tr>
-              <th style={{ width: '35px' }}>الرقم</th>
+              <th style={{ width: '30px' }}>م</th>
+              <th style={{ width: '55px' }}>رقم الطلب</th>
+              <th style={{ width: '45px' }}>QR</th>
               <th>العميل</th>
-              <th style={{ width: '100px' }}>الهاتف</th>
+              <th style={{ width: '90px' }}>الهاتف</th>
               <th>العنوان</th>
-              {products.map((product) => (
-                <th key={product.id} style={{ width: '60px' }}>{product.name}</th>
+              {productsWithOrders.map((product) => (
+                <th key={product.id} style={{ width: '50px' }}>{product.name}</th>
               ))}
             </tr>
           </thead>
@@ -128,10 +136,21 @@ const OrdersPrintView = forwardRef<HTMLDivElement, OrdersPrintViewProps>(
             {orders.map((order, index) => (
               <tr key={order.id}>
                 <td className="center">{index + 1}</td>
+                <td className="center small-text" style={{ fontSize: '7pt', fontFamily: 'monospace' }}>
+                  {getShortOrderId(order.id)}
+                </td>
+                <td className="center" style={{ padding: '2px' }}>
+                  <QRCodeSVG 
+                    value={order.id} 
+                    size={28}
+                    level="L"
+                    style={{ display: 'block', margin: '0 auto' }}
+                  />
+                </td>
                 <td>{order.customer?.name || ''}</td>
                 <td className="ltr-text">{order.customer?.phone || ''}</td>
                 <td className="small-text">{order.customer?.address || ''}</td>
-                {products.map((product) => {
+                {productsWithOrders.map((product) => {
                   const qty = getQuantity(order.id, product.id);
                   return (
                     <td key={product.id} className="center bold">
@@ -142,23 +161,10 @@ const OrdersPrintView = forwardRef<HTMLDivElement, OrdersPrintViewProps>(
               </tr>
             ))}
             
-            {/* Empty rows to fill the page */}
-            {Array.from({ length: emptyRowsCount }).map((_, index) => (
-              <tr key={`empty-${index}`}>
-                <td className="center">&nbsp;</td>
-                <td>&nbsp;</td>
-                <td>&nbsp;</td>
-                <td>&nbsp;</td>
-                {products.map((product) => (
-                  <td key={product.id}>&nbsp;</td>
-                ))}
-              </tr>
-            ))}
-            
-            {/* Totals row */}
+            {/* Totals row - no empty rows, direct after orders */}
             <tr className="totals-row">
-              <td colSpan={4} className="totals-label">المجموع</td>
-              {products.map((product) => (
+              <td colSpan={6} className="totals-label">المجموع</td>
+              {productsWithOrders.map((product) => (
                 <td key={product.id} className="center bold">
                   {productTotals[product.id] > 0 ? productTotals[product.id] : ''}
                 </td>
@@ -168,8 +174,9 @@ const OrdersPrintView = forwardRef<HTMLDivElement, OrdersPrintViewProps>(
         </table>
 
         {/* Footer */}
-        <div className="print-footer">
+        <div className="print-footer" style={{ marginTop: '10px' }}>
           <span>تاريخ الطباعة: {format(new Date(), 'dd/MM/yyyy HH:mm')}</span>
+          <span>عدد الطلبات: {orders.length}</span>
           <span>Laser Food</span>
         </div>
       </div>
