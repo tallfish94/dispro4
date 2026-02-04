@@ -77,11 +77,15 @@ const OrdersContent: React.FC = () => {
   const customerBranchId = selectedCustomerData?.branch_id || null;
 
   useEffect(() => {
-    fetchData();
-  }, [activeBranch]);
+    if (workerId) {
+      fetchData();
+    }
+  }, [activeBranch, workerId]);
 
   const fetchData = async () => {
     try {
+      console.log('Fetching data... activeBranch:', activeBranch, 'workerId:', workerId);
+      
       // Build queries
       let customersQuery = supabase.from('customers').select('*').order('name');
       let workersQuery = supabase.from('workers').select('*').eq('is_active', true).order('full_name');
@@ -98,7 +102,7 @@ const OrdersContent: React.FC = () => {
         workersQuery,
       ]);
 
-      console.log('Customers fetch result:', customersRes);
+      console.log('Customers fetch result:', customersRes.data?.length, 'customers');
       
       if (customersRes.error) {
         console.error('Error fetching customers:', customersRes.error);
