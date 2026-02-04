@@ -127,6 +127,7 @@ const OrdersPrintView = forwardRef<HTMLDivElement, OrdersPrintViewProps>(
               <th>العميل</th>
               <th style={{ width: '90px' }}>الهاتف</th>
               <th>العنوان</th>
+              <th style={{ width: '80px' }}>عامل التوصيل</th>
               {productsWithOrders.map((product) => (
                 <th key={product.id} style={{ width: '50px' }}>{product.name}</th>
               ))}
@@ -150,6 +151,7 @@ const OrdersPrintView = forwardRef<HTMLDivElement, OrdersPrintViewProps>(
                 <td>{order.customer?.name || ''}</td>
                 <td className="ltr-text">{order.customer?.phone || ''}</td>
                 <td className="small-text">{order.customer?.address || ''}</td>
+                <td className="small-text">{order.assigned_worker?.full_name || '-'}</td>
                 {productsWithOrders.map((product) => {
                   const qty = getQuantity(order.id, product.id);
                   return (
@@ -163,7 +165,7 @@ const OrdersPrintView = forwardRef<HTMLDivElement, OrdersPrintViewProps>(
             
             {/* Totals row - no empty rows, direct after orders */}
             <tr className="totals-row">
-              <td colSpan={6} className="totals-label">المجموع</td>
+              <td colSpan={7} className="totals-label">المجموع</td>
               {productsWithOrders.map((product) => (
                 <td key={product.id} className="center bold">
                   {productTotals[product.id] > 0 ? productTotals[product.id] : ''}
