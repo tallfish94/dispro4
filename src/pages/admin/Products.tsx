@@ -6,12 +6,21 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from '@/components/ui/dialog';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { Switch } from '@/components/ui/switch';
-import { Plus, Package, Loader2, Trash2, Box, Pencil, Stamp } from 'lucide-react';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Plus, Package, Loader2, Trash2, Box, Pencil, Stamp, Layers } from 'lucide-react';
 import { toast } from 'sonner';
 import StampPriceDialog from '@/components/products/StampPriceDialog';
+import PricingGroupsTab from '@/components/products/PricingGroupsTab';
+import GroupPriceUpdateDialog from '@/components/products/GroupPriceUpdateDialog';
+
+interface ProductGroup {
+  id: string;
+  name: string;
+  products: Product[];
+}
 
 const Products: React.FC = () => {
   const { workerId } = useAuth();
@@ -40,6 +49,13 @@ const Products: React.FC = () => {
   const [editPriceNoInvoice, setEditPriceNoInvoice] = useState<number>(0);
   const [isUpdating, setIsUpdating] = useState(false);
   const [showStampPriceDialog, setShowStampPriceDialog] = useState(false);
+  const [activeTab, setActiveTab] = useState('products');
+  
+  // Group price update states
+  const [showGroupUpdateDialog, setShowGroupUpdateDialog] = useState(false);
+  const [productGroup, setProductGroup] = useState<ProductGroup | null>(null);
+  const [pendingPriceUpdates, setPendingPriceUpdates] = useState<Record<string, number>>({});
+  const [originalPrices, setOriginalPrices] = useState<Record<string, number>>({});
 
   useEffect(() => {
     fetchProducts();
@@ -128,7 +144,7 @@ const Products: React.FC = () => {
     }
   };
 
-  const openEditDialog = (product: Product) => {
+  const openEditDialog = async (product: Product) => {
     setEditingProduct(product);
     setEditProductName(product.name);
     setEditPiecesPerBox(product.pieces_per_box);
@@ -137,6 +153,128 @@ const Products: React.FC = () => {
     setEditPriceInvoice(product.price_invoice || 0);
     setEditPriceRetail(product.price_retail || 0);
     setEditPriceNoInvoice(product.price_no_invoice || 0);
+    
+    // Store original prices for comparison
+    setOriginalPrices({
+      price_super_gros: product.price_super_gros || 0,
+      price_gros: product.price_gros || 0,
+      price_invoice: product.price_invoice || 0,
+      price_retail: product.price_retail || 0,
+      price_no_invoice: product.price_no_invoice || 0,
+    });
+    
+    // Fetch product's group
+    try {
+      const { data: mappings } = await supabase
+        .from('product_pricing_groups')
+        .select('group_id')
+        .eq('product_id', product.id);
+      
+      if (mappings && mappings.length > 0) {
+        const groupId = mappings[0].group_id;
+        const [groupRes, groupProductsRes] = await Promise.all([
+          supabase.from('pricing_groups').select('*').eq('id', groupId).single(),
+          supabase.from('product_pricing_groups').select('product_id').eq('group_id', groupId),
+        ]);
+        
+        if (groupRes.data && groupProductsRes.data) {
+          const groupProductIds = groupProductsRes.data.map(m => m.product_id);
+          const groupProducts = products.filter(p => groupProductIds.includes(p.id));
+          setProductGroup({
+            id: groupId,
+            name: groupRes.data.name,
+            products: groupProducts,
+          });
+        }
+      } else {
+        setProductGroup(null);
+      }
+    } catch (error) {
+      console.error('Error fetching product group:', error);
+      setProductGroup(null);
+    }
+  };
+
+  const hasPriceChanges = () => {
+    return (
+      editPriceSuperGros !== originalPrices.price_super_gros ||
+      editPriceGros !== originalPrices.price_gros ||
+      editPriceInvoice !== originalPrices.price_invoice ||
+      editPriceRetail !== originalPrices.price_retail ||
+      editPriceNoInvoice !== originalPrices.price_no_invoice
+    );
+  };
+
+  const getPriceUpdates = () => {
+    const updates: Record<string, number> = {};
+    if (editPriceSuperGros !== originalPrices.price_super_gros) updates.price_super_gros = editPriceSuperGros;
+    if (editPriceGros !== originalPrices.price_gros) updates.price_gros = editPriceGros;
+    if (editPriceInvoice !== originalPrices.price_invoice) updates.price_invoice = editPriceInvoice;
+    if (editPriceRetail !== originalPrices.price_retail) updates.price_retail = editPriceRetail;
+    if (editPriceNoInvoice !== originalPrices.price_no_invoice) updates.price_no_invoice = editPriceNoInvoice;
+    return updates;
+  };
+
+  const handleSaveProductOnly = async () => {
+    if (!editingProduct) return;
+    if (!editProductName.trim()) {
+      toast.error('الرجاء إدخال اسم المنتج');
+      return;
+    }
+
+    setIsUpdating(true);
+    try {
+      const { error } = await supabase
+        .from('products')
+        .update({
+          name: editProductName.trim(),
+          pieces_per_box: editPiecesPerBox,
+          price_super_gros: editPriceSuperGros,
+          price_gros: editPriceGros,
+          price_invoice: editPriceInvoice,
+          price_retail: editPriceRetail,
+          price_no_invoice: editPriceNoInvoice,
+        })
+        .eq('id', editingProduct.id);
+
+      if (error) throw error;
+
+      setProducts(prev => prev.map(p => 
+        p.id === editingProduct.id 
+          ? { 
+              ...p, 
+              name: editProductName.trim(), 
+              pieces_per_box: editPiecesPerBox,
+              price_super_gros: editPriceSuperGros,
+              price_gros: editPriceGros,
+              price_invoice: editPriceInvoice,
+              price_retail: editPriceRetail,
+              price_no_invoice: editPriceNoInvoice,
+            } 
+          : p
+      ));
+
+      toast.success('تم تحديث المنتج بنجاح');
+      setEditingProduct(null);
+      setProductGroup(null);
+    } catch (error: any) {
+      console.error('Error updating product:', error);
+      toast.error(error.message || 'فشل تحديث المنتج');
+    } finally {
+      setIsUpdating(false);
+    }
+  };
+
+  const handleSaveGroupClick = () => {
+    if (!productGroup || !editingProduct) return;
+    setPendingPriceUpdates(getPriceUpdates());
+    setShowGroupUpdateDialog(true);
+  };
+
+  const handleGroupUpdateComplete = () => {
+    fetchProducts();
+    setEditingProduct(null);
+    setProductGroup(null);
   };
 
   const handleUpdateProduct = async (e: React.FormEvent) => {
@@ -355,34 +493,48 @@ const Products: React.FC = () => {
         </div>
       </div>
 
-      {/* Stats */}
-      <div className="grid grid-cols-2 gap-3">
-        <Card className="bg-secondary text-secondary-foreground">
-          <CardContent className="p-4 flex items-center gap-3">
-            <div className="w-10 h-10 rounded-full bg-primary/20 flex items-center justify-center">
-              <Package className="w-5 h-5 text-primary" />
-            </div>
-            <div>
-              <p className="text-xs text-muted-foreground">إجمالي المنتجات</p>
-              <p className="text-xl font-bold">{products.length}</p>
-            </div>
-          </CardContent>
-        </Card>
-        <Card className="bg-accent/50">
-          <CardContent className="p-4 flex items-center gap-3">
-            <div className="w-10 h-10 rounded-full bg-primary/20 flex items-center justify-center">
-              <Package className="w-5 h-5 text-primary" />
-            </div>
-            <div>
-              <p className="text-xs text-muted-foreground">المنتجات النشطة</p>
-              <p className="text-xl font-bold text-primary">{products.filter(p => p.is_active).length}</p>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
+      {/* Tabs */}
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
+        <TabsList className="grid w-full grid-cols-2">
+          <TabsTrigger value="products" className="flex items-center gap-2">
+            <Package className="w-4 h-4" />
+            المنتجات
+          </TabsTrigger>
+          <TabsTrigger value="groups" className="flex items-center gap-2">
+            <Layers className="w-4 h-4" />
+            مجموعات التسعير
+          </TabsTrigger>
+        </TabsList>
 
-      {/* Products List */}
-      <div className="space-y-2">
+        <TabsContent value="products" className="mt-4 space-y-4">
+          {/* Stats */}
+          <div className="grid grid-cols-2 gap-3">
+            <Card className="bg-secondary text-secondary-foreground">
+              <CardContent className="p-4 flex items-center gap-3">
+                <div className="w-10 h-10 rounded-full bg-primary/20 flex items-center justify-center">
+                  <Package className="w-5 h-5 text-primary" />
+                </div>
+                <div>
+                  <p className="text-xs text-muted-foreground">إجمالي المنتجات</p>
+                  <p className="text-xl font-bold">{products.length}</p>
+                </div>
+              </CardContent>
+            </Card>
+            <Card className="bg-accent/50">
+              <CardContent className="p-4 flex items-center gap-3">
+                <div className="w-10 h-10 rounded-full bg-primary/20 flex items-center justify-center">
+                  <Package className="w-5 h-5 text-primary" />
+                </div>
+                <div>
+                  <p className="text-xs text-muted-foreground">المنتجات النشطة</p>
+                  <p className="text-xl font-bold text-primary">{products.filter(p => p.is_active).length}</p>
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+
+          {/* Products List */}
+          <div className="space-y-2">
         {products.map((product) => (
           <Card key={product.id} className="overflow-hidden">
             <CardContent className="p-0">
@@ -442,13 +594,19 @@ const Products: React.FC = () => {
           </Card>
         ))}
 
-        {products.length === 0 && (
-          <div className="text-center py-12 text-muted-foreground">
-            <Package className="w-12 h-12 mx-auto mb-3 opacity-50" />
-            <p>لا توجد منتجات</p>
+          {products.length === 0 && (
+            <div className="text-center py-12 text-muted-foreground">
+              <Package className="w-12 h-12 mx-auto mb-3 opacity-50" />
+              <p>لا توجد منتجات</p>
+            </div>
+          )}
           </div>
-        )}
-      </div>
+        </TabsContent>
+
+        <TabsContent value="groups" className="mt-4">
+          <PricingGroupsTab />
+        </TabsContent>
+      </Tabs>
 
       {/* Edit Product Dialog */}
       <Dialog open={!!editingProduct} onOpenChange={(open) => !open && setEditingProduct(null)}>
@@ -544,19 +702,67 @@ const Products: React.FC = () => {
               </div>
             </div>
             
-            <Button type="submit" className="w-full" disabled={isUpdating}>
-              {isUpdating ? (
-                <>
-                  <Loader2 className="w-4 h-4 ml-2 animate-spin" />
-                  جاري التحديث...
-                </>
-              ) : (
-                'حفظ التغييرات'
+            {/* Group indicator */}
+            {productGroup && (
+              <div className="p-3 bg-muted/50 rounded-lg">
+                <div className="flex items-center gap-2 text-sm">
+                  <Layers className="w-4 h-4 text-primary" />
+                  <span>هذا المنتج ضمن مجموعة:</span>
+                  <span className="font-bold text-primary">{productGroup.name}</span>
+                  <span className="text-muted-foreground">({productGroup.products.length} منتج)</span>
+                </div>
+              </div>
+            )}
+            
+            {/* Save buttons */}
+            <div className="space-y-2">
+              <Button 
+                type="button" 
+                className="w-full" 
+                disabled={isUpdating}
+                onClick={handleSaveProductOnly}
+              >
+                {isUpdating ? (
+                  <>
+                    <Loader2 className="w-4 h-4 ml-2 animate-spin" />
+                    جاري التحديث...
+                  </>
+                ) : (
+                  <>
+                    <Package className="w-4 h-4 ml-2" />
+                    حفظ على هذا المنتج فقط
+                  </>
+                )}
+              </Button>
+              
+              {productGroup && hasPriceChanges() && (
+                <Button 
+                  type="button" 
+                  variant="secondary"
+                  className="w-full" 
+                  onClick={handleSaveGroupClick}
+                >
+                  <Layers className="w-4 h-4 ml-2" />
+                  حفظ على المجموعة ({productGroup.products.length} منتج)
+                </Button>
               )}
-            </Button>
+            </div>
           </form>
         </DialogContent>
       </Dialog>
+
+      {/* Group Price Update Dialog */}
+      {editingProduct && productGroup && (
+        <GroupPriceUpdateDialog
+          open={showGroupUpdateDialog}
+          onOpenChange={setShowGroupUpdateDialog}
+          currentProduct={editingProduct}
+          groupProducts={productGroup.products}
+          groupName={productGroup.name}
+          priceUpdates={pendingPriceUpdates}
+          onComplete={handleGroupUpdateComplete}
+        />
+      )}
 
       {/* Delete Confirmation Dialog */}
       <AlertDialog open={!!productToDelete} onOpenChange={(open) => !open && setProductToDelete(null)}>
