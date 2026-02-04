@@ -1,12 +1,13 @@
-import React, { useState } from 'react';
+import React, { useState, lazy, Suspense } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { 
   ShoppingCart, Loader2, Package, User, Calendar, 
-  CheckCircle, Clock, Truck, XCircle, UserCheck, Phone, MapPin
+  CheckCircle, Clock, Truck, XCircle, UserCheck, Phone, MapPin, ChevronDown, ChevronUp, Navigation
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAssignedOrders, useOrderItems, useUpdateOrderStatus } from '@/hooks/useOrders';
@@ -14,6 +15,9 @@ import { useLogActivity } from '@/hooks/useActivityLogs';
 import { OrderStatus } from '@/types/database';
 import { format } from 'date-fns';
 import { ar } from 'date-fns/locale';
+
+// Lazy load the map component
+const CustomerLocationView = lazy(() => import('@/components/map/CustomerLocationView'));
 
 const STATUS_CONFIG: Record<OrderStatus, { label: string; color: string; icon: React.ElementType }> = {
   pending: { label: 'قيد الانتظار', color: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400', icon: Clock },
@@ -205,7 +209,7 @@ const MyDeliveries: React.FC = () => {
 
       {/* Order Details Dialog */}
       <Dialog open={showDetailsDialog} onOpenChange={setShowDetailsDialog}>
-        <DialogContent className="max-w-sm" dir="rtl">
+        <DialogContent className="max-w-sm max-h-[90vh] overflow-y-auto" dir="rtl">
           <DialogHeader>
             <DialogTitle>تفاصيل الطلبية</DialogTitle>
           </DialogHeader>
@@ -227,6 +231,39 @@ const MyDeliveries: React.FC = () => {
                   </p>
                 )}
               </div>
+            )}
+            
+            {/* Customer Location Map */}
+            {selectedOrder?.customer?.latitude && selectedOrder?.customer?.longitude && (
+              <Collapsible defaultOpen>
+                <CollapsibleTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="w-full justify-between border-primary/30 hover:bg-primary/5"
+                  >
+                    <span className="flex items-center gap-2">
+                      <Navigation className="w-4 h-4 text-primary" />
+                      <span>موقع العميل على الخريطة</span>
+                    </span>
+                    <ChevronDown className="w-4 h-4" />
+                  </Button>
+                </CollapsibleTrigger>
+                <CollapsibleContent className="pt-3">
+                  <Suspense fallback={
+                    <div className="h-48 flex items-center justify-center bg-muted rounded-lg">
+                      <Loader2 className="w-6 h-6 animate-spin text-primary" />
+                    </div>
+                  }>
+                    <CustomerLocationView
+                      latitude={selectedOrder.customer.latitude}
+                      longitude={selectedOrder.customer.longitude}
+                      customerName={selectedOrder.customer.name}
+                      address={selectedOrder.customer.address || undefined}
+                    />
+                  </Suspense>
+                </CollapsibleContent>
+              </Collapsible>
             )}
             
             {/* Items */}

@@ -31,6 +31,8 @@ export interface Customer {
   address: string | null;
   wilaya: string | null;
   branch_id: string | null;
+  latitude: number | null;
+  longitude: number | null;
   created_at: string;
   created_by: string | null;
 }
