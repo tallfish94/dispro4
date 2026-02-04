@@ -6,10 +6,12 @@ import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { 
   Search, MapPin, Loader2, Store, Phone, Navigation, 
-  Building2, ShoppingCart, RefreshCw, ExternalLink 
+  Building2, ShoppingCart, RefreshCw, UserPlus, Check 
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useLanguage } from '@/contexts/LanguageContext';
+import { useAuth } from '@/contexts/AuthContext';
+import { supabase } from '@/integrations/supabase/client';
 import 'leaflet/dist/leaflet.css';
 import L from 'leaflet';
 
@@ -55,6 +57,7 @@ interface SearchLocation {
 
 const NearbyStores: React.FC = () => {
   const { t } = useLanguage();
+  const { workerId, activeBranch, role } = useAuth();
   const [searchParams] = useSearchParams();
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState<SearchLocation[]>([]);
@@ -64,12 +67,17 @@ const NearbyStores: React.FC = () => {
   const [stores, setStores] = useState<NearbyStore[]>([]);
   const [isLoadingStores, setIsLoadingStores] = useState(false);
   const [mapReady, setMapReady] = useState(false);
+  const [savingStoreId, setSavingStoreId] = useState<number | null>(null);
+  const [savedStoreIds, setSavedStoreIds] = useState<Set<number>>(new Set());
   const initialLoadDone = useRef(false);
   
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
   const markersRef = useRef<L.Marker[]>([]);
   const searchTimeoutRef = useRef<NodeJS.Timeout>();
+
+  // Use activeBranch automatically for admins
+  const effectiveBranchId = role === 'admin' && activeBranch ? activeBranch.id : null;
 
   // Get coordinates from URL params
   const urlLat = searchParams.get('lat');
@@ -294,6 +302,40 @@ const NearbyStores: React.FC = () => {
     window.open(url, '_blank');
   };
 
+  // Save store as customer
+  const saveAsCustomer = async (store: NearbyStore) => {
+    if (!workerId) {
+      toast.error('يجب تسجيل الدخول لحفظ العميل');
+      return;
+    }
+
+    setSavingStoreId(store.id);
+    try {
+      const { error } = await supabase
+        .from('customers')
+        .insert({
+          name: store.name,
+          phone: store.phone || null,
+          address: store.address !== 'العنوان غير متوفر' ? store.address : null,
+          latitude: store.lat,
+          longitude: store.lon,
+          location_type: 'store',
+          branch_id: effectiveBranchId,
+          created_by: workerId,
+        });
+
+      if (error) throw error;
+
+      setSavedStoreIds(prev => new Set(prev).add(store.id));
+      toast.success(`تم حفظ "${store.name}" كعميل جديد ✓`);
+    } catch (error: any) {
+      console.error('Error saving customer:', error);
+      toast.error(error.message || 'حدث خطأ في حفظ العميل');
+    } finally {
+      setSavingStoreId(null);
+    }
+  };
+
   return (
     <div className="p-4 space-y-4">
       {/* Header */}
@@ -412,14 +454,41 @@ const NearbyStores: React.FC = () => {
                     )}
                   </div>
                 </div>
-                <Button
-                  variant="outline"
-                  size="icon"
-                  onClick={() => openInGoogleMaps(store)}
-                  title="فتح في خرائط جوجل"
-                >
-                  <Navigation className="w-4 h-4" />
-                </Button>
+                <div className="flex flex-col gap-2">
+                  {savedStoreIds.has(store.id) ? (
+                    <Button
+                      variant="secondary"
+                      size="icon"
+                      disabled
+                      className="bg-primary/20 text-primary border-primary/30"
+                      title="تم الحفظ"
+                    >
+                      <Check className="w-4 h-4" />
+                    </Button>
+                  ) : (
+                    <Button
+                      variant="default"
+                      size="icon"
+                      onClick={() => saveAsCustomer(store)}
+                      disabled={savingStoreId === store.id}
+                      title="حفظ كعميل"
+                    >
+                      {savingStoreId === store.id ? (
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                      ) : (
+                        <UserPlus className="w-4 h-4" />
+                      )}
+                    </Button>
+                  )}
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    onClick={() => openInGoogleMaps(store)}
+                    title="فتح في خرائط جوجل"
+                  >
+                    <Navigation className="w-4 h-4" />
+                  </Button>
+                </div>
               </div>
             </CardContent>
           </Card>
