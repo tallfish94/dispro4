@@ -4,9 +4,16 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { 
   Search, MapPin, Loader2, Store, Phone, Navigation, 
-  Building2, ShoppingCart, RefreshCw, UserPlus, Check, AlertTriangle, Filter
+  Building2, ShoppingCart, RefreshCw, UserPlus, Check, AlertTriangle, Filter, Download
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useLanguage } from '@/contexts/LanguageContext';
@@ -71,7 +78,16 @@ const NearbyStores: React.FC = () => {
   const [savedStoreIds, setSavedStoreIds] = useState<Set<number>>(new Set());
   const [apiError, setApiError] = useState<{ lat: number; lon: number } | null>(null);
   const [selectedFilter, setSelectedFilter] = useState<string>('all');
+  const [searchRadius, setSearchRadius] = useState<number>(2000);
   const initialLoadDone = useRef(false);
+
+  // Search radius options
+  const radiusOptions = [
+    { value: 500, label: '500 متر' },
+    { value: 1000, label: '1 كم' },
+    { value: 2000, label: '2 كم' },
+    { value: 5000, label: '5 كم' },
+  ];
   
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
@@ -149,7 +165,7 @@ const NearbyStores: React.FC = () => {
   };
 
   // Search for nearby stores using Overpass API
-  const searchNearbyStores = useCallback(async (lat: number, lon: number, retryCount = 0) => {
+  const searchNearbyStores = useCallback(async (lat: number, lon: number, retryCount = 0, radius = searchRadius) => {
     setIsLoadingStores(true);
     setStores([]);
     setApiError(null);
@@ -160,7 +176,6 @@ const NearbyStores: React.FC = () => {
 
     try {
       // Overpass API query for shops (supermarket, convenience, grocery)
-      const radius = 2000; // 2km radius
       const query = `
         [out:json][timeout:25];
         (
@@ -265,7 +280,7 @@ const NearbyStores: React.FC = () => {
     } finally {
       setIsLoadingStores(false);
     }
-  }, []);
+  }, [searchRadius]);
 
   // Filter stores based on selected filter
   const filteredStores = selectedFilter === 'all' 
@@ -277,6 +292,47 @@ const NearbyStores: React.FC = () => {
         if (selectedFilter === 'marketplace') return store.type === 'سوق';
         return true;
       });
+
+  // Export stores to CSV
+  const exportToCSV = () => {
+    if (filteredStores.length === 0) {
+      toast.error('لا توجد محلات للتصدير');
+      return;
+    }
+
+    const headers = ['الاسم', 'النوع', 'العنوان', 'الهاتف', 'خط العرض', 'خط الطول'];
+    const csvContent = [
+      headers.join(','),
+      ...filteredStores.map(store => [
+        `"${store.name.replace(/"/g, '""')}"`,
+        `"${store.type}"`,
+        `"${store.address.replace(/"/g, '""')}"`,
+        `"${store.phone || ''}"`,
+        store.lat,
+        store.lon,
+      ].join(','))
+    ].join('\n');
+
+    const blob = new Blob(['\ufeff' + csvContent], { type: 'text/csv;charset=utf-8;' });
+    const link = document.createElement('a');
+    const url = URL.createObjectURL(blob);
+    link.setAttribute('href', url);
+    link.setAttribute('download', `محلات-قريبة-${new Date().toLocaleDateString('ar-DZ')}.csv`);
+    link.style.visibility = 'hidden';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    toast.success(`تم تصدير ${filteredStores.length} محل بنجاح`);
+  };
+
+  // Handle radius change
+  const handleRadiusChange = (value: string) => {
+    const newRadius = parseInt(value);
+    setSearchRadius(newRadius);
+    if (selectedLocation) {
+      searchNearbyStores(selectedLocation.lat, selectedLocation.lon, 0, newRadius);
+    }
+  };
 
   // Auto-load from URL params
   useEffect(() => {
@@ -379,7 +435,7 @@ const NearbyStores: React.FC = () => {
         </div>
       </div>
 
-      {/* Search Input */}
+      {/* Search Input with Radius Selector */}
       <div className="relative">
         <div className="flex gap-2">
           <div className="relative flex-1">
@@ -398,6 +454,18 @@ const NearbyStores: React.FC = () => {
               )}
             </div>
           </div>
+          <Select value={searchRadius.toString()} onValueChange={handleRadiusChange}>
+            <SelectTrigger className="w-28">
+              <SelectValue placeholder="النطاق" />
+            </SelectTrigger>
+            <SelectContent>
+              {radiusOptions.map((option) => (
+                <SelectItem key={option.value} value={option.value.toString()}>
+                  {option.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
 
         {/* Search Results Dropdown */}
@@ -513,20 +581,33 @@ const NearbyStores: React.FC = () => {
 
       {/* Results Stats */}
       {selectedLocation && (
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between flex-wrap gap-2">
           <Badge variant="secondary" className="gap-1">
             <ShoppingCart className="w-3 h-3" />
             {filteredStores.length} / {stores.length} محل
           </Badge>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => searchNearbyStores(selectedLocation.lat, selectedLocation.lon)}
-            disabled={isLoadingStores}
-          >
-            <RefreshCw className={`w-4 h-4 ml-1 ${isLoadingStores ? 'animate-spin' : ''}`} />
-            تحديث
-          </Button>
+          <div className="flex gap-2">
+            {stores.length > 0 && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={exportToCSV}
+                className="gap-1"
+              >
+                <Download className="w-4 h-4" />
+                تصدير CSV
+              </Button>
+            )}
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => searchNearbyStores(selectedLocation.lat, selectedLocation.lon)}
+              disabled={isLoadingStores}
+            >
+              <RefreshCw className={`w-4 h-4 ml-1 ${isLoadingStores ? 'animate-spin' : ''}`} />
+              تحديث
+            </Button>
+          </div>
         </div>
       )}
 
