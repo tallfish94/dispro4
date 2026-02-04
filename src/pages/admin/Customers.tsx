@@ -117,7 +117,7 @@ const Customers: React.FC = () => {
           phone: phone.trim() || null,
           address: address.trim() || null,
           wilaya: wilaya,
-          branch_id: branchId || null,
+          branch_id: branchId && branchId !== 'none' ? branchId : null,
           latitude: latitude,
           longitude: longitude,
         })
@@ -375,7 +375,7 @@ const Customers: React.FC = () => {
                     <SelectValue placeholder={t('branches.select_branch')} />
                   </SelectTrigger>
                   <SelectContent className="bg-popover z-50 max-h-60">
-                    <SelectItem value="">بدون فرع</SelectItem>
+                    <SelectItem value="none">بدون فرع</SelectItem>
                     {branches.map((branch) => (
                       <SelectItem key={branch.id} value={branch.id}>
                         {branch.name}
