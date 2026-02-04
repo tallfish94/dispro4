@@ -10,7 +10,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
-import { Package, Calendar, User, Loader2, Search, Pencil, Trash2, Activity } from 'lucide-react';
+import { Package, Calendar, User, Loader2, Search, Pencil, Trash2, Activity, Plus } from 'lucide-react';
+import AddPromoDialog from '@/components/promo/AddPromoDialog';
 import { format } from 'date-fns';
 import { ar } from 'date-fns/locale';
 import { toast } from 'sonner';
@@ -37,6 +38,10 @@ const MyPromosContent: React.FC = () => {
   const [editProduct, setEditProduct] = useState('');
   const [editNotes, setEditNotes] = useState('');
   const [isSaving, setIsSaving] = useState(false);
+  
+  // Add promo dialog state
+  const [showAddDialog, setShowAddDialog] = useState(false);
+  const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
 
   const logActivity = useLogActivity();
   const { data: myLogs } = useMyActivityLogs();
@@ -201,6 +206,16 @@ const MyPromosContent: React.FC = () => {
           </CardContent>
         </Card>
       </div>
+
+      {/* Add New Promo Button */}
+      <Button 
+        onClick={() => setShowAddDialog(true)} 
+        className="w-full gap-2"
+        size="lg"
+      >
+        <Plus className="w-5 h-5" />
+        إضافة عرض جديد
+      </Button>
 
       {/* Tabs */}
       <Tabs defaultValue="promos" className="w-full">
@@ -404,6 +419,16 @@ const MyPromosContent: React.FC = () => {
           </div>
         </DialogContent>
       </Dialog>
+      {/* Add Promo Dialog */}
+      <AddPromoDialog
+        open={showAddDialog}
+        onOpenChange={setShowAddDialog}
+        product={selectedProduct}
+        onSuccess={() => {
+          fetchData();
+          setSelectedProduct(null);
+        }}
+      />
     </div>
   );
 };
