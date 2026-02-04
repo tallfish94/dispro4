@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { Home, Users, Package, BarChart3, Settings, FileSpreadsheet, UserCheck, Building2, Shield, ShoppingCart, Truck, Activity, Store } from 'lucide-react';
+import { Home, Users, Package, BarChart3, Settings, FileSpreadsheet, UserCheck, Building2, Shield, ShoppingCart, Truck, Activity, Store, BookOpen } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useWorkerPermissions } from '@/hooks/usePermissions';
 import { useLanguage } from '@/contexts/LanguageContext';
@@ -41,6 +41,7 @@ export const useNavigation = () => {
           { path: '/products', icon: Package, label: t('nav.products') },
           { path: '/permissions', icon: Shield, label: 'الصلاحيات' },
           { path: '/settings', icon: Settings, label: t('nav.settings') },
+          { path: '/guide', icon: BookOpen, label: 'دليل الاستخدام' },
         ],
       };
     }
@@ -56,6 +57,7 @@ export const useNavigation = () => {
         ],
         more: [
           { path: '/nearby-stores', icon: Store, label: 'البحث عن المحلات' },
+          { path: '/guide', icon: BookOpen, label: 'دليل الاستخدام' },
         ],
       };
     }
@@ -77,6 +79,7 @@ export const useNavigation = () => {
           { path: '/workers', icon: Users, label: t('nav.workers') },
           { path: '/products', icon: Package, label: t('nav.products') },
           { path: '/settings', icon: Settings, label: t('nav.settings') },
+          { path: '/guide', icon: BookOpen, label: 'دليل الاستخدام' },
         ],
       };
     }
@@ -112,6 +115,9 @@ export const useNavigation = () => {
     if (hasPermission('page_products')) {
       moreItems.push({ path: '/products', icon: Package, label: t('nav.products') });
     }
+
+    // Guide page - always available for workers
+    moreItems.push({ path: '/guide', icon: BookOpen, label: 'دليل الاستخدام' });
 
     return { main: mainItems, more: moreItems };
   }, [role, permissions, t]);

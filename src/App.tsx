@@ -21,6 +21,7 @@ import Branches from "./pages/admin/Branches";
 import Permissions from "./pages/admin/Permissions";
 import ActivityLogs from "./pages/admin/ActivityLogs";
 import NearbyStores from "./pages/admin/NearbyStores";
+import Guide from "./pages/Guide";
 import NotFound from "./pages/NotFound";
 import { Loader2 } from "lucide-react";
 
@@ -171,6 +172,12 @@ const AppRoutes = () => {
       <Route path="/my-deliveries" element={
         <ProtectedRoute>
           <MyDeliveries />
+        </ProtectedRoute>
+      } />
+
+      <Route path="/guide" element={
+        <ProtectedRoute>
+          <Guide />
         </ProtectedRoute>
       } />
 

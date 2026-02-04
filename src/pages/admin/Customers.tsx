@@ -11,12 +11,15 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
-import { Plus, User, Loader2, Trash2, Phone, MapPin, Search, Pencil, Building2, ChevronDown, ChevronUp, Navigation } from 'lucide-react';
+import { Switch } from '@/components/ui/switch';
+import { Badge } from '@/components/ui/badge';
+import { Plus, User, Loader2, Trash2, Phone, MapPin, Search, Pencil, Building2, ChevronDown, ChevronUp, Navigation, Shield, Tag } from 'lucide-react';
 import { toast } from 'sonner';
 import { ALGERIAN_WILAYAS, DEFAULT_WILAYA } from '@/data/algerianWilayas';
 import LazyLocationPicker from '@/components/map/LazyLocationPicker';
 import AddCustomerDialog from '@/components/promo/AddCustomerDialog';
 import LazyCustomersMapView from '@/components/map/LazyCustomersMapView';
+import CustomerSpecialPricesDialog from '@/components/customers/CustomerSpecialPricesDialog';
 
 const Customers: React.FC = () => {
   const { workerId, activeBranch, role } = useAuth();
@@ -37,6 +40,8 @@ const Customers: React.FC = () => {
   const [longitude, setLongitude] = useState<number | null>(null);
   const [showMap, setShowMap] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const [isTrusted, setIsTrusted] = useState(false);
+  const [trustNotes, setTrustNotes] = useState('');
   
   // Edit state
   const [editingCustomer, setEditingCustomer] = useState<Customer | null>(null);
@@ -45,6 +50,9 @@ const Customers: React.FC = () => {
   // Delete state
   const [customerToDelete, setCustomerToDelete] = useState<Customer | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+  
+  // Special prices dialog
+  const [customerForPrices, setCustomerForPrices] = useState<Customer | null>(null);
 
   useEffect(() => {
     fetchData();
@@ -120,6 +128,8 @@ const Customers: React.FC = () => {
           branch_id: branchId && branchId !== 'none' ? branchId : null,
           latitude: latitude,
           longitude: longitude,
+          is_trusted: isTrusted,
+          trust_notes: trustNotes.trim() || null,
         })
         .eq('id', editingCustomer.id);
 
@@ -158,6 +168,8 @@ const Customers: React.FC = () => {
     setBranchId(customer.branch_id || '');
     setLatitude(customer.latitude);
     setLongitude(customer.longitude);
+    setIsTrusted((customer as any).is_trusted || false);
+    setTrustNotes((customer as any).trust_notes || '');
     setShowMap(false);
     setShowEditDialog(true);
   };
@@ -171,6 +183,8 @@ const Customers: React.FC = () => {
     setLatitude(null);
     setLongitude(null);
     setShowMap(false);
+    setIsTrusted(false);
+    setTrustNotes('');
   };
 
   const handleDeleteCustomer = async () => {
@@ -256,7 +270,15 @@ const Customers: React.FC = () => {
                     <User className="w-5 h-5 text-primary" />
                   </div>
                   <div>
-                    <p className="font-bold">{customer.name}</p>
+                    <div className="flex items-center gap-2">
+                      <p className="font-bold">{customer.name}</p>
+                      {(customer as any).is_trusted && (
+                        <Badge variant="secondary" className="bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400 text-xs">
+                          <Shield className="w-3 h-3 ml-1" />
+                          موثوق
+                        </Badge>
+                      )}
+                    </div>
                     {customer.phone && (
                       <div className="flex items-center gap-1 text-sm text-muted-foreground mt-1">
                         <Phone className="w-3 h-3" />
@@ -281,6 +303,15 @@ const Customers: React.FC = () => {
                   </div>
                 </div>
                 <div className="flex items-center gap-1">
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="text-muted-foreground hover:text-primary hover:bg-primary/10"
+                    onClick={() => setCustomerForPrices(customer)}
+                    title="الأسعار الخاصة"
+                  >
+                    <Tag className="w-4 h-4" />
+                  </Button>
                   <Button
                     variant="ghost"
                     size="icon"
@@ -395,6 +426,29 @@ const Customers: React.FC = () => {
               />
             </div>
             
+            {/* Trust Badge Section */}
+            <div className="border rounded-lg p-4 space-y-3">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Shield className="w-4 h-4 text-primary" />
+                  <Label htmlFor="trust-switch">عميل موثوق (البيع بالدين)</Label>
+                </div>
+                <Switch
+                  id="trust-switch"
+                  checked={isTrusted}
+                  onCheckedChange={setIsTrusted}
+                />
+              </div>
+              {isTrusted && (
+                <Input
+                  value={trustNotes}
+                  onChange={(e) => setTrustNotes(e.target.value)}
+                  placeholder="ملاحظات حول حالة الثقة (اختياري)"
+                  className="text-right"
+                />
+              )}
+            </div>
+
             {/* Location Map Section - GPS Feature */}
             <Collapsible open={showMap} onOpenChange={setShowMap}>
               <CollapsibleTrigger asChild>
@@ -468,6 +522,13 @@ const Customers: React.FC = () => {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {/* Special Prices Dialog */}
+      <CustomerSpecialPricesDialog
+        open={!!customerForPrices}
+        onOpenChange={(open) => !open && setCustomerForPrices(null)}
+        customer={customerForPrices}
+      />
     </div>
   );
 };
