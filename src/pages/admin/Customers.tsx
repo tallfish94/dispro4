@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, lazy, Suspense } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { Customer, Branch } from '@/types/database';
 import { useAuth } from '@/contexts/AuthContext';
@@ -10,9 +10,13 @@ import { Label } from '@/components/ui/label';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Plus, User, Loader2, Trash2, Phone, MapPin, Search, Pencil, Building2 } from 'lucide-react';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
+import { Plus, User, Loader2, Trash2, Phone, MapPin, Search, Pencil, Building2, ChevronDown, ChevronUp, Navigation } from 'lucide-react';
 import { toast } from 'sonner';
 import { ALGERIAN_WILAYAS, DEFAULT_WILAYA } from '@/data/algerianWilayas';
+
+// Lazy load the map component
+const LocationPicker = lazy(() => import('@/components/map/LocationPicker'));
 
 const Customers: React.FC = () => {
   const { workerId, activeBranch, role } = useAuth();
@@ -29,6 +33,9 @@ const Customers: React.FC = () => {
   const [address, setAddress] = useState('');
   const [wilaya, setWilaya] = useState(DEFAULT_WILAYA);
   const [branchId, setBranchId] = useState<string>('');
+  const [latitude, setLatitude] = useState<number | null>(null);
+  const [longitude, setLongitude] = useState<number | null>(null);
+  const [showMap, setShowMap] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   
   // Edit state
@@ -142,6 +149,8 @@ const Customers: React.FC = () => {
           address: address.trim() || null,
           wilaya: wilaya,
           branch_id: branchId || null,
+          latitude: latitude,
+          longitude: longitude,
         })
         .eq('id', editingCustomer.id);
 
@@ -160,6 +169,19 @@ const Customers: React.FC = () => {
     }
   };
 
+  const handleLocationChange = (lat: number, lng: number, addressFromMap?: string) => {
+    setLatitude(lat);
+    setLongitude(lng);
+    if (addressFromMap && !address) {
+      const parts = addressFromMap.split(',');
+      if (parts.length > 2) {
+        setAddress(parts.slice(0, 3).join(',').trim());
+      } else {
+        setAddress(addressFromMap);
+      }
+    }
+  };
+
   const openEditDialog = (customer: Customer) => {
     setEditingCustomer(customer);
     setName(customer.name);
@@ -167,6 +189,9 @@ const Customers: React.FC = () => {
     setAddress(customer.address || '');
     setWilaya(customer.wilaya || DEFAULT_WILAYA);
     setBranchId(customer.branch_id || '');
+    setLatitude(customer.latitude);
+    setLongitude(customer.longitude);
+    setShowMap(false);
     setShowEditDialog(true);
   };
 
@@ -176,6 +201,9 @@ const Customers: React.FC = () => {
     setAddress('');
     setWilaya(DEFAULT_WILAYA);
     setBranchId('');
+    setLatitude(null);
+    setLongitude(null);
+    setShowMap(false);
   };
 
   const handleDeleteCustomer = async () => {
@@ -397,7 +425,7 @@ const Customers: React.FC = () => {
           resetForm();
         }
       }}>
-        <DialogContent className="max-w-sm" dir="rtl">
+        <DialogContent className="max-w-sm max-h-[90vh] overflow-y-auto" dir="rtl">
           <DialogHeader>
             <DialogTitle>{t('customers.edit')}</DialogTitle>
           </DialogHeader>
@@ -463,6 +491,44 @@ const Customers: React.FC = () => {
                 className="text-right"
               />
             </div>
+            
+            {/* Location Map Section */}
+            <Collapsible open={showMap} onOpenChange={setShowMap}>
+              <CollapsibleTrigger asChild>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="w-full justify-between border-primary/30 hover:bg-primary/5"
+                >
+                  <span className="flex items-center gap-2">
+                    <Navigation className="w-4 h-4 text-primary" />
+                    <span>تحديد/تعديل الموقع على الخريطة</span>
+                    {latitude && longitude && (
+                      <span className="text-xs bg-primary text-primary-foreground px-1.5 py-0.5 rounded">✓</span>
+                    )}
+                  </span>
+                  {showMap ? (
+                    <ChevronUp className="w-4 h-4" />
+                  ) : (
+                    <ChevronDown className="w-4 h-4" />
+                  )}
+                </Button>
+              </CollapsibleTrigger>
+              <CollapsibleContent className="pt-3">
+                <Suspense fallback={
+                  <div className="h-64 flex items-center justify-center bg-muted rounded-lg">
+                    <Loader2 className="w-6 h-6 animate-spin text-primary" />
+                  </div>
+                }>
+                  <LocationPicker
+                    latitude={latitude}
+                    longitude={longitude}
+                    onLocationChange={handleLocationChange}
+                  />
+                </Suspense>
+              </CollapsibleContent>
+            </Collapsible>
+            
             <Button type="submit" className="w-full" disabled={isSaving}>
               {isSaving ? (
                 <>
