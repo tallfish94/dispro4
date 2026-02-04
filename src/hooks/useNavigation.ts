@@ -81,10 +81,8 @@ export const useNavigation = () => {
     const mainItems: NavItem[] = [];
     const moreItems: NavItem[] = [];
 
-    // Home is always available
-    if (hasPermission('page_home')) {
-      mainItems.push({ path: '/', icon: Home, label: t('nav.home') });
-    }
+    // Home is always available for all workers
+    mainItems.push({ path: '/', icon: Home, label: t('nav.home') });
 
     // Orders page - for sales reps
     if (hasPermission('view_orders') || hasPermission('create_orders') || hasPermission('page_orders')) {
