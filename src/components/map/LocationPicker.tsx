@@ -3,6 +3,7 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Search, MapPin, Loader2, Navigation } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
+import OpenLocationCode from 'open-location-code';
 import 'leaflet/dist/leaflet.css';
 import L from 'leaflet';
 
@@ -126,20 +127,43 @@ const LocationPicker: React.FC<LocationPickerProps> = ({
     }
   }, [position, mapReady]);
 
+  // Generate Plus Code from coordinates
+  const generatePlusCodeAddress = async (lat: number, lng: number): Promise<string> => {
+    try {
+      // Generate Plus Code (short format with 8 characters)
+      const plusCode = OpenLocationCode.encode(lat, lng, 10);
+      const shortCode = plusCode.substring(4); // Get shorter version like X38W+PV2
+      
+      // Reverse geocode to get city name
+      const response = await fetch(
+        `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&accept-language=ar&zoom=10`
+      );
+      const data = await response.json();
+      
+      // Extract city name
+      const city = data.address?.city || 
+                   data.address?.town || 
+                   data.address?.village || 
+                   data.address?.state ||
+                   data.address?.county || '';
+      
+      // Format: PlusCode, City (like Google Maps)
+      return city ? `${shortCode}, ${city}` : shortCode;
+    } catch (error) {
+      console.error('Error generating Plus Code:', error);
+      // Fallback to just the Plus Code
+      const plusCode = OpenLocationCode.encode(lat, lng, 10);
+      return plusCode.substring(4);
+    }
+  };
+
   const handleLocationSelect = useCallback(async (lat: number, lng: number) => {
     setPosition([lat, lng]);
     setShowResults(false);
     
-    // Reverse geocode to get address
-    try {
-      const response = await fetch(
-        `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&accept-language=ar`
-      );
-      const data = await response.json();
-      onLocationChange(lat, lng, data.display_name);
-    } catch (error) {
-      onLocationChange(lat, lng);
-    }
+    // Generate Plus Code address like Google Maps
+    const plusCodeAddress = await generatePlusCodeAddress(lat, lng);
+    onLocationChange(lat, lng, plusCodeAddress);
   }, [onLocationChange]);
 
   const handleSearch = async (query: string) => {
@@ -176,13 +200,16 @@ const LocationPicker: React.FC<LocationPickerProps> = ({
     }, 500);
   };
 
-  const handleResultSelect = (result: SearchResult) => {
+  const handleResultSelect = async (result: SearchResult) => {
     const lat = parseFloat(result.lat);
     const lng = parseFloat(result.lon);
     setPosition([lat, lng]);
-    setSearchQuery(result.display_name);
     setShowResults(false);
-    onLocationChange(lat, lng, result.display_name);
+    
+    // Generate Plus Code address like Google Maps
+    const plusCodeAddress = await generatePlusCodeAddress(lat, lng);
+    setSearchQuery(plusCodeAddress);
+    onLocationChange(lat, lng, plusCodeAddress);
   };
 
   const handleGetCurrentLocation = () => {
@@ -197,16 +224,9 @@ const LocationPicker: React.FC<LocationPickerProps> = ({
         const lng = pos.coords.longitude;
         setPosition([lat, lng]);
         
-        // Reverse geocode
-        try {
-          const response = await fetch(
-            `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&accept-language=ar`
-          );
-          const data = await response.json();
-          onLocationChange(lat, lng, data.display_name);
-        } catch (error) {
-          onLocationChange(lat, lng);
-        }
+        // Generate Plus Code address like Google Maps
+        const plusCodeAddress = await generatePlusCodeAddress(lat, lng);
+        onLocationChange(lat, lng, plusCodeAddress);
         setIsLocating(false);
       },
       (error) => {
