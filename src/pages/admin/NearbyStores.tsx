@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -54,6 +55,7 @@ interface SearchLocation {
 
 const NearbyStores: React.FC = () => {
   const { t } = useLanguage();
+  const [searchParams] = useSearchParams();
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState<SearchLocation[]>([]);
   const [isSearching, setIsSearching] = useState(false);
@@ -62,11 +64,16 @@ const NearbyStores: React.FC = () => {
   const [stores, setStores] = useState<NearbyStore[]>([]);
   const [isLoadingStores, setIsLoadingStores] = useState(false);
   const [mapReady, setMapReady] = useState(false);
+  const initialLoadDone = useRef(false);
   
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
   const markersRef = useRef<L.Marker[]>([]);
   const searchTimeoutRef = useRef<NodeJS.Timeout>();
+
+  // Get coordinates from URL params
+  const urlLat = searchParams.get('lat');
+  const urlLng = searchParams.get('lng');
 
   // Initialize map
   useEffect(() => {
@@ -232,6 +239,35 @@ const NearbyStores: React.FC = () => {
       setIsLoadingStores(false);
     }
   }, []);
+
+  // Auto-load from URL params
+  useEffect(() => {
+    if (urlLat && urlLng && mapReady && !initialLoadDone.current) {
+      initialLoadDone.current = true;
+      const lat = parseFloat(urlLat);
+      const lng = parseFloat(urlLng);
+      
+      if (!isNaN(lat) && !isNaN(lng)) {
+        const location: SearchLocation = {
+          lat,
+          lon: lng,
+          display_name: `الموقع المحدد (${lat.toFixed(4)}, ${lng.toFixed(4)})`
+        };
+        setSelectedLocation(location);
+        
+        if (mapRef.current) {
+          mapRef.current.flyTo([lat, lng], 14, { duration: 1 });
+          
+          // Add marker for selected location
+          const marker = L.marker([lat, lng]).addTo(mapRef.current);
+          marker.bindPopup('الموقع المحدد').openPopup();
+        }
+        
+        // Search for nearby stores
+        searchNearbyStores(lat, lng);
+      }
+    }
+  }, [urlLat, urlLng, mapReady, searchNearbyStores]);
 
   const handleLocationSelect = (location: SearchLocation) => {
     setSelectedLocation(location);

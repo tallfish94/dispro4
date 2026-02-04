@@ -1,10 +1,11 @@
 import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { UserPlus, Loader2, MapPin, ChevronDown, ChevronUp, Search } from 'lucide-react';
+import { UserPlus, Loader2, MapPin, ChevronDown, ChevronUp, Search, Home, Store, Building2 } from 'lucide-react';
 import { Customer, Branch } from '@/types/database';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
@@ -36,7 +37,7 @@ const AddCustomerDialog: React.FC<AddCustomerDialogProps> = ({
   const [isLoading, setIsLoading] = useState(false);
   const [showMap, setShowMap] = useState(false);
   const [searchAddressQuery, setSearchAddressQuery] = useState('');
-  
+  const [locationType, setLocationType] = useState<'home' | 'store' | 'office'>('store');
   // Use activeBranch automatically for admins
   const effectiveBranchId = role === 'admin' && activeBranch ? activeBranch.id : null;
 
@@ -51,6 +52,7 @@ const AddCustomerDialog: React.FC<AddCustomerDialogProps> = ({
       setLongitude(null);
       setShowMap(false);
       setSearchAddressQuery('');
+      setLocationType('store');
     }
   }, [open]);
 
@@ -86,6 +88,7 @@ const AddCustomerDialog: React.FC<AddCustomerDialogProps> = ({
           created_by: workerId,
           latitude: latitude,
           longitude: longitude,
+          location_type: locationType,
         })
         .select()
         .single();
@@ -192,6 +195,43 @@ const AddCustomerDialog: React.FC<AddCustomerDialogProps> = ({
             <p className="text-xs text-muted-foreground">اكتب العنوان ثم اضغط 🔍 للبحث على الخريطة</p>
           </div>
 
+          {/* Location Type Selection */}
+          <div className="space-y-2">
+            <Label>نوع الموقع</Label>
+            <div className="flex gap-2">
+              <Button
+                type="button"
+                variant={locationType === 'store' ? 'default' : 'outline'}
+                size="sm"
+                className="flex-1"
+                onClick={() => setLocationType('store')}
+              >
+                <Store className="w-4 h-4 ml-1" />
+                محل
+              </Button>
+              <Button
+                type="button"
+                variant={locationType === 'home' ? 'default' : 'outline'}
+                size="sm"
+                className="flex-1"
+                onClick={() => setLocationType('home')}
+              >
+                <Home className="w-4 h-4 ml-1" />
+                منزل
+              </Button>
+              <Button
+                type="button"
+                variant={locationType === 'office' ? 'default' : 'outline'}
+                size="sm"
+                className="flex-1"
+                onClick={() => setLocationType('office')}
+              >
+                <Building2 className="w-4 h-4 ml-1" />
+                مكتب
+              </Button>
+            </div>
+          </div>
+
           {/* Location Map Section - GPS Feature */}
           <Collapsible open={showMap} onOpenChange={setShowMap}>
             <CollapsibleTrigger asChild>
@@ -223,6 +263,22 @@ const AddCustomerDialog: React.FC<AddCustomerDialogProps> = ({
               />
             </CollapsibleContent>
           </Collapsible>
+
+          {/* Search Nearby Stores Button */}
+          {latitude && longitude && (
+            <Button
+              type="button"
+              variant="secondary"
+              className="w-full"
+              onClick={() => {
+                // Open nearby stores page with coordinates
+                window.open(`/nearby-stores?lat=${latitude}&lng=${longitude}`, '_blank');
+              }}
+            >
+              <Store className="w-4 h-4 ml-2" />
+              البحث عن المحلات القريبة من هذا الموقع
+            </Button>
+          )}
 
           <div className="flex gap-2 pt-2">
             <Button
