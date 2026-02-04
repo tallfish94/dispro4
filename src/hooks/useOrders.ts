@@ -1,0 +1,223 @@
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { supabase } from '@/integrations/supabase/client';
+import { Order, OrderItem, OrderWithDetails, OrderStatus } from '@/types/database';
+import { useAuth } from '@/contexts/AuthContext';
+
+export const useOrders = () => {
+  const { workerId, role, activeBranch } = useAuth();
+
+  return useQuery({
+    queryKey: ['orders', workerId, role, activeBranch?.id],
+    queryFn: async () => {
+      let query = supabase
+        .from('orders')
+        .select(`
+          *,
+          customer:customers(*),
+          created_by_worker:workers!orders_created_by_fkey(id, full_name, username),
+          assigned_worker:workers!orders_assigned_worker_id_fkey(id, full_name, username)
+        `)
+        .order('created_at', { ascending: false });
+
+      // Filter based on role
+      if (role === 'admin' && activeBranch) {
+        query = query.eq('branch_id', activeBranch.id);
+      }
+
+      const { data, error } = await query;
+      if (error) throw error;
+      return data as OrderWithDetails[];
+    },
+    enabled: !!workerId,
+  });
+};
+
+export const useMyOrders = () => {
+  const { workerId } = useAuth();
+
+  return useQuery({
+    queryKey: ['my-orders', workerId],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('orders')
+        .select(`
+          *,
+          customer:customers(*),
+          assigned_worker:workers!orders_assigned_worker_id_fkey(id, full_name, username)
+        `)
+        .eq('created_by', workerId!)
+        .order('created_at', { ascending: false });
+
+      if (error) throw error;
+      return data as OrderWithDetails[];
+    },
+    enabled: !!workerId,
+  });
+};
+
+export const useAssignedOrders = () => {
+  const { workerId } = useAuth();
+
+  return useQuery({
+    queryKey: ['assigned-orders', workerId],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('orders')
+        .select(`
+          *,
+          customer:customers(*),
+          created_by_worker:workers!orders_created_by_fkey(id, full_name, username)
+        `)
+        .eq('assigned_worker_id', workerId!)
+        .neq('status', 'cancelled')
+        .order('created_at', { ascending: false });
+
+      if (error) throw error;
+      return data as OrderWithDetails[];
+    },
+    enabled: !!workerId,
+  });
+};
+
+export const useOrderItems = (orderId: string | null) => {
+  return useQuery({
+    queryKey: ['order-items', orderId],
+    queryFn: async () => {
+      if (!orderId) return [];
+      
+      const { data, error } = await supabase
+        .from('order_items')
+        .select(`
+          *,
+          product:products(*)
+        `)
+        .eq('order_id', orderId);
+
+      if (error) throw error;
+      return data as (OrderItem & { product?: any })[];
+    },
+    enabled: !!orderId,
+  });
+};
+
+export const useCreateOrder = () => {
+  const queryClient = useQueryClient();
+  const { workerId, activeBranch } = useAuth();
+
+  return useMutation({
+    mutationFn: async ({ 
+      customerId, 
+      items, 
+      notes, 
+      deliveryDate 
+    }: { 
+      customerId: string; 
+      items: { productId: string; quantity: number }[];
+      notes?: string;
+      deliveryDate?: string;
+    }) => {
+      // Create order
+      const { data: order, error: orderError } = await supabase
+        .from('orders')
+        .insert({
+          customer_id: customerId,
+          created_by: workerId!,
+          branch_id: activeBranch?.id || null,
+          notes: notes || null,
+          delivery_date: deliveryDate || null,
+          status: 'pending',
+        })
+        .select()
+        .single();
+
+      if (orderError) throw orderError;
+
+      // Create order items
+      const orderItems = items.map(item => ({
+        order_id: order.id,
+        product_id: item.productId,
+        quantity: item.quantity,
+      }));
+
+      const { error: itemsError } = await supabase
+        .from('order_items')
+        .insert(orderItems);
+
+      if (itemsError) throw itemsError;
+
+      return order;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['orders'] });
+      queryClient.invalidateQueries({ queryKey: ['my-orders'] });
+    },
+  });
+};
+
+export const useAssignOrder = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({ orderId, workerId }: { orderId: string; workerId: string }) => {
+      const { data, error } = await supabase
+        .from('orders')
+        .update({ 
+          assigned_worker_id: workerId,
+          status: 'assigned' as OrderStatus 
+        })
+        .eq('id', orderId)
+        .select()
+        .single();
+
+      if (error) throw error;
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['orders'] });
+      queryClient.invalidateQueries({ queryKey: ['my-orders'] });
+      queryClient.invalidateQueries({ queryKey: ['assigned-orders'] });
+    },
+  });
+};
+
+export const useUpdateOrderStatus = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({ orderId, status }: { orderId: string; status: OrderStatus }) => {
+      const { data, error } = await supabase
+        .from('orders')
+        .update({ status })
+        .eq('id', orderId)
+        .select()
+        .single();
+
+      if (error) throw error;
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['orders'] });
+      queryClient.invalidateQueries({ queryKey: ['my-orders'] });
+      queryClient.invalidateQueries({ queryKey: ['assigned-orders'] });
+    },
+  });
+};
+
+export const useDeleteOrder = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (orderId: string) => {
+      const { error } = await supabase
+        .from('orders')
+        .delete()
+        .eq('id', orderId);
+
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['orders'] });
+      queryClient.invalidateQueries({ queryKey: ['my-orders'] });
+    },
+  });
+};

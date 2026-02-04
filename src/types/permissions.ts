@@ -49,5 +49,7 @@ export const RESOURCE_NAMES: Record<string, string> = {
   settings: 'الإعدادات',
   permissions: 'الصلاحيات',
   promos: 'العمليات',
+  orders: 'الطلبيات',
+  supervision: 'الإشراف',
   all: 'الكل',
 };
