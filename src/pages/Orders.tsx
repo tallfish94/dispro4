@@ -433,13 +433,19 @@ const OrdersContent: React.FC = () => {
                 <div className="space-y-2">
                   <Label>العميل</Label>
                   <Select value={selectedCustomer} onValueChange={setSelectedCustomer}>
-                    <SelectTrigger>
+                    <SelectTrigger className="w-full">
+                      <User className="w-4 h-4 ml-2" />
                       <SelectValue placeholder="اختر العميل" />
                     </SelectTrigger>
-                    <SelectContent>
+                    <SelectContent className="bg-popover z-50 max-h-60">
                       {customers.map((customer) => (
                         <SelectItem key={customer.id} value={customer.id}>
-                          {customer.name} {customer.wilaya && `- ${customer.wilaya}`}
+                          <div className="flex items-center justify-between w-full gap-2">
+                            <span>{customer.name}</span>
+                            {customer.wilaya && (
+                              <span className="text-xs text-muted-foreground">({customer.wilaya})</span>
+                            )}
+                          </div>
                         </SelectItem>
                       ))}
                     </SelectContent>
