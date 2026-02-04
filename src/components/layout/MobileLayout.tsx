@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Home, Users, Package, BarChart3, Settings, LogOut, FileSpreadsheet, UserCheck, Building2, MoreHorizontal, Shield, ShoppingCart, Truck } from 'lucide-react';
+import { Home, Users, Package, BarChart3, Settings, LogOut, FileSpreadsheet, UserCheck, Building2, MoreHorizontal, Shield, ShoppingCart, Truck, Activity } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { cn } from '@/lib/utils';
@@ -55,6 +55,7 @@ const MobileLayout: React.FC<MobileLayoutProps> = ({ children }) => {
   // More menu items
   const adminMoreNavItems = [
     { path: '/orders', icon: ShoppingCart, label: 'الطلبيات' },
+    { path: '/activity-logs', icon: Activity, label: 'سجل الأحداث' },
     { path: '/branches', icon: Building2, label: t('nav.branches') },
     { path: '/customers', icon: UserCheck, label: t('nav.customers') },
     { path: '/workers', icon: Users, label: t('nav.workers') },

@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAssignedOrders, useOrderItems, useUpdateOrderStatus } from '@/hooks/useOrders';
+import { useLogActivity } from '@/hooks/useActivityLogs';
 import { OrderStatus } from '@/types/database';
 import { format } from 'date-fns';
 import { ar } from 'date-fns/locale';
@@ -29,10 +30,20 @@ const MyDeliveries: React.FC = () => {
   const { data: orders, isLoading } = useAssignedOrders();
   const { data: selectedOrderItems } = useOrderItems(selectedOrderId);
   const updateStatus = useUpdateOrderStatus();
+  const logActivity = useLogActivity();
 
   const handleUpdateStatus = async (orderId: string, status: OrderStatus) => {
     try {
       await updateStatus.mutateAsync({ orderId, status });
+      
+      // Log activity
+      await logActivity.mutateAsync({
+        actionType: 'status_change',
+        entityType: 'order',
+        entityId: orderId,
+        details: { الحالة_الجديدة: STATUS_CONFIG[status].label },
+      });
+      
       toast.success('تم تحديث حالة الطلبية');
     } catch (error: any) {
       toast.error(error.message);
@@ -158,14 +169,24 @@ const MyDeliveries: React.FC = () => {
                     )}
                     
                     {order.status === 'in_progress' && (
-                      <Button
-                        size="sm"
-                        className="bg-green-600 hover:bg-green-700"
-                        onClick={() => handleUpdateStatus(order.id, 'delivered')}
-                        disabled={updateStatus.isPending}
-                      >
-                        <CheckCircle className="w-4 h-4" />
-                      </Button>
+                      <>
+                        <Button
+                          size="sm"
+                          className="bg-green-600 hover:bg-green-700"
+                          onClick={() => handleUpdateStatus(order.id, 'delivered')}
+                          disabled={updateStatus.isPending}
+                        >
+                          <CheckCircle className="w-4 h-4" />
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="destructive"
+                          onClick={() => handleUpdateStatus(order.id, 'cancelled')}
+                          disabled={updateStatus.isPending}
+                        >
+                          <XCircle className="w-4 h-4" />
+                        </Button>
+                      </>
                     )}
                   </div>
                 </div>
