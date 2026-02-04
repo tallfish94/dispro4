@@ -87,7 +87,7 @@ export const useNavigation = () => {
     }
 
     // Orders page - for sales reps
-    if (hasPermission('view_orders') || hasPermission('create_orders')) {
+    if (hasPermission('view_orders') || hasPermission('create_orders') || hasPermission('page_orders')) {
       mainItems.push({ path: '/orders', icon: ShoppingCart, label: 'الطلبيات' });
     }
 
