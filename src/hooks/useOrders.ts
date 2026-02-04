@@ -109,12 +109,14 @@ export const useCreateOrder = () => {
       customerId, 
       items, 
       notes, 
-      deliveryDate 
+      deliveryDate,
+      paymentType = 'with_invoice'
     }: { 
       customerId: string; 
       items: { productId: string; quantity: number }[];
       notes?: string;
       deliveryDate?: string;
+      paymentType?: 'with_invoice' | 'without_invoice';
     }) => {
       // Create order
       const { data: order, error: orderError } = await supabase
@@ -125,6 +127,7 @@ export const useCreateOrder = () => {
           branch_id: activeBranch?.id || null,
           notes: notes || null,
           delivery_date: deliveryDate || null,
+          payment_type: paymentType,
           status: 'pending',
         })
         .select()
