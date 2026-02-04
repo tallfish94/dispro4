@@ -721,6 +721,9 @@ export type Database = {
         Returns: {
           branch_id: string
           branch_name: string
+          custom_role_code: string
+          custom_role_id: string
+          custom_role_name: string
           role: Database["public"]["Enums"]["app_role"]
         }[]
       }
