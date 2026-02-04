@@ -3,8 +3,10 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/contexts/AuthContext';
 import { useLanguage } from '@/contexts/LanguageContext';
-import { Users, Coffee, LogOut, Info, Globe, Shield, Building2, RefreshCw } from 'lucide-react';
+import { useWorkerPermissions } from '@/hooks/usePermissions';
+import { Users, Coffee, LogOut, Info, Globe, Shield, Building2, RefreshCw, Key, Loader2 } from 'lucide-react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Badge } from '@/components/ui/badge';
 import icon from '@/assets/icon.png';
 import RoleSelectionDialog from '@/components/auth/RoleSelectionDialog';
 import BranchSelectionDialog from '@/components/auth/BranchSelectionDialog';
@@ -12,6 +14,7 @@ import BranchSelectionDialog from '@/components/auth/BranchSelectionDialog';
 const Settings: React.FC = () => {
   const { user, logout, role, activeBranch, availableRoles, switchRole, switchBranch, showRoleSelection, showBranchSelection, selectRole, selectBranch } = useAuth();
   const { language, setLanguage, t } = useLanguage();
+  const { data: myPermissions, isLoading: permissionsLoading } = useWorkerPermissions();
 
   const getRoleLabel = (role: string) => {
     switch (role) {
@@ -22,6 +25,14 @@ const Settings: React.FC = () => {
       default: return role;
     }
   };
+
+  // Group permissions by category
+  const groupedPermissions = myPermissions?.reduce((acc, p) => {
+    const category = p.category || 'أخرى';
+    if (!acc[category]) acc[category] = [];
+    acc[category].push(p);
+    return acc;
+  }, {} as Record<string, typeof myPermissions>);
 
   return (
     <div className="p-4 space-y-4">
@@ -79,6 +90,44 @@ const Settings: React.FC = () => {
           </div>
         </CardContent>
       </Card>
+
+      {/* My Active Permissions - Only for non-admin */}
+      {role !== 'admin' && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-lg">
+              <Key className="w-5 h-5" />
+              صلاحياتي الفعّالة
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            {permissionsLoading ? (
+              <div className="flex items-center justify-center py-4">
+                <Loader2 className="w-6 h-6 animate-spin text-primary" />
+              </div>
+            ) : myPermissions && myPermissions.length > 0 ? (
+              <div className="space-y-3">
+                {Object.entries(groupedPermissions || {}).map(([category, perms]) => (
+                  <div key={category}>
+                    <p className="text-sm font-medium text-muted-foreground mb-2">{category}</p>
+                    <div className="flex flex-wrap gap-1">
+                      {perms?.map((p) => (
+                        <Badge key={p.permission_code} variant="secondary" className="text-xs">
+                          {p.permission_name}
+                        </Badge>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="text-sm text-muted-foreground text-center py-4">
+                لا توجد صلاحيات مخصصة - تواصل مع المدير
+              </p>
+            )}
+          </CardContent>
+        </Card>
+      )}
 
       {/* Language Selection */}
       <Card>

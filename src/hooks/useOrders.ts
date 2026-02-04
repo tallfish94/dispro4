@@ -110,13 +110,15 @@ export const useCreateOrder = () => {
       items, 
       notes, 
       deliveryDate,
-      paymentType = 'with_invoice'
+      paymentType = 'with_invoice',
+      assignedWorkerId
     }: { 
       customerId: string; 
       items: { productId: string; quantity: number }[];
       notes?: string;
       deliveryDate?: string;
       paymentType?: 'with_invoice' | 'without_invoice';
+      assignedWorkerId?: string;
     }) => {
       // Create order
       const { data: order, error: orderError } = await supabase
@@ -128,7 +130,8 @@ export const useCreateOrder = () => {
           notes: notes || null,
           delivery_date: deliveryDate || null,
           payment_type: paymentType,
-          status: 'pending',
+          status: assignedWorkerId ? 'assigned' : 'pending',
+          assigned_worker_id: assignedWorkerId || null,
         })
         .select()
         .single();
@@ -153,6 +156,7 @@ export const useCreateOrder = () => {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['orders'] });
       queryClient.invalidateQueries({ queryKey: ['my-orders'] });
+      queryClient.invalidateQueries({ queryKey: ['assigned-orders'] });
     },
   });
 };
