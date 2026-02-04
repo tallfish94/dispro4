@@ -371,12 +371,14 @@ const Workers: React.FC = () => {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="none">بدون دور محدد</SelectItem>
-                  {customRoles.map((cr) => (
-                    <SelectItem key={cr.id} value={cr.id}>
-                      {cr.name_ar}
-                      {cr.is_system && <span className="text-muted-foreground mr-1">(نظامي)</span>}
-                    </SelectItem>
-                  ))}
+                  {/* إخفاء الصفات المكررة وعرض الأدوار المخصصة فقط */}
+                  {customRoles
+                    .filter(cr => !['admin', 'branch_admin', 'supervisor', 'worker'].includes(cr.code))
+                    .map((cr) => (
+                      <SelectItem key={cr.id} value={cr.id}>
+                        {cr.name_ar}
+                      </SelectItem>
+                    ))}
                 </SelectContent>
               </Select>
             </div>
