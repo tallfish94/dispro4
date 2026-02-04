@@ -1,4 +1,4 @@
-import React, { useState, useEffect, lazy, Suspense } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -12,9 +12,7 @@ import { useLanguage } from '@/contexts/LanguageContext';
 import { toast } from 'sonner';
 import { ALGERIAN_WILAYAS, DEFAULT_WILAYA } from '@/data/algerianWilayas';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
-
-// Lazy load the map component
-const LocationPicker = lazy(() => import('@/components/map/LocationPicker'));
+import LazyLocationPicker from '@/components/map/LazyLocationPicker';
 
 interface AddCustomerDialogProps {
   open: boolean;
@@ -199,17 +197,11 @@ const AddCustomerDialog: React.FC<AddCustomerDialogProps> = ({
               </Button>
             </CollapsibleTrigger>
             <CollapsibleContent className="pt-3">
-              <Suspense fallback={
-                <div className="h-64 flex items-center justify-center bg-muted rounded-lg">
-                  <Loader2 className="w-6 h-6 animate-spin text-primary" />
-                </div>
-              }>
-                <LocationPicker
-                  latitude={latitude}
-                  longitude={longitude}
-                  onLocationChange={handleLocationChange}
-                />
-              </Suspense>
+              <LazyLocationPicker
+                latitude={latitude}
+                longitude={longitude}
+                onLocationChange={handleLocationChange}
+              />
             </CollapsibleContent>
           </Collapsible>
 

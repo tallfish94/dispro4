@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, lazy, Suspense } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { Customer, Branch } from '@/types/database';
 import { useAuth } from '@/contexts/AuthContext';
@@ -14,9 +14,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/component
 import { Plus, User, Loader2, Trash2, Phone, MapPin, Search, Pencil, Building2, ChevronDown, ChevronUp, Navigation } from 'lucide-react';
 import { toast } from 'sonner';
 import { ALGERIAN_WILAYAS, DEFAULT_WILAYA } from '@/data/algerianWilayas';
-
-// Lazy load the map component
-const LocationPicker = lazy(() => import('@/components/map/LocationPicker'));
+import LazyLocationPicker from '@/components/map/LazyLocationPicker';
 
 const Customers: React.FC = () => {
   const { workerId, activeBranch, role } = useAuth();
@@ -338,17 +336,11 @@ const Customers: React.FC = () => {
                   </Button>
                 </CollapsibleTrigger>
                 <CollapsibleContent className="pt-3">
-                  <Suspense fallback={
-                    <div className="h-64 flex items-center justify-center bg-muted rounded-lg">
-                      <Loader2 className="w-6 h-6 animate-spin text-primary" />
-                    </div>
-                  }>
-                    <LocationPicker
-                      latitude={latitude}
-                      longitude={longitude}
-                      onLocationChange={handleLocationChange}
-                    />
-                  </Suspense>
+                  <LazyLocationPicker
+                    latitude={latitude}
+                    longitude={longitude}
+                    onLocationChange={handleLocationChange}
+                  />
                 </CollapsibleContent>
               </Collapsible>
               
@@ -555,17 +547,11 @@ const Customers: React.FC = () => {
                 </Button>
               </CollapsibleTrigger>
               <CollapsibleContent className="pt-3">
-                <Suspense fallback={
-                  <div className="h-64 flex items-center justify-center bg-muted rounded-lg">
-                    <Loader2 className="w-6 h-6 animate-spin text-primary" />
-                  </div>
-                }>
-                  <LocationPicker
-                    latitude={latitude}
-                    longitude={longitude}
-                    onLocationChange={handleLocationChange}
-                  />
-                </Suspense>
+                <LazyLocationPicker
+                  latitude={latitude}
+                  longitude={longitude}
+                  onLocationChange={handleLocationChange}
+                />
               </CollapsibleContent>
             </Collapsible>
             
