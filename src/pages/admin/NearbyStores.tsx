@@ -268,13 +268,18 @@ const NearbyStores: React.FC = () => {
           node["shop"="kiosk"](around:${radius},${lat},${lon});
           node["shop"="variety_store"](around:${radius},${lat},${lon});
           node["shop"="wholesale"](around:${radius},${lat},${lon});
+          node["shop"="mall"](around:${radius},${lat},${lon});
+          node["shop"="department_store"](around:${radius},${lat},${lon});
           node["amenity"="marketplace"](around:${radius},${lat},${lon});
           way["shop"="supermarket"](around:${radius},${lat},${lon});
           way["shop"="convenience"](around:${radius},${lat},${lon});
           way["shop"="grocery"](around:${radius},${lat},${lon});
           way["shop"="general"](around:${radius},${lat},${lon});
           way["shop"="greengrocer"](around:${radius},${lat},${lon});
+          way["shop"="mall"](around:${radius},${lat},${lon});
+          way["shop"="department_store"](around:${radius},${lat},${lon});
           way["amenity"="marketplace"](around:${radius},${lat},${lon});
+          relation["shop"="mall"](around:${radius},${lat},${lon});
           relation["amenity"="marketplace"](around:${radius},${lat},${lon});
         );
         out body center;
@@ -326,6 +331,8 @@ const NearbyStores: React.FC = () => {
         else if (shopType === 'variety_store') { type = 'متجر متنوع'; typeKey = 'convenience'; }
         else if (shopType === 'wholesale') { type = 'جملة'; typeKey = 'supermarket'; }
         else if (shopType === 'general') { type = 'محل عام'; typeKey = 'convenience'; }
+        else if (shopType === 'mall') { type = 'مركز تسوق'; typeKey = 'mall'; }
+        else if (shopType === 'department_store') { type = 'متجر كبير'; typeKey = 'mall'; }
         else if (amenityType === 'marketplace') { type = 'سوق'; typeKey = 'marketplace'; }
 
         // Calculate distance from search location
