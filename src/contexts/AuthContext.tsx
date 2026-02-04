@@ -6,6 +6,9 @@ export interface WorkerRole {
   role: AppRole;
   branch_id: string | null;
   branch_name: string | null;
+  custom_role_id?: string | null;
+  custom_role_code?: string | null;
+  custom_role_name?: string | null;
 }
 
 interface AuthContextType extends AuthState {
@@ -20,6 +23,7 @@ interface AuthContextType extends AuthState {
   switchBranch: () => void;
   showRoleSelection: boolean;
   showBranchSelection: boolean;
+  activeRole: WorkerRole | null;
 }
 
 const AuthContext = createContext<AuthContextType | null>(null);
@@ -41,6 +45,8 @@ interface StoredSession {
   role: AppRole;
   branchId?: string | null;
   branchName?: string | null;
+  customRoleCode?: string | null;
+  customRoleName?: string | null;
 }
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -52,6 +58,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   });
   const [workerId, setWorkerId] = useState<string | null>(null);
   const [activeBranch, setActiveBranch] = useState<Branch | null>(null);
+  const [activeRole, setActiveRole] = useState<WorkerRole | null>(null);
   const [availableRoles, setAvailableRoles] = useState<WorkerRole[]>([]);
   const [showRoleSelection, setShowRoleSelection] = useState(false);
   const [showBranchSelection, setShowBranchSelection] = useState(false);
@@ -109,6 +116,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         if (branchData) {
           setActiveBranch(branchData);
         }
+      }
+
+      // Restore active role if saved
+      if (session.customRoleCode || session.role) {
+        const restoredRole: WorkerRole = {
+          role: session.role,
+          branch_id: session.branchId || null,
+          branch_name: session.branchName || null,
+          custom_role_code: session.customRoleCode || null,
+          custom_role_name: session.customRoleName || null,
+        };
+        setActiveRole(restoredRole);
       }
 
       // Session is valid
@@ -175,11 +194,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
 
     // Single role - check if admin needs branch selection
-    const selectedRole = roles.length === 1 ? roles[0] : { role: worker.role, branch_id: worker.branch_id, branch_name: null };
+    const selectedRole: WorkerRole = roles.length === 1 ? roles[0] : { role: worker.role, branch_id: worker.branch_id, branch_name: null };
     
     if (selectedRole.role === 'admin') {
       setPendingWorker(worker);
       setWorkerId(worker.id);
+      setActiveRole(selectedRole);
       setAuthState({
         user: worker,
         role: 'admin',
@@ -191,7 +211,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
 
     // Complete login for non-admin single role
-    completeLogin(worker, selectedRole.role, null);
+    completeLogin(worker, selectedRole.role, null, selectedRole);
     return { needsRoleSelection: false, needsBranchSelection: false, roles };
   };
 
@@ -199,6 +219,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setShowRoleSelection(false);
     
     if (!pendingWorker) return;
+
+    // Set active role
+    setActiveRole(roleData);
 
     // If admin role selected, show branch selection
     if (roleData.role === 'admin') {
@@ -213,7 +236,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
 
     // Complete login with selected role
-    completeLogin(pendingWorker, roleData.role, roleData.branch_id ? { id: roleData.branch_id, name: roleData.branch_name || '' } as Branch : null);
+    completeLogin(pendingWorker, roleData.role, roleData.branch_id ? { id: roleData.branch_id, name: roleData.branch_name || '' } as Branch : null, roleData);
   };
 
   const selectBranch = (branch: Branch | null) => {
@@ -225,10 +248,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     if (!worker) return;
 
     setActiveBranch(branch);
-    completeLogin(worker, authState.role || 'admin', branch);
+    completeLogin(worker, authState.role || 'admin', branch, activeRole);
   };
 
-  const completeLogin = (worker: Worker, role: AppRole, branch: Branch | null) => {
+  const completeLogin = (worker: Worker, role: AppRole, branch: Branch | null, roleData?: WorkerRole | null) => {
     // Store session
     const session: StoredSession = {
       workerId: worker.id,
@@ -237,12 +260,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       role: role,
       branchId: branch?.id || null,
       branchName: branch?.name || null,
+      customRoleCode: roleData?.custom_role_code || null,
+      customRoleName: roleData?.custom_role_name || null,
     };
     localStorage.setItem(STORAGE_KEY, JSON.stringify(session));
 
     setPendingWorker(null);
     setWorkerId(worker.id);
     setActiveBranch(branch);
+    if (roleData) {
+      setActiveRole(roleData);
+    }
     setAuthState({
       user: worker,
       role: role,
@@ -267,6 +295,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     localStorage.removeItem(STORAGE_KEY);
     setWorkerId(null);
     setActiveBranch(null);
+    setActiveRole(null);
     setAvailableRoles([]);
     setPendingWorker(null);
     setShowRoleSelection(false);
@@ -288,6 +317,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       selectRole,
       selectBranch,
       activeBranch,
+      activeRole,
       availableRoles,
       switchRole,
       switchBranch,

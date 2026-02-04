@@ -20,12 +20,35 @@ interface MobileLayoutProps {
 }
 
 const MobileLayout: React.FC<MobileLayoutProps> = ({ children }) => {
-  const { role, user, logout, activeBranch, switchBranch, showBranchSelection, selectBranch } = useAuth();
+  const { role, user, logout, activeBranch, switchBranch, showBranchSelection, selectBranch, activeRole } = useAuth();
   const { t, dir } = useLanguage();
   const location = useLocation();
   const { main: mainNavItems, more: moreNavItems } = useNavigation();
 
   const isMoreActive = moreNavItems.some(item => location.pathname === item.path);
+
+  // Get role display text
+  const getRoleDisplayText = () => {
+    const parts: string[] = [];
+    
+    // Add system role (صفة)
+    if (role === 'admin') {
+      parts.push('مدير النظام');
+    } else if (role === 'branch_admin') {
+      parts.push('مدير فرع');
+    } else if (role === 'supervisor') {
+      parts.push('مشرف');
+    } else if (role === 'worker') {
+      parts.push('عامل');
+    }
+    
+    // Add functional role (دور وظيفي) if available
+    if (activeRole?.custom_role_name) {
+      parts.push(activeRole.custom_role_name);
+    }
+    
+    return parts.join(' - ');
+  };
 
   return (
     <div className="min-h-screen bg-background flex flex-col" dir={dir}>
@@ -39,8 +62,13 @@ const MobileLayout: React.FC<MobileLayoutProps> = ({ children }) => {
             <div>
               <h1 className="font-bold text-lg">Laser Food</h1>
               <p className="text-xs text-muted-foreground">
-                {user?.full_name || t('workers.role_admin')}
+                {user?.full_name}
               </p>
+              {getRoleDisplayText() && (
+                <p className="text-xs text-primary font-medium">
+                  {getRoleDisplayText()}
+                </p>
+              )}
             </div>
           </div>
           
