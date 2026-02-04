@@ -6,9 +6,11 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Badge } from '@/components/ui/badge';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { 
   ShoppingCart, Plus, Minus, Loader2, User, 
-  Receipt, ReceiptText, Search, UserPlus, Edit2, XCircle, Package
+  Receipt, ReceiptText, UserPlus, Edit2, XCircle, Package, Check, ChevronsUpDown
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
@@ -20,6 +22,7 @@ import DeliveryWorkerSelect from './DeliveryWorkerSelect';
 import AddCustomerDialog from '@/components/promo/AddCustomerDialog';
 import EditCustomerDialog from './EditCustomerDialog';
 import CustomerRecentOrders from './CustomerRecentOrders';
+import { cn } from '@/lib/utils';
 
 interface CreateOrderDialogProps {
   open: boolean;
@@ -50,7 +53,7 @@ const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({ open, onOpenChang
   const [selectedDeliveryWorker, setSelectedDeliveryWorker] = useState('');
   
   // Search and dialogs
-  const [customerSearch, setCustomerSearch] = useState('');
+  const [customerDropdownOpen, setCustomerDropdownOpen] = useState(false);
   const [showAddCustomerDialog, setShowAddCustomerDialog] = useState(false);
   const [showEditCustomerDialog, setShowEditCustomerDialog] = useState(false);
   const [showQuantityDialog, setShowQuantityDialog] = useState(false);
@@ -62,16 +65,6 @@ const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({ open, onOpenChang
     [customers, selectedCustomerId]
   );
 
-  const filteredCustomers = useMemo(() => {
-    if (!customerSearch.trim()) return customers;
-    const search = customerSearch.toLowerCase();
-    return customers.filter(c => 
-      c.name.toLowerCase().includes(search) ||
-      c.wilaya?.toLowerCase().includes(search) ||
-      c.phone?.includes(search) ||
-      c.address?.toLowerCase().includes(search)
-    );
-  }, [customers, customerSearch]);
 
   // Fetch data when dialog opens
   useEffect(() => {
@@ -114,7 +107,7 @@ const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({ open, onOpenChang
     setDeliveryDate('');
     setPaymentType('with_invoice');
     setSelectedDeliveryWorker('');
-    setCustomerSearch('');
+    setCustomerDropdownOpen(false);
   }, []);
 
   const handleClose = useCallback((isOpen: boolean) => {
@@ -169,7 +162,7 @@ const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({ open, onOpenChang
     setCustomers(prev => [...prev, newCustomer]);
     setSelectedCustomerId(newCustomer.id);
     setShowAddCustomerDialog(false);
-    setCustomerSearch('');
+    setCustomerDropdownOpen(false);
   };
 
   const handleCustomerUpdated = (updatedCustomer: Customer) => {
@@ -234,63 +227,86 @@ const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({ open, onOpenChang
                   </Button>
                 </div>
                 
-                {/* Search Input */}
-                <div className="relative">
-                  <Search className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" />
-                  <Input
-                    placeholder="ابحث عن عميل..."
-                    value={customerSearch}
-                    onChange={(e) => setCustomerSearch(e.target.value)}
-                    className="pr-10"
-                  />
-                </div>
-                
-                {/* Customer List */}
-                <div className="border rounded-lg overflow-hidden">
-                  {isLoadingData ? (
-                    <div className="p-8 flex items-center justify-center">
-                      <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
-                    </div>
-                  ) : filteredCustomers.length === 0 ? (
-                    <div className="p-6 text-center text-muted-foreground text-sm">
-                      <User className="w-8 h-8 mx-auto mb-2 opacity-50" />
-                      {customerSearch ? 'لا توجد نتائج للبحث' : 'لا يوجد عملاء'}
-                    </div>
-                  ) : (
-                    <div className="max-h-40 overflow-y-auto">
-                      {filteredCustomers.map((customer) => (
-                        <button
-                          key={customer.id}
-                          type="button"
-                          onClick={() => setSelectedCustomerId(customer.id)}
-                          className={`w-full flex items-center gap-3 p-3 text-right transition-colors border-b last:border-b-0 ${
-                            selectedCustomerId === customer.id
-                              ? 'bg-primary/10 border-primary/20'
-                              : 'hover:bg-muted/50'
-                          }`}
-                        >
-                          <div className={`w-9 h-9 rounded-full flex items-center justify-center text-sm font-bold shrink-0 ${
-                            selectedCustomerId === customer.id
-                              ? 'bg-primary text-primary-foreground'
-                              : 'bg-muted text-muted-foreground'
-                          }`}>
-                            {customer.name?.charAt(0) || '?'}
+                {/* Customer Dropdown */}
+                <Popover open={customerDropdownOpen} onOpenChange={setCustomerDropdownOpen}>
+                  <PopoverTrigger asChild>
+                    <Button
+                      variant="outline"
+                      role="combobox"
+                      aria-expanded={customerDropdownOpen}
+                      className="w-full justify-between h-11"
+                      disabled={isLoadingData}
+                    >
+                      {isLoadingData ? (
+                        <span className="flex items-center gap-2 text-muted-foreground">
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                          جاري التحميل...
+                        </span>
+                      ) : selectedCustomer ? (
+                        <span className="flex items-center gap-2">
+                          <div className="w-6 h-6 rounded-full bg-primary flex items-center justify-center text-primary-foreground text-xs font-bold">
+                            {selectedCustomer.name?.charAt(0) || '?'}
                           </div>
-                          <div className="flex-1 min-w-0">
-                            <p className="font-medium truncate">{customer.name}</p>
-                            <p className="text-xs text-muted-foreground truncate">
-                              {customer.wilaya}
-                              {customer.phone && ` • ${customer.phone}`}
-                            </p>
-                          </div>
-                          {selectedCustomerId === customer.id && (
-                            <div className="w-2 h-2 rounded-full bg-primary shrink-0" />
+                          <span className="truncate">{selectedCustomer.name}</span>
+                          {selectedCustomer.wilaya && (
+                            <span className="text-xs text-muted-foreground">({selectedCustomer.wilaya})</span>
                           )}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
+                        </span>
+                      ) : (
+                        <span className="text-muted-foreground">اختر عميل...</span>
+                      )}
+                      <ChevronsUpDown className="mr-2 h-4 w-4 shrink-0 opacity-50" />
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-[var(--radix-popover-trigger-width)] p-0 z-[10050]" align="start">
+                    <Command>
+                      <CommandInput placeholder="ابحث عن عميل..." className="h-10" />
+                      <CommandList>
+                        <CommandEmpty>
+                          <div className="py-4 text-center">
+                            <User className="w-8 h-8 mx-auto mb-2 opacity-50" />
+                            <p className="text-sm text-muted-foreground">لا يوجد عملاء</p>
+                          </div>
+                        </CommandEmpty>
+                        <CommandGroup>
+                          {customers.map((customer) => (
+                            <CommandItem
+                              key={customer.id}
+                              value={`${customer.name} ${customer.wilaya || ''} ${customer.phone || ''}`}
+                              onSelect={() => {
+                                setSelectedCustomerId(customer.id);
+                                setCustomerDropdownOpen(false);
+                              }}
+                              className="flex items-center gap-3 py-2.5"
+                            >
+                              <div className={cn(
+                                "w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold shrink-0",
+                                selectedCustomerId === customer.id
+                                  ? "bg-primary text-primary-foreground"
+                                  : "bg-muted text-muted-foreground"
+                              )}>
+                                {customer.name?.charAt(0) || '?'}
+                              </div>
+                              <div className="flex-1 min-w-0">
+                                <p className="font-medium truncate">{customer.name}</p>
+                                <p className="text-xs text-muted-foreground truncate">
+                                  {customer.wilaya}
+                                  {customer.phone && ` • ${customer.phone}`}
+                                </p>
+                              </div>
+                              <Check
+                                className={cn(
+                                  "h-4 w-4 shrink-0",
+                                  selectedCustomerId === customer.id ? "opacity-100" : "opacity-0"
+                                )}
+                              />
+                            </CommandItem>
+                          ))}
+                        </CommandGroup>
+                      </CommandList>
+                    </Command>
+                  </PopoverContent>
+                </Popover>
 
                 {/* Selected Customer Info */}
                 {selectedCustomer && (
