@@ -253,32 +253,66 @@ const NearbyStores: React.FC = () => {
     markersRef.current = [];
 
     try {
-      // Overpass API query for shops - expanded to include more types
+      // Overpass API query for shops - comprehensive list of food and retail stores
       const query = `
-        [out:json][timeout:30];
+        [out:json][timeout:45];
         (
+          // Supermarkets and large stores
           node["shop"="supermarket"](around:${radius},${lat},${lon});
+          node["shop"="hypermarket"](around:${radius},${lat},${lon});
+          node["shop"="department_store"](around:${radius},${lat},${lon});
+          node["shop"="mall"](around:${radius},${lat},${lon});
+          node["shop"="wholesale"](around:${radius},${lat},${lon});
+          
+          // Convenience and general stores
           node["shop"="convenience"](around:${radius},${lat},${lon});
-          node["shop"="grocery"](around:${radius},${lat},${lon});
           node["shop"="general"](around:${radius},${lat},${lon});
+          node["shop"="variety_store"](around:${radius},${lat},${lon});
+          node["shop"="kiosk"](around:${radius},${lat},${lon});
+          node["shop"="newsagent"](around:${radius},${lat},${lon});
+          
+          // Food stores
+          node["shop"="grocery"](around:${radius},${lat},${lon});
           node["shop"="greengrocer"](around:${radius},${lat},${lon});
           node["shop"="bakery"](around:${radius},${lat},${lon});
           node["shop"="butcher"](around:${radius},${lat},${lon});
           node["shop"="deli"](around:${radius},${lat},${lon});
-          node["shop"="kiosk"](around:${radius},${lat},${lon});
-          node["shop"="variety_store"](around:${radius},${lat},${lon});
-          node["shop"="wholesale"](around:${radius},${lat},${lon});
-          node["shop"="mall"](around:${radius},${lat},${lon});
-          node["shop"="department_store"](around:${radius},${lat},${lon});
+          node["shop"="dairy"](around:${radius},${lat},${lon});
+          node["shop"="cheese"](around:${radius},${lat},${lon});
+          node["shop"="seafood"](around:${radius},${lat},${lon});
+          node["shop"="frozen_food"](around:${radius},${lat},${lon});
+          node["shop"="pasta"](around:${radius},${lat},${lon});
+          node["shop"="spices"](around:${radius},${lat},${lon});
+          node["shop"="health_food"](around:${radius},${lat},${lon});
+          node["shop"="organic"](around:${radius},${lat},${lon});
+          
+          // Drinks and beverages
+          node["shop"="beverages"](around:${radius},${lat},${lon});
+          node["shop"="coffee"](around:${radius},${lat},${lon});
+          node["shop"="tea"](around:${radius},${lat},${lon});
+          node["shop"="water"](around:${radius},${lat},${lon});
+          
+          // Confectionery
+          node["shop"="confectionery"](around:${radius},${lat},${lon});
+          node["shop"="chocolate"](around:${radius},${lat},${lon});
+          node["shop"="pastry"](around:${radius},${lat},${lon});
+          
+          // Markets
           node["amenity"="marketplace"](around:${radius},${lat},${lon});
+          
+          // Ways (buildings/areas)
           way["shop"="supermarket"](around:${radius},${lat},${lon});
+          way["shop"="hypermarket"](around:${radius},${lat},${lon});
+          way["shop"="mall"](around:${radius},${lat},${lon});
+          way["shop"="department_store"](around:${radius},${lat},${lon});
           way["shop"="convenience"](around:${radius},${lat},${lon});
           way["shop"="grocery"](around:${radius},${lat},${lon});
           way["shop"="general"](around:${radius},${lat},${lon});
           way["shop"="greengrocer"](around:${radius},${lat},${lon});
-          way["shop"="mall"](around:${radius},${lat},${lon});
-          way["shop"="department_store"](around:${radius},${lat},${lon});
+          way["shop"="wholesale"](around:${radius},${lat},${lon});
           way["amenity"="marketplace"](around:${radius},${lat},${lon});
+          
+          // Relations (large complexes)
           relation["shop"="mall"](around:${radius},${lat},${lon});
           relation["amenity"="marketplace"](around:${radius},${lat},${lon});
         );
@@ -314,25 +348,53 @@ const NearbyStores: React.FC = () => {
           ? addressParts.join(' - ') 
           : (element.tags?.['addr:housenumber'] ? `رقم ${element.tags['addr:housenumber']}` : 'العنوان غير متوفر');
 
-        // Determine store type - expanded types
+        // Determine store type - comprehensive categorization
         let type = 'محل';
         let typeKey = 'other';
         const shopType = element.tags?.shop;
         const amenityType = element.tags?.amenity;
         
+        // Large retail stores
         if (shopType === 'supermarket') { type = 'سوبرماركت'; typeKey = 'supermarket'; }
-        else if (shopType === 'convenience') { type = 'بقالة'; typeKey = 'convenience'; }
-        else if (shopType === 'grocery') { type = 'محل مواد غذائية'; typeKey = 'grocery'; }
-        else if (shopType === 'greengrocer') { type = 'خضار وفواكه'; typeKey = 'grocery'; }
-        else if (shopType === 'bakery') { type = 'مخبزة'; typeKey = 'convenience'; }
-        else if (shopType === 'butcher') { type = 'جزار'; typeKey = 'convenience'; }
-        else if (shopType === 'deli') { type = 'أطعمة جاهزة'; typeKey = 'convenience'; }
-        else if (shopType === 'kiosk') { type = 'كشك'; typeKey = 'convenience'; }
-        else if (shopType === 'variety_store') { type = 'متجر متنوع'; typeKey = 'convenience'; }
+        else if (shopType === 'hypermarket') { type = 'هايبرماركت'; typeKey = 'supermarket'; }
         else if (shopType === 'wholesale') { type = 'جملة'; typeKey = 'supermarket'; }
-        else if (shopType === 'general') { type = 'محل عام'; typeKey = 'convenience'; }
         else if (shopType === 'mall') { type = 'مركز تسوق'; typeKey = 'mall'; }
         else if (shopType === 'department_store') { type = 'متجر كبير'; typeKey = 'mall'; }
+        
+        // Convenience and general stores
+        else if (shopType === 'convenience') { type = 'بقالة'; typeKey = 'convenience'; }
+        else if (shopType === 'general') { type = 'محل عام'; typeKey = 'convenience'; }
+        else if (shopType === 'variety_store') { type = 'متجر متنوع'; typeKey = 'convenience'; }
+        else if (shopType === 'kiosk') { type = 'كشك'; typeKey = 'convenience'; }
+        else if (shopType === 'newsagent') { type = 'بائع صحف'; typeKey = 'convenience'; }
+        
+        // Food stores
+        else if (shopType === 'grocery') { type = 'محل مواد غذائية'; typeKey = 'grocery'; }
+        else if (shopType === 'greengrocer') { type = 'خضار وفواكه'; typeKey = 'grocery'; }
+        else if (shopType === 'bakery') { type = 'مخبزة'; typeKey = 'grocery'; }
+        else if (shopType === 'butcher') { type = 'جزار'; typeKey = 'grocery'; }
+        else if (shopType === 'deli') { type = 'أطعمة جاهزة'; typeKey = 'grocery'; }
+        else if (shopType === 'dairy') { type = 'ألبان'; typeKey = 'grocery'; }
+        else if (shopType === 'cheese') { type = 'أجبان'; typeKey = 'grocery'; }
+        else if (shopType === 'seafood') { type = 'مأكولات بحرية'; typeKey = 'grocery'; }
+        else if (shopType === 'frozen_food') { type = 'مجمدات'; typeKey = 'grocery'; }
+        else if (shopType === 'pasta') { type = 'معجنات'; typeKey = 'grocery'; }
+        else if (shopType === 'spices') { type = 'بهارات'; typeKey = 'grocery'; }
+        else if (shopType === 'health_food') { type = 'أغذية صحية'; typeKey = 'grocery'; }
+        else if (shopType === 'organic') { type = 'منتجات عضوية'; typeKey = 'grocery'; }
+        
+        // Beverages
+        else if (shopType === 'beverages') { type = 'مشروبات'; typeKey = 'grocery'; }
+        else if (shopType === 'coffee') { type = 'قهوة'; typeKey = 'grocery'; }
+        else if (shopType === 'tea') { type = 'شاي'; typeKey = 'grocery'; }
+        else if (shopType === 'water') { type = 'مياه'; typeKey = 'grocery'; }
+        
+        // Confectionery
+        else if (shopType === 'confectionery') { type = 'حلويات'; typeKey = 'grocery'; }
+        else if (shopType === 'chocolate') { type = 'شوكولاتة'; typeKey = 'grocery'; }
+        else if (shopType === 'pastry') { type = 'حلويات ومعجنات'; typeKey = 'grocery'; }
+        
+        // Markets
         else if (amenityType === 'marketplace') { type = 'سوق'; typeKey = 'marketplace'; }
 
         // Calculate distance from search location
