@@ -229,15 +229,15 @@ const OrdersContent: React.FC = () => {
   };
 
   // Handle print with filter options
-  const handlePrint = async (filterWorkerId: string | null, printPerWorker: boolean) => {
-    if (!orders || orders.length === 0) {
+  const handlePrint = async (filterWorkerId: string | null, printPerWorker: boolean, filteredOrders: OrderWithDetails[]) => {
+    if (!filteredOrders || filteredOrders.length === 0) {
       toast.error('لا توجد طلبات للطباعة');
       return;
     }
 
     try {
-      // Fetch all order items for all orders
-      const orderIds = orders.map(o => o.id);
+      // Fetch all order items for filtered orders
+      const orderIds = filteredOrders.map(o => o.id);
       const { data: items, error } = await supabase
         .from('order_items')
         .select('*, product:products(*)')
@@ -258,11 +258,11 @@ const OrdersContent: React.FC = () => {
       if (printPerWorker) {
         // Print separate pages for each worker
         const workersWithOrders = workers.filter(worker => 
-          orders.some(order => order.assigned_worker_id === worker.id)
+          filteredOrders.some(order => order.assigned_worker_id === worker.id)
         );
 
         for (const worker of workersWithOrders) {
-          const workerOrders = orders.filter(o => o.assigned_worker_id === worker.id);
+          const workerOrders = filteredOrders.filter(o => o.assigned_worker_id === worker.id);
           setFilteredOrdersForPrint(workerOrders);
           setPrintWorkerName(worker.full_name);
           setIsPrintReady(true);
@@ -275,19 +275,16 @@ const OrdersContent: React.FC = () => {
         setIsPrintReady(false);
         setPrintWorkerName(null);
       } else {
-        // Filter orders based on selection
-        let ordersToprint = orders;
+        // Use the already filtered orders from dialog
         let workerName: string | null = null;
 
         if (filterWorkerId === 'unassigned') {
-          ordersToprint = orders.filter(o => !o.assigned_worker_id);
           workerName = 'طلبات بدون عامل';
         } else if (filterWorkerId) {
-          ordersToprint = orders.filter(o => o.assigned_worker_id === filterWorkerId);
           workerName = workers.find(w => w.id === filterWorkerId)?.full_name || null;
         }
 
-        setFilteredOrdersForPrint(ordersToprint);
+        setFilteredOrdersForPrint(filteredOrders);
         setPrintWorkerName(workerName);
         setIsPrintReady(true);
 
@@ -300,6 +297,77 @@ const OrdersContent: React.FC = () => {
       }
     } catch (error: any) {
       toast.error('حدث خطأ أثناء تحضير الطباعة');
+      console.error(error);
+    }
+  };
+
+  // Handle CSV export
+  const handleExportCSV = async (filteredOrders: OrderWithDetails[]) => {
+    if (!filteredOrders || filteredOrders.length === 0) {
+      toast.error('لا توجد طلبات للتصدير');
+      return;
+    }
+
+    try {
+      // Fetch all order items for filtered orders
+      const orderIds = filteredOrders.map(o => o.id);
+      const { data: items, error } = await supabase
+        .from('order_items')
+        .select('*, product:products(*)')
+        .in('order_id', orderIds);
+
+      if (error) throw error;
+
+      // Group items by order_id
+      const itemsMap = new Map<string, any[]>();
+      items?.forEach(item => {
+        const existing = itemsMap.get(item.order_id) || [];
+        existing.push(item);
+        itemsMap.set(item.order_id, existing);
+      });
+
+      // Build CSV header
+      const productNames = products.map(p => p.name);
+      const headers = ['رقم الطلب', 'العميل', 'الهاتف', 'العنوان', 'عامل التوصيل', 'تاريخ التوصيل', 'الحالة', ...productNames];
+      
+      // Build CSV rows
+      const rows = filteredOrders.map(order => {
+        const orderItemsData = itemsMap.get(order.id) || [];
+        const productQuantities = products.map(product => {
+          const item = orderItemsData.find((i: any) => i.product_id === product.id);
+          return item?.quantity || 0;
+        });
+
+        return [
+          order.id.substring(0, 8).toUpperCase(),
+          order.customer?.name || '',
+          order.customer?.phone || '',
+          order.customer?.address || '',
+          order.assigned_worker?.full_name || '',
+          order.delivery_date || '',
+          order.status,
+          ...productQuantities
+        ];
+      });
+
+      // Create CSV content with BOM for Arabic support
+      const BOM = '\uFEFF';
+      const csvContent = BOM + [
+        headers.join(','),
+        ...rows.map(row => row.map(cell => `"${String(cell).replace(/"/g, '""')}"`).join(','))
+      ].join('\n');
+
+      // Download file
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = `orders_${format(new Date(), 'yyyy-MM-dd_HH-mm')}.csv`;
+      link.click();
+      URL.revokeObjectURL(link.href);
+
+      toast.success('تم تصدير الطلبات بنجاح');
+    } catch (error: any) {
+      toast.error('حدث خطأ أثناء التصدير');
       console.error(error);
     }
   };
@@ -330,7 +398,9 @@ const OrdersContent: React.FC = () => {
         onOpenChange={setShowPrintDialog}
         workers={workers}
         orders={orders || []}
+        products={products}
         onPrint={handlePrint}
+        onExportCSV={handleExportCSV}
       />
 
       {/* Header */}

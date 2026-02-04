@@ -1,19 +1,24 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
+import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Checkbox } from '@/components/ui/checkbox';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { Printer, Users, UserCheck } from 'lucide-react';
-import { Worker, OrderWithDetails } from '@/types/database';
+import { Printer, Users, UserCheck, Calendar, Download } from 'lucide-react';
+import { Worker, OrderWithDetails, Product } from '@/types/database';
+import { format } from 'date-fns';
+import { ar } from 'date-fns/locale';
 
 interface PrintOrdersDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   workers: Worker[];
   orders: OrderWithDetails[];
-  onPrint: (filterWorkerId: string | null, printPerWorker: boolean) => void;
+  products: Product[];
+  onPrint: (filterWorkerId: string | null, printPerWorker: boolean, filteredOrders: OrderWithDetails[]) => void;
+  onExportCSV: (filteredOrders: OrderWithDetails[]) => void;
 }
 
 const PrintOrdersDialog: React.FC<PrintOrdersDialogProps> = ({
@@ -21,40 +26,92 @@ const PrintOrdersDialog: React.FC<PrintOrdersDialogProps> = ({
   onOpenChange,
   workers,
   orders,
+  products,
   onPrint,
+  onExportCSV,
 }) => {
   const [selectedWorkerFilter, setSelectedWorkerFilter] = useState<string>('all');
   const [printPerWorker, setPrintPerWorker] = useState(false);
+  const [deliveryDateFrom, setDeliveryDateFrom] = useState<string>('');
+  const [deliveryDateTo, setDeliveryDateTo] = useState<string>('');
 
-  // Get unique workers who have assigned orders
-  const workersWithOrders = workers.filter(worker => 
-    orders.some(order => order.assigned_worker_id === worker.id)
-  );
+  // Filter orders based on all criteria
+  const filteredOrders = useMemo(() => {
+    let result = [...orders];
 
-  // Count orders per worker
+    // Filter by delivery date range
+    if (deliveryDateFrom) {
+      result = result.filter(o => o.delivery_date && o.delivery_date >= deliveryDateFrom);
+    }
+    if (deliveryDateTo) {
+      result = result.filter(o => o.delivery_date && o.delivery_date <= deliveryDateTo);
+    }
+
+    // Filter by worker (only if not printing per worker)
+    if (!printPerWorker && selectedWorkerFilter !== 'all') {
+      if (selectedWorkerFilter === 'unassigned') {
+        result = result.filter(o => !o.assigned_worker_id);
+      } else {
+        result = result.filter(o => o.assigned_worker_id === selectedWorkerFilter);
+      }
+    }
+
+    return result;
+  }, [orders, deliveryDateFrom, deliveryDateTo, selectedWorkerFilter, printPerWorker]);
+
+  // Get unique workers who have assigned orders (from filtered orders)
+  const workersWithOrders = useMemo(() => {
+    return workers.filter(worker => 
+      filteredOrders.some(order => order.assigned_worker_id === worker.id)
+    );
+  }, [workers, filteredOrders]);
+
+  // Count orders per worker (from filtered orders)
   const getWorkerOrderCount = (workerId: string) => {
-    return orders.filter(o => o.assigned_worker_id === workerId).length;
+    return filteredOrders.filter(o => o.assigned_worker_id === workerId).length;
   };
 
-  // Count unassigned orders
-  const unassignedOrdersCount = orders.filter(o => !o.assigned_worker_id).length;
+  // Count unassigned orders (from filtered orders)
+  const unassignedOrdersCount = useMemo(() => {
+    return filteredOrders.filter(o => !o.assigned_worker_id).length;
+  }, [filteredOrders]);
 
   const handlePrint = () => {
     const filterWorkerId = selectedWorkerFilter === 'all' ? null : 
                           selectedWorkerFilter === 'unassigned' ? 'unassigned' : 
                           selectedWorkerFilter;
-    onPrint(filterWorkerId, printPerWorker);
+    onPrint(filterWorkerId, printPerWorker, filteredOrders);
     onOpenChange(false);
   };
 
-  // Get filtered orders count
-  const getFilteredOrdersCount = () => {
+  const handleExportCSV = () => {
+    onExportCSV(filteredOrders);
+  };
+
+  // Get filtered orders count for display
+  const getDisplayOrdersCount = () => {
     if (printPerWorker) {
-      return orders.filter(o => o.assigned_worker_id).length;
+      return filteredOrders.filter(o => o.assigned_worker_id).length;
     }
-    if (selectedWorkerFilter === 'all') return orders.length;
-    if (selectedWorkerFilter === 'unassigned') return unassignedOrdersCount;
-    return getWorkerOrderCount(selectedWorkerFilter);
+    return filteredOrders.length;
+  };
+
+  // Get date range display text
+  const getDateRangeText = () => {
+    if (!deliveryDateFrom && !deliveryDateTo) return null;
+    if (deliveryDateFrom && deliveryDateTo) {
+      return `${format(new Date(deliveryDateFrom), 'dd MMM', { locale: ar })} - ${format(new Date(deliveryDateTo), 'dd MMM', { locale: ar })}`;
+    }
+    if (deliveryDateFrom) {
+      return `من ${format(new Date(deliveryDateFrom), 'dd MMM yyyy', { locale: ar })}`;
+    }
+    return `حتى ${format(new Date(deliveryDateTo), 'dd MMM yyyy', { locale: ar })}`;
+  };
+
+  // Reset date filters
+  const resetDateFilters = () => {
+    setDeliveryDateFrom('');
+    setDeliveryDateTo('');
   };
 
   return (
@@ -63,101 +120,148 @@ const PrintOrdersDialog: React.FC<PrintOrdersDialogProps> = ({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Printer className="w-5 h-5" />
-            خيارات الطباعة
+            خيارات الطباعة والتصدير
           </DialogTitle>
         </DialogHeader>
 
-        <div className="space-y-6 py-4">
-          {/* Filter by Worker */}
-          <div className="space-y-3">
-            <Label className="flex items-center gap-2">
-              <UserCheck className="w-4 h-4" />
-              تصفية حسب عامل التوصيل
-            </Label>
-            <Select 
-              value={selectedWorkerFilter} 
-              onValueChange={setSelectedWorkerFilter}
-              disabled={printPerWorker}
-            >
-              <SelectTrigger>
-                <SelectValue placeholder="اختر العامل" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">
-                  <span className="flex items-center gap-2">
-                    <Users className="w-4 h-4" />
-                    جميع الطلبات ({orders.length})
-                  </span>
-                </SelectItem>
-                <SelectItem value="unassigned">
-                  <span className="flex items-center gap-2 text-orange-600">
-                    بدون عامل ({unassignedOrdersCount})
-                  </span>
-                </SelectItem>
-                {workersWithOrders.map((worker) => (
-                  <SelectItem key={worker.id} value={worker.id}>
+        <ScrollArea className="max-h-[70vh]">
+          <div className="space-y-5 py-4 px-1">
+            {/* Filter by Delivery Date */}
+            <div className="space-y-3">
+              <Label className="flex items-center gap-2">
+                <Calendar className="w-4 h-4" />
+                تصفية حسب تاريخ التوصيل
+              </Label>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <Label className="text-xs text-muted-foreground">من</Label>
+                  <Input
+                    type="date"
+                    value={deliveryDateFrom}
+                    onChange={(e) => setDeliveryDateFrom(e.target.value)}
+                    className="text-sm"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs text-muted-foreground">إلى</Label>
+                  <Input
+                    type="date"
+                    value={deliveryDateTo}
+                    onChange={(e) => setDeliveryDateTo(e.target.value)}
+                    className="text-sm"
+                  />
+                </div>
+              </div>
+              {(deliveryDateFrom || deliveryDateTo) && (
+                <div className="flex items-center justify-between text-sm">
+                  <span className="text-muted-foreground">{getDateRangeText()}</span>
+                  <Button variant="ghost" size="sm" onClick={resetDateFilters}>
+                    إلغاء الفلتر
+                  </Button>
+                </div>
+              )}
+            </div>
+
+            {/* Filter by Worker */}
+            <div className="space-y-3">
+              <Label className="flex items-center gap-2">
+                <UserCheck className="w-4 h-4" />
+                تصفية حسب عامل التوصيل
+              </Label>
+              <Select 
+                value={selectedWorkerFilter} 
+                onValueChange={setSelectedWorkerFilter}
+                disabled={printPerWorker}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="اختر العامل" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">
                     <span className="flex items-center gap-2">
-                      {worker.full_name} ({getWorkerOrderCount(worker.id)})
+                      <Users className="w-4 h-4" />
+                      جميع الطلبات ({filteredOrders.length})
                     </span>
                   </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          {/* Print Per Worker Option */}
-          <div className="flex items-center space-x-2 space-x-reverse bg-muted/50 p-4 rounded-lg">
-            <Checkbox
-              id="printPerWorker"
-              checked={printPerWorker}
-              onCheckedChange={(checked) => {
-                setPrintPerWorker(checked as boolean);
-                if (checked) {
-                  setSelectedWorkerFilter('all');
-                }
-              }}
-            />
-            <Label htmlFor="printPerWorker" className="flex-1 cursor-pointer">
-              <div className="font-medium">طباعة قائمة منفصلة لكل عامل</div>
-              <p className="text-sm text-muted-foreground mt-1">
-                سيتم طباعة صفحة منفصلة لكل عامل توصيل تحتوي على طلباته فقط
-              </p>
-            </Label>
-          </div>
-
-          {/* Workers with orders summary */}
-          {printPerWorker && workersWithOrders.length > 0 && (
-            <div className="bg-blue-50 dark:bg-blue-950/30 p-4 rounded-lg">
-              <p className="text-sm font-medium mb-2">سيتم طباعة {workersWithOrders.length} صفحات:</p>
-              <ScrollArea className="max-h-32">
-                <ul className="text-sm space-y-1">
+                  <SelectItem value="unassigned">
+                    <span className="flex items-center gap-2 text-orange-600">
+                      بدون عامل ({unassignedOrdersCount})
+                    </span>
+                  </SelectItem>
                   {workersWithOrders.map((worker) => (
-                    <li key={worker.id} className="flex items-center justify-between">
-                      <span>{worker.full_name}</span>
-                      <span className="text-muted-foreground">{getWorkerOrderCount(worker.id)} طلبات</span>
-                    </li>
+                    <SelectItem key={worker.id} value={worker.id}>
+                      <span className="flex items-center gap-2">
+                        {worker.full_name} ({getWorkerOrderCount(worker.id)})
+                      </span>
+                    </SelectItem>
                   ))}
-                </ul>
-              </ScrollArea>
+                </SelectContent>
+              </Select>
             </div>
-          )}
 
-          {/* Summary */}
-          <div className="bg-primary/10 p-4 rounded-lg text-center">
-            <p className="text-lg font-bold">{getFilteredOrdersCount()}</p>
-            <p className="text-sm text-muted-foreground">طلبات سيتم طباعتها</p>
+            {/* Print Per Worker Option */}
+            <div className="flex items-center space-x-2 space-x-reverse bg-muted/50 p-4 rounded-lg">
+              <Checkbox
+                id="printPerWorker"
+                checked={printPerWorker}
+                onCheckedChange={(checked) => {
+                  setPrintPerWorker(checked as boolean);
+                  if (checked) {
+                    setSelectedWorkerFilter('all');
+                  }
+                }}
+              />
+              <Label htmlFor="printPerWorker" className="flex-1 cursor-pointer">
+                <div className="font-medium">طباعة قائمة منفصلة لكل عامل</div>
+                <p className="text-sm text-muted-foreground mt-1">
+                  سيتم طباعة صفحة منفصلة لكل عامل توصيل تحتوي على طلباته فقط
+                </p>
+              </Label>
+            </div>
+
+            {/* Workers with orders summary */}
+            {printPerWorker && workersWithOrders.length > 0 && (
+              <div className="bg-accent/50 p-4 rounded-lg">
+                <p className="text-sm font-medium mb-2">سيتم طباعة {workersWithOrders.length} صفحات:</p>
+                <ScrollArea className="max-h-32">
+                  <ul className="text-sm space-y-1">
+                    {workersWithOrders.map((worker) => (
+                      <li key={worker.id} className="flex items-center justify-between">
+                        <span>{worker.full_name}</span>
+                        <span className="text-muted-foreground">{getWorkerOrderCount(worker.id)} طلبات</span>
+                      </li>
+                    ))}
+                  </ul>
+                </ScrollArea>
+              </div>
+            )}
+
+            {/* Summary */}
+            <div className="bg-primary/10 p-4 rounded-lg text-center">
+              <p className="text-lg font-bold">{getDisplayOrdersCount()}</p>
+              <p className="text-sm text-muted-foreground">طلبات سيتم طباعتها/تصديرها</p>
+            </div>
+
+            {/* Action Buttons */}
+            <div className="grid grid-cols-2 gap-3">
+              <Button 
+                onClick={handlePrint} 
+                disabled={getDisplayOrdersCount() === 0}
+              >
+                <Printer className="w-4 h-4 ml-2" />
+                طباعة
+              </Button>
+              <Button 
+                variant="outline"
+                onClick={handleExportCSV}
+                disabled={filteredOrders.length === 0}
+              >
+                <Download className="w-4 h-4 ml-2" />
+                تصدير CSV
+              </Button>
+            </div>
           </div>
-
-          {/* Print Button */}
-          <Button 
-            onClick={handlePrint} 
-            className="w-full"
-            disabled={getFilteredOrdersCount() === 0}
-          >
-            <Printer className="w-4 h-4 ml-2" />
-            طباعة
-          </Button>
-        </div>
+        </ScrollArea>
       </DialogContent>
     </Dialog>
   );
