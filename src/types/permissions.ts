@@ -52,4 +52,14 @@ export const RESOURCE_NAMES: Record<string, string> = {
   orders: 'الطلبيات',
   supervision: 'الإشراف',
   all: 'الكل',
+  activity_logs: 'سجل الأحداث',
+};
+
+// System roles vs Functional roles
+export const SYSTEM_ROLE_CODES = ['admin', 'branch_admin', 'supervisor', 'worker'];
+export const FUNCTIONAL_ROLE_CODES = ['sales_rep', 'delivery_rep', 'warehouse_manager'];
+
+export const ROLE_TYPE_LABELS: Record<string, string> = {
+  system: 'أدوار النظام',
+  functional: 'الأدوار الوظيفية',
 };
