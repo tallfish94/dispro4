@@ -115,6 +115,8 @@ const Customers: React.FC = () => {
         wilaya: wilaya,
         branch_id: finalBranchId,
         created_by: workerId,
+        latitude: latitude,
+        longitude: longitude,
       });
 
       if (error) throw error;
@@ -252,7 +254,7 @@ const Customers: React.FC = () => {
               {t('customers.add')}
             </Button>
           </DialogTrigger>
-          <DialogContent className="max-w-sm" dir="rtl">
+          <DialogContent className="max-w-sm max-h-[90vh] overflow-y-auto" dir="rtl">
             <DialogHeader>
               <DialogTitle>{t('customers.add_new')}</DialogTitle>
             </DialogHeader>
@@ -312,6 +314,44 @@ const Customers: React.FC = () => {
                   className="text-right"
                 />
               </div>
+              
+              {/* Location Map Section - GPS Feature */}
+              <Collapsible open={showMap} onOpenChange={setShowMap}>
+                <CollapsibleTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="w-full justify-between border-primary/30 hover:bg-primary/5"
+                  >
+                    <span className="flex items-center gap-2">
+                      <Navigation className="w-4 h-4 text-primary" />
+                      <span>تحديد الموقع على الخريطة (GPS)</span>
+                      {latitude && longitude && (
+                        <span className="text-xs bg-primary text-primary-foreground px-1.5 py-0.5 rounded">✓</span>
+                      )}
+                    </span>
+                    {showMap ? (
+                      <ChevronUp className="w-4 h-4" />
+                    ) : (
+                      <ChevronDown className="w-4 h-4" />
+                    )}
+                  </Button>
+                </CollapsibleTrigger>
+                <CollapsibleContent className="pt-3">
+                  <Suspense fallback={
+                    <div className="h-64 flex items-center justify-center bg-muted rounded-lg">
+                      <Loader2 className="w-6 h-6 animate-spin text-primary" />
+                    </div>
+                  }>
+                    <LocationPicker
+                      latitude={latitude}
+                      longitude={longitude}
+                      onLocationChange={handleLocationChange}
+                    />
+                  </Suspense>
+                </CollapsibleContent>
+              </Collapsible>
+              
               <Button type="submit" className="w-full" disabled={isSaving}>
                 {isSaving ? (
                   <>
