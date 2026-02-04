@@ -16,6 +16,7 @@ import { toast } from 'sonner';
 import { ALGERIAN_WILAYAS, DEFAULT_WILAYA } from '@/data/algerianWilayas';
 import LazyLocationPicker from '@/components/map/LazyLocationPicker';
 import AddCustomerDialog from '@/components/promo/AddCustomerDialog';
+import LazyCustomersMapView from '@/components/map/LazyCustomersMapView';
 
 const Customers: React.FC = () => {
   const { workerId, activeBranch, role } = useAuth();
@@ -226,6 +227,12 @@ const Customers: React.FC = () => {
           </div>
         </CardContent>
       </Card>
+
+      {/* Customers Map */}
+      <LazyCustomersMapView 
+        customers={filteredByBranch}
+        onCustomerClick={(customer) => openEditDialog(customer)}
+      />
 
       {/* Search */}
       <div className="relative">
