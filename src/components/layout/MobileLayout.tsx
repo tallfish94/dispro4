@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Home, Users, Package, BarChart3, Settings, LogOut, FileSpreadsheet, UserCheck, Building2, MoreHorizontal, X } from 'lucide-react';
+import { Home, Users, Package, BarChart3, Settings, LogOut, FileSpreadsheet, UserCheck, Building2, MoreHorizontal, ChevronDown } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { cn } from '@/lib/utils';
@@ -11,13 +11,14 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import BranchSelectionDialog from '@/components/auth/BranchSelectionDialog';
 
 interface MobileLayoutProps {
   children: React.ReactNode;
 }
 
 const MobileLayout: React.FC<MobileLayoutProps> = ({ children }) => {
-  const { role, user, logout } = useAuth();
+  const { role, user, logout, activeBranch, switchBranch, showBranchSelection, selectBranch } = useAuth();
   const { t, dir } = useLanguage();
   const location = useLocation();
 
@@ -62,13 +63,30 @@ const MobileLayout: React.FC<MobileLayoutProps> = ({ children }) => {
               </p>
             </div>
           </div>
-          <button
-            onClick={logout}
-            className="p-2 rounded-lg hover:bg-accent transition-colors"
-            aria-label={t('auth.logout')}
-          >
-            <LogOut className="w-5 h-5" />
-          </button>
+          
+          <div className="flex items-center gap-2">
+            {/* Branch Selector for Admin */}
+            {role === 'admin' && (
+              <button
+                onClick={switchBranch}
+                className="flex items-center gap-1 px-3 py-2 rounded-lg bg-primary/10 hover:bg-primary/20 transition-colors text-sm"
+              >
+                <Building2 className="w-4 h-4" />
+                <span className="max-w-20 truncate">
+                  {activeBranch ? activeBranch.name : 'الكل'}
+                </span>
+                <ChevronDown className="w-3 h-3" />
+              </button>
+            )}
+            
+            <button
+              onClick={logout}
+              className="p-2 rounded-lg hover:bg-accent transition-colors"
+              aria-label={t('auth.logout')}
+            >
+              <LogOut className="w-5 h-5" />
+            </button>
+          </div>
         </div>
       </header>
 
@@ -138,6 +156,12 @@ const MobileLayout: React.FC<MobileLayoutProps> = ({ children }) => {
           )}
         </div>
       </nav>
+
+      {/* Branch Selection Dialog */}
+      <BranchSelectionDialog
+        open={showBranchSelection}
+        onSelectBranch={selectBranch}
+      />
     </div>
   );
 };
