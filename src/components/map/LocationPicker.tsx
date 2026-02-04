@@ -231,27 +231,24 @@ const LocationPicker: React.FC<LocationPickerProps> = ({
               )}
             </div>
           </div>
-          {addressToSearch && (
-            <Button
-              type="button"
-              variant="default"
-              size="icon"
-              onClick={() => {
-                if (addressToSearch.trim()) {
-                  setSearchQuery(addressToSearch.trim());
-                  handleSearch(addressToSearch.trim());
-                }
-              }}
-              disabled={!addressToSearch.trim() || isSearching}
-              title="البحث عن العنوان"
-            >
-              {isSearching ? (
-                <Loader2 className="w-4 h-4 animate-spin" />
-              ) : (
-                <Search className="w-4 h-4" />
-              )}
-            </Button>
-          )}
+          <Button
+            type="button"
+            variant="default"
+            size="icon"
+            onClick={() => {
+              if (searchQuery.trim()) {
+                handleSearch(searchQuery.trim());
+              }
+            }}
+            disabled={!searchQuery.trim() || isSearching}
+            title="البحث عن العنوان"
+          >
+            {isSearching ? (
+              <Loader2 className="w-4 h-4 animate-spin" />
+            ) : (
+              <Search className="w-4 h-4" />
+            )}
+          </Button>
           <Button
             type="button"
             variant="outline"
