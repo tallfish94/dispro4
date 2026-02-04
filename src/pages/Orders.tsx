@@ -21,6 +21,8 @@ import { useMyOrders, useCreateOrder, useOrderItems, useAssignOrder, useDeleteOr
 import { format } from 'date-fns';
 import { ar } from 'date-fns/locale';
 import ProductQuantityDialog from '@/components/orders/ProductQuantityDialog';
+import DeliveryWorkerSelect from '@/components/orders/DeliveryWorkerSelect';
+import PermissionGate from '@/components/auth/PermissionGate';
 
 const STATUS_CONFIG = {
   pending: { label: 'قيد الانتظار', color: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400', icon: Clock },
@@ -35,7 +37,7 @@ const PAYMENT_TYPE_CONFIG = {
   without_invoice: { label: 'بدون فاتورة', icon: ReceiptText, color: 'bg-orange-100 text-orange-800 dark:bg-orange-900/30 dark:text-orange-400' },
 };
 
-const Orders: React.FC = () => {
+const OrdersContent: React.FC = () => {
   const { t } = useLanguage();
   const { workerId, activeBranch } = useAuth();
   
@@ -56,12 +58,17 @@ const Orders: React.FC = () => {
   const [deliveryDate, setDeliveryDate] = useState('');
   const [paymentType, setPaymentType] = useState<PaymentType>('with_invoice');
   const [selectedWorker, setSelectedWorker] = useState<string>('');
+  const [selectedDeliveryWorker, setSelectedDeliveryWorker] = useState<string>('');
   
   const { data: orders, isLoading } = useMyOrders();
   const { data: selectedOrderItems } = useOrderItems(selectedOrderId);
   const createOrder = useCreateOrder();
   const assignOrder = useAssignOrder();
   const deleteOrder = useDeleteOrder();
+
+  // Get selected customer's branch
+  const selectedCustomerData = customers.find(c => c.id === selectedCustomer);
+  const customerBranchId = selectedCustomerData?.branch_id || null;
 
   useEffect(() => {
     fetchData();
@@ -130,6 +137,7 @@ const Orders: React.FC = () => {
         notes: notes || undefined,
         deliveryDate: deliveryDate || undefined,
         paymentType,
+        assignedWorkerId: selectedDeliveryWorker && selectedDeliveryWorker !== 'none' ? selectedDeliveryWorker : undefined,
       });
       
       toast.success('تم إنشاء الطلبية بنجاح');
@@ -171,6 +179,7 @@ const Orders: React.FC = () => {
     setNotes('');
     setDeliveryDate('');
     setPaymentType('with_invoice');
+    setSelectedDeliveryWorker('');
   };
 
   const getProductName = (productId: string) => {
@@ -304,6 +313,13 @@ const Orders: React.FC = () => {
                     </div>
                   </div>
                 )}
+
+                {/* Delivery Worker Selection */}
+                <DeliveryWorkerSelect
+                  customerBranchId={customerBranchId}
+                  value={selectedDeliveryWorker}
+                  onChange={setSelectedDeliveryWorker}
+                />
 
                 {/* Delivery Date */}
                 <div className="space-y-2">
@@ -523,6 +539,17 @@ const Orders: React.FC = () => {
         onConfirm={handleAddProductWithQuantity}
       />
     </div>
+  );
+};
+
+const Orders: React.FC = () => {
+  return (
+    <PermissionGate 
+      requiredPermissions={['page_orders', 'view_orders', 'create_orders']}
+      redirectTo="/"
+    >
+      <OrdersContent />
+    </PermissionGate>
   );
 };
 

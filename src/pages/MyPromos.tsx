@@ -18,8 +18,9 @@ import { useLogActivity, useMyActivityLogs } from '@/hooks/useActivityLogs';
 import { ACTION_TYPES, ENTITY_TYPES } from '@/types/activityLog';
 import { Badge } from '@/components/ui/badge';
 import { ScrollArea } from '@/components/ui/scroll-area';
+import PermissionGate from '@/components/auth/PermissionGate';
 
-const MyPromos: React.FC = () => {
+const MyPromosContent: React.FC = () => {
   const { workerId, activeBranch } = useAuth();
   const [promos, setPromos] = useState<PromoWithDetails[]>([]);
   const [customers, setCustomers] = useState<Customer[]>([]);
@@ -404,6 +405,17 @@ const MyPromos: React.FC = () => {
         </DialogContent>
       </Dialog>
     </div>
+  );
+};
+
+const MyPromos: React.FC = () => {
+  return (
+    <PermissionGate 
+      requiredPermissions={['page_my_promos', 'view_promos', 'create_promos']}
+      redirectTo="/"
+    >
+      <MyPromosContent />
+    </PermissionGate>
   );
 };
 

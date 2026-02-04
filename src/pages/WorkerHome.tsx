@@ -6,14 +6,15 @@ import { useWorkerPermissions } from '@/hooks/usePermissions';
 import ProductGrid from '@/components/promo/ProductGrid';
 import AddPromoDialog from '@/components/promo/AddPromoDialog';
 import { toast } from 'sonner';
-import { ShoppingCart, Gift } from 'lucide-react';
+import { ShoppingCart, Gift, Loader2 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
+import { Skeleton } from '@/components/ui/skeleton';
 
 const WorkerHome: React.FC = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
-  const { data: permissions = [] } = useWorkerPermissions();
+  const { data: permissions = [], isLoading: permissionsLoading } = useWorkerPermissions();
   const [products, setProducts] = useState<Product[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
@@ -28,12 +29,12 @@ const WorkerHome: React.FC = () => {
   );
 
   useEffect(() => {
-    if (hasPromoAccess) {
+    if (!permissionsLoading && hasPromoAccess) {
       fetchProducts();
-    } else {
+    } else if (!permissionsLoading) {
       setIsLoading(false);
     }
-  }, [hasPromoAccess]);
+  }, [hasPromoAccess, permissionsLoading]);
 
   const fetchProducts = async () => {
     try {
@@ -60,6 +61,7 @@ const WorkerHome: React.FC = () => {
 
   // Determine welcome message based on permissions
   const getWelcomeMessage = () => {
+    if (permissionsLoading) return 'جاري التحميل...';
     if (hasPromoAccess) {
       return 'اختر المنتج لتسجيل برومو جديد';
     }
@@ -68,6 +70,30 @@ const WorkerHome: React.FC = () => {
     }
     return 'مرحباً بك في النظام';
   };
+
+  // Loading skeleton for permissions
+  if (permissionsLoading) {
+    return (
+      <div className="pb-4">
+        {/* Welcome Section */}
+        <div className="bg-gradient-to-l from-primary to-primary/80 text-primary-foreground p-6">
+          <h2 className="text-xl font-bold mb-1">مرحباً {user?.full_name} 👋</h2>
+          <p className="text-primary-foreground/80 text-sm">جاري تحميل الصلاحيات...</p>
+        </div>
+
+        {/* Loading Skeleton */}
+        <div className="p-4 space-y-4">
+          <div className="flex items-center justify-center py-8">
+            <Loader2 className="w-8 h-8 animate-spin text-primary" />
+          </div>
+          <div className="grid grid-cols-1 gap-3">
+            <Skeleton className="h-24 rounded-xl" />
+            <Skeleton className="h-24 rounded-xl" />
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="pb-4">
