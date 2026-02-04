@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { Home, Users, Package, BarChart3, Settings, FileSpreadsheet, UserCheck, Building2, Shield, ShoppingCart, Truck, Activity } from 'lucide-react';
+import { Home, Users, Package, BarChart3, Settings, FileSpreadsheet, UserCheck, Building2, Shield, ShoppingCart, Truck, Activity, Store } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useWorkerPermissions } from '@/hooks/usePermissions';
 import { useLanguage } from '@/contexts/LanguageContext';
@@ -34,6 +34,7 @@ export const useNavigation = () => {
         more: [
           { path: '/orders', icon: ShoppingCart, label: 'الطلبيات' },
           { path: '/activity-logs', icon: Activity, label: 'سجل الأحداث' },
+          { path: '/nearby-stores', icon: Store, label: 'البحث عن المحلات' },
           { path: '/branches', icon: Building2, label: t('nav.branches') },
           { path: '/customers', icon: UserCheck, label: t('nav.customers') },
           { path: '/workers', icon: Users, label: t('nav.workers') },
@@ -53,7 +54,9 @@ export const useNavigation = () => {
           { path: '/stats', icon: BarChart3, label: t('nav.stats') },
           { path: '/orders', icon: ShoppingCart, label: 'الطلبيات' },
         ],
-        more: [],
+        more: [
+          { path: '/nearby-stores', icon: Store, label: 'البحث عن المحلات' },
+        ],
       };
     }
 
@@ -68,6 +71,7 @@ export const useNavigation = () => {
         more: [
           { path: '/orders', icon: ShoppingCart, label: 'الطلبيات' },
           { path: '/activity-logs', icon: Activity, label: 'سجل الأحداث' },
+          { path: '/nearby-stores', icon: Store, label: 'البحث عن المحلات' },
           { path: '/branches', icon: Building2, label: t('nav.branches') },
           { path: '/customers', icon: UserCheck, label: t('nav.customers') },
           { path: '/workers', icon: Users, label: t('nav.workers') },

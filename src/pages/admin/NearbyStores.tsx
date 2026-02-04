@@ -1,0 +1,411 @@
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { Card, CardContent } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Badge } from '@/components/ui/badge';
+import { 
+  Search, MapPin, Loader2, Store, Phone, Navigation, 
+  Building2, ShoppingCart, RefreshCw, ExternalLink 
+} from 'lucide-react';
+import { toast } from 'sonner';
+import { useLanguage } from '@/contexts/LanguageContext';
+import 'leaflet/dist/leaflet.css';
+import L from 'leaflet';
+
+// Fix for default marker icon
+delete (L.Icon.Default.prototype as any)._getIconUrl;
+L.Icon.Default.mergeOptions({
+  iconRetinaUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-icon-2x.png',
+  iconUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-icon.png',
+  shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-shadow.png',
+});
+
+// Custom store icon
+const storeIcon = L.divIcon({
+  html: `<div style="background-color: #DC2626; border-radius: 50%; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; border: 3px solid white; box-shadow: 0 2px 5px rgba(0,0,0,0.3);">
+    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="m2 7 4.41-4.41A2 2 0 0 1 7.83 2h8.34a2 2 0 0 1 1.42.59L22 7"/>
+      <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/>
+      <path d="M15 22v-4a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v4"/>
+      <path d="M2 7h20"/>
+      <path d="M22 7v3a2 2 0 0 1-2 2v0a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 16 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 12 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 8 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 4 12v0a2 2 0 0 1-2-2V7"/>
+    </svg>
+  </div>`,
+  className: 'store-marker',
+  iconSize: [32, 32],
+  iconAnchor: [16, 32],
+});
+
+interface NearbyStore {
+  id: number;
+  name: string;
+  address: string;
+  phone?: string;
+  lat: number;
+  lon: number;
+  type: string;
+}
+
+interface SearchLocation {
+  lat: number;
+  lon: number;
+  display_name: string;
+}
+
+const NearbyStores: React.FC = () => {
+  const { t } = useLanguage();
+  const [searchQuery, setSearchQuery] = useState('');
+  const [searchResults, setSearchResults] = useState<SearchLocation[]>([]);
+  const [isSearching, setIsSearching] = useState(false);
+  const [showResults, setShowResults] = useState(false);
+  const [selectedLocation, setSelectedLocation] = useState<SearchLocation | null>(null);
+  const [stores, setStores] = useState<NearbyStore[]>([]);
+  const [isLoadingStores, setIsLoadingStores] = useState(false);
+  const [mapReady, setMapReady] = useState(false);
+  
+  const mapContainerRef = useRef<HTMLDivElement>(null);
+  const mapRef = useRef<L.Map | null>(null);
+  const markersRef = useRef<L.Marker[]>([]);
+  const searchTimeoutRef = useRef<NodeJS.Timeout>();
+
+  // Initialize map
+  useEffect(() => {
+    if (!mapContainerRef.current || mapRef.current) return;
+
+    const map = L.map(mapContainerRef.current, {
+      center: [28.0339, 1.6596], // Algeria center
+      zoom: 5,
+      scrollWheelZoom: true,
+    });
+
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+    }).addTo(map);
+
+    mapRef.current = map;
+    setMapReady(true);
+
+    return () => {
+      map.remove();
+      mapRef.current = null;
+    };
+  }, []);
+
+  // Search for location
+  const handleSearch = async (query: string) => {
+    if (query.length < 3) {
+      setSearchResults([]);
+      setShowResults(false);
+      return;
+    }
+
+    setIsSearching(true);
+    try {
+      const response = await fetch(
+        `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query)}&countrycodes=dz&limit=5&accept-language=ar`
+      );
+      const data: SearchLocation[] = await response.json();
+      setSearchResults(data.map(item => ({
+        lat: parseFloat(item.lat as any),
+        lon: parseFloat(item.lon as any),
+        display_name: item.display_name
+      })));
+      setShowResults(true);
+    } catch (error) {
+      console.error('Search error:', error);
+      toast.error('حدث خطأ في البحث');
+    } finally {
+      setIsSearching(false);
+    }
+  };
+
+  const handleSearchInputChange = (value: string) => {
+    setSearchQuery(value);
+    
+    if (searchTimeoutRef.current) {
+      clearTimeout(searchTimeoutRef.current);
+    }
+    
+    searchTimeoutRef.current = setTimeout(() => {
+      handleSearch(value);
+    }, 500);
+  };
+
+  // Search for nearby stores using Overpass API
+  const searchNearbyStores = useCallback(async (lat: number, lon: number) => {
+    setIsLoadingStores(true);
+    setStores([]);
+
+    // Clear existing markers
+    markersRef.current.forEach(marker => marker.remove());
+    markersRef.current = [];
+
+    try {
+      // Overpass API query for shops (supermarket, convenience, grocery)
+      const radius = 2000; // 2km radius
+      const query = `
+        [out:json][timeout:25];
+        (
+          node["shop"="supermarket"](around:${radius},${lat},${lon});
+          node["shop"="convenience"](around:${radius},${lat},${lon});
+          node["shop"="grocery"](around:${radius},${lat},${lon});
+          node["shop"="general"](around:${radius},${lat},${lon});
+          node["amenity"="marketplace"](around:${radius},${lat},${lon});
+          way["shop"="supermarket"](around:${radius},${lat},${lon});
+          way["shop"="convenience"](around:${radius},${lat},${lon});
+          way["shop"="grocery"](around:${radius},${lat},${lon});
+        );
+        out body center;
+      `;
+
+      const response = await fetch('https://overpass-api.de/api/interpreter', {
+        method: 'POST',
+        body: `data=${encodeURIComponent(query)}`,
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded',
+        },
+      });
+
+      const data = await response.json();
+      
+      const storesList: NearbyStore[] = data.elements.map((element: any) => {
+        const storeLat = element.lat || element.center?.lat;
+        const storeLon = element.lon || element.center?.lon;
+        
+        // Build address from available tags
+        const addressParts = [];
+        if (element.tags?.['addr:street']) addressParts.push(element.tags['addr:street']);
+        if (element.tags?.['addr:city']) addressParts.push(element.tags['addr:city']);
+        if (element.tags?.['addr:district']) addressParts.push(element.tags['addr:district']);
+        if (element.tags?.['addr:full']) addressParts.push(element.tags['addr:full']);
+        
+        const address = addressParts.length > 0 
+          ? addressParts.join(' - ') 
+          : (element.tags?.['addr:housenumber'] ? `رقم ${element.tags['addr:housenumber']}` : 'العنوان غير متوفر');
+
+        // Determine store type
+        let type = 'محل';
+        if (element.tags?.shop === 'supermarket') type = 'سوبرماركت';
+        else if (element.tags?.shop === 'convenience') type = 'بقالة';
+        else if (element.tags?.shop === 'grocery') type = 'محل مواد غذائية';
+        else if (element.tags?.amenity === 'marketplace') type = 'سوق';
+
+        return {
+          id: element.id,
+          name: element.tags?.name || element.tags?.['name:ar'] || type,
+          address,
+          phone: element.tags?.phone || element.tags?.['contact:phone'],
+          lat: storeLat,
+          lon: storeLon,
+          type,
+        };
+      }).filter((store: NearbyStore) => store.lat && store.lon);
+
+      setStores(storesList);
+
+      // Add markers to map
+      if (mapRef.current) {
+        storesList.forEach((store) => {
+          const marker = L.marker([store.lat, store.lon], { icon: storeIcon })
+            .addTo(mapRef.current!)
+            .bindPopup(`
+              <div class="text-right" dir="rtl">
+                <strong>${store.name}</strong><br/>
+                <span class="text-sm">${store.type}</span><br/>
+                ${store.address !== 'العنوان غير متوفر' ? `<span class="text-xs">${store.address}</span><br/>` : ''}
+                ${store.phone ? `<span class="text-xs">📞 ${store.phone}</span>` : ''}
+              </div>
+            `);
+          markersRef.current.push(marker);
+        });
+      }
+
+      if (storesList.length === 0) {
+        toast.info('لم يتم العثور على محلات في هذه المنطقة');
+      } else {
+        toast.success(`تم العثور على ${storesList.length} محل`);
+      }
+    } catch (error) {
+      console.error('Error fetching stores:', error);
+      toast.error('حدث خطأ في جلب المحلات');
+    } finally {
+      setIsLoadingStores(false);
+    }
+  }, []);
+
+  const handleLocationSelect = (location: SearchLocation) => {
+    setSelectedLocation(location);
+    setSearchQuery(location.display_name);
+    setShowResults(false);
+
+    if (mapRef.current) {
+      // Add location marker
+      const locationMarker = L.marker([location.lat, location.lon])
+        .addTo(mapRef.current)
+        .bindPopup(`<div class="text-right" dir="rtl"><strong>الموقع المحدد</strong></div>`)
+        .openPopup();
+      markersRef.current.push(locationMarker);
+      
+      mapRef.current.flyTo([location.lat, location.lon], 14, { duration: 1 });
+    }
+
+    // Search for nearby stores
+    searchNearbyStores(location.lat, location.lon);
+  };
+
+  const openInGoogleMaps = (store: NearbyStore) => {
+    const url = `https://www.google.com/maps/dir/?api=1&destination=${store.lat},${store.lon}`;
+    window.open(url, '_blank');
+  };
+
+  return (
+    <div className="p-4 space-y-4">
+      {/* Header */}
+      <div className="flex items-center gap-3">
+        <div className="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center">
+          <Store className="w-5 h-5 text-primary" />
+        </div>
+        <div>
+          <h2 className="text-xl font-bold">البحث عن المحلات</h2>
+          <p className="text-sm text-muted-foreground">ابحث عن محلات المواد الغذائية والسوبرماركت</p>
+        </div>
+      </div>
+
+      {/* Search Input */}
+      <div className="relative">
+        <div className="flex gap-2">
+          <div className="relative flex-1">
+            <Input
+              value={searchQuery}
+              onChange={(e) => handleSearchInputChange(e.target.value)}
+              placeholder="أدخل العنوان أو المنطقة للبحث..."
+              className="pe-10 text-right"
+              dir="rtl"
+            />
+            <div className="absolute start-3 top-1/2 -translate-y-1/2">
+              {isSearching ? (
+                <Loader2 className="w-4 h-4 animate-spin text-muted-foreground" />
+              ) : (
+                <Search className="w-4 h-4 text-muted-foreground" />
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* Search Results Dropdown */}
+        {showResults && searchResults.length > 0 && (
+          <div className="absolute z-50 w-full mt-1 bg-popover border rounded-lg shadow-lg max-h-48 overflow-y-auto">
+            {searchResults.map((result, index) => (
+              <button
+                key={index}
+                type="button"
+                className="w-full px-3 py-2 text-right text-sm hover:bg-accent transition-colors border-b last:border-0"
+                onClick={() => handleLocationSelect(result)}
+              >
+                <div className="flex items-start gap-2">
+                  <MapPin className="w-4 h-4 text-primary mt-0.5 shrink-0" />
+                  <span className="line-clamp-2">{result.display_name}</span>
+                </div>
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Map */}
+      <div className="relative h-64 rounded-lg overflow-hidden border">
+        <div ref={mapContainerRef} className="h-full w-full" />
+        
+        {isLoadingStores && (
+          <div className="absolute inset-0 flex items-center justify-center bg-background/70 z-[1000]">
+            <div className="flex items-center gap-2 bg-background px-4 py-2 rounded-lg shadow">
+              <Loader2 className="w-5 h-5 animate-spin text-primary" />
+              <span>جاري البحث عن المحلات...</span>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Results Stats */}
+      {selectedLocation && (
+        <div className="flex items-center justify-between">
+          <Badge variant="secondary" className="gap-1">
+            <ShoppingCart className="w-3 h-3" />
+            {stores.length} محل
+          </Badge>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => searchNearbyStores(selectedLocation.lat, selectedLocation.lon)}
+            disabled={isLoadingStores}
+          >
+            <RefreshCw className={`w-4 h-4 ml-1 ${isLoadingStores ? 'animate-spin' : ''}`} />
+            تحديث
+          </Button>
+        </div>
+      )}
+
+      {/* Stores List */}
+      <div className="space-y-3">
+        {stores.map((store) => (
+          <Card key={store.id} className="overflow-hidden">
+            <CardContent className="p-4">
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex items-start gap-3 flex-1">
+                  <div className="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">
+                    <Store className="w-5 h-5 text-primary" />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <h3 className="font-bold">{store.name}</h3>
+                      <Badge variant="outline" className="text-xs">
+                        {store.type}
+                      </Badge>
+                    </div>
+                    <div className="flex items-start gap-1 text-sm text-muted-foreground mt-1">
+                      <MapPin className="w-3 h-3 mt-0.5 shrink-0" />
+                      <span className="line-clamp-2">{store.address}</span>
+                    </div>
+                    {store.phone && (
+                      <div className="flex items-center gap-1 text-sm text-muted-foreground mt-1">
+                        <Phone className="w-3 h-3" />
+                        <a href={`tel:${store.phone}`} className="hover:text-primary" dir="ltr">
+                          {store.phone}
+                        </a>
+                      </div>
+                    )}
+                  </div>
+                </div>
+                <Button
+                  variant="outline"
+                  size="icon"
+                  onClick={() => openInGoogleMaps(store)}
+                  title="فتح في خرائط جوجل"
+                >
+                  <Navigation className="w-4 h-4" />
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        ))}
+
+        {selectedLocation && stores.length === 0 && !isLoadingStores && (
+          <div className="text-center py-12 text-muted-foreground">
+            <Building2 className="w-12 h-12 mx-auto mb-3 opacity-50" />
+            <p>لم يتم العثور على محلات في هذه المنطقة</p>
+            <p className="text-sm mt-1">جرب البحث في منطقة أخرى</p>
+          </div>
+        )}
+
+        {!selectedLocation && (
+          <div className="text-center py-12 text-muted-foreground">
+            <Search className="w-12 h-12 mx-auto mb-3 opacity-50" />
+            <p>ابحث عن منطقة للعثور على المحلات القريبة</p>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
+
+export default NearbyStores;
