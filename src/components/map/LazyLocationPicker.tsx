@@ -5,6 +5,7 @@ interface LazyLocationPickerProps {
   latitude?: number | null;
   longitude?: number | null;
   onLocationChange: (lat: number, lng: number, address?: string) => void;
+  initialSearchQuery?: string;
 }
 
 // This wrapper component ensures the map is only loaded after mount

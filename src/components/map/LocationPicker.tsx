@@ -18,6 +18,7 @@ interface LocationPickerProps {
   latitude?: number | null;
   longitude?: number | null;
   onLocationChange: (lat: number, lng: number, address?: string) => void;
+  initialSearchQuery?: string;
 }
 
 interface SearchResult {
@@ -30,6 +31,7 @@ const LocationPicker: React.FC<LocationPickerProps> = ({
   latitude,
   longitude,
   onLocationChange,
+  initialSearchQuery,
 }) => {
   const { t } = useLanguage();
   // Default to Algeria center
@@ -50,6 +52,7 @@ const LocationPicker: React.FC<LocationPickerProps> = ({
   const [showResults, setShowResults] = useState(false);
   const [mapReady, setMapReady] = useState(false);
   const searchTimeoutRef = useRef<NodeJS.Timeout>();
+  const initialSearchDoneRef = useRef(false);
 
   // Initialize map
   useEffect(() => {
@@ -85,6 +88,15 @@ const LocationPicker: React.FC<LocationPickerProps> = ({
       markerRef.current = null;
     };
   }, []);
+
+  // Auto-search when initialSearchQuery is provided
+  useEffect(() => {
+    if (initialSearchQuery && mapReady && !initialSearchDoneRef.current) {
+      initialSearchDoneRef.current = true;
+      setSearchQuery(initialSearchQuery);
+      handleSearch(initialSearchQuery);
+    }
+  }, [initialSearchQuery, mapReady]);
 
   // Update marker when position changes
   useEffect(() => {
