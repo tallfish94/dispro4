@@ -266,6 +266,52 @@ export type Database = {
           },
         ]
       }
+      worker_roles: {
+        Row: {
+          branch_id: string | null
+          created_at: string
+          id: string
+          role: Database["public"]["Enums"]["app_role"]
+          worker_id: string
+        }
+        Insert: {
+          branch_id?: string | null
+          created_at?: string
+          id?: string
+          role: Database["public"]["Enums"]["app_role"]
+          worker_id: string
+        }
+        Update: {
+          branch_id?: string | null
+          created_at?: string
+          id?: string
+          role?: Database["public"]["Enums"]["app_role"]
+          worker_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "worker_roles_branch_id_fkey"
+            columns: ["branch_id"]
+            isOneToOne: false
+            referencedRelation: "branches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "worker_roles_worker_id_fkey"
+            columns: ["worker_id"]
+            isOneToOne: false
+            referencedRelation: "workers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "worker_roles_worker_id_fkey"
+            columns: ["worker_id"]
+            isOneToOne: false
+            referencedRelation: "workers_safe"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       workers: {
         Row: {
           branch_id: string | null
@@ -361,6 +407,14 @@ export type Database = {
       }
       get_worker_branch_id: { Args: never; Returns: string }
       get_worker_id: { Args: never; Returns: string }
+      get_worker_roles: {
+        Args: { p_worker_id: string }
+        Returns: {
+          branch_id: string
+          branch_name: string
+          role: Database["public"]["Enums"]["app_role"]
+        }[]
+      }
       is_admin: { Args: never; Returns: boolean }
       is_admin_of_branch: { Args: { p_branch_id: string }; Returns: boolean }
       is_branch_admin: { Args: never; Returns: boolean }

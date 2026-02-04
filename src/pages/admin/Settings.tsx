@@ -3,17 +3,20 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/contexts/AuthContext';
 import { useLanguage } from '@/contexts/LanguageContext';
-import { Users, Coffee, LogOut, Info, Globe } from 'lucide-react';
+import { Users, Coffee, LogOut, Info, Globe, Shield, Building2, RefreshCw } from 'lucide-react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import icon from '@/assets/icon.png';
+import RoleSelectionDialog from '@/components/auth/RoleSelectionDialog';
+import BranchSelectionDialog from '@/components/auth/BranchSelectionDialog';
 
 const Settings: React.FC = () => {
-  const { user, logout } = useAuth();
+  const { user, logout, role, activeBranch, availableRoles, switchRole, switchBranch, showRoleSelection, showBranchSelection, selectRole, selectBranch } = useAuth();
   const { language, setLanguage, t } = useLanguage();
 
   const getRoleLabel = (role: string) => {
     switch (role) {
       case 'admin': return t('workers.role_admin');
+      case 'branch_admin': return 'مدير فرع';
       case 'supervisor': return t('workers.role_supervisor');
       case 'worker': return t('workers.role_worker');
       default: return role;
@@ -23,6 +26,59 @@ const Settings: React.FC = () => {
   return (
     <div className="p-4 space-y-4">
       <h2 className="text-xl font-bold">{t('settings.title')}</h2>
+
+      {/* Current Role & Branch */}
+      <Card className="border-primary/20 bg-primary/5">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-lg">
+            <Shield className="w-5 h-5" />
+            الصلاحية الحالية
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          <div className="flex justify-between items-center">
+            <span className="text-muted-foreground">الصلاحية</span>
+            <span className="bg-primary/10 text-primary px-3 py-1 rounded-full text-sm font-medium">
+              {getRoleLabel(role || '')}
+            </span>
+          </div>
+          
+          {role === 'admin' && (
+            <div className="flex justify-between items-center">
+              <span className="text-muted-foreground">الفرع</span>
+              <span className="bg-secondary px-3 py-1 rounded-full text-sm font-medium">
+                {activeBranch ? activeBranch.name : 'جميع الفروع'}
+              </span>
+            </div>
+          )}
+
+          <div className="flex gap-2 pt-2">
+            {availableRoles.length > 1 && (
+              <Button
+                variant="outline"
+                size="sm"
+                className="flex-1"
+                onClick={switchRole}
+              >
+                <RefreshCw className="w-4 h-4 ms-2" />
+                تبديل الصلاحية
+              </Button>
+            )}
+            
+            {role === 'admin' && (
+              <Button
+                variant="outline"
+                size="sm"
+                className="flex-1"
+                onClick={switchBranch}
+              >
+                <Building2 className="w-4 h-4 ms-2" />
+                تغيير الفرع
+              </Button>
+            )}
+          </div>
+        </CardContent>
+      </Card>
 
       {/* Language Selection */}
       <Card>
@@ -70,12 +126,18 @@ const Settings: React.FC = () => {
             <span className="text-muted-foreground">{t('auth.username')}</span>
             <span className="font-medium">@{user?.username || 'admin'}</span>
           </div>
-          <div className="flex justify-between">
-            <span className="text-muted-foreground">{t('workers.role')}</span>
-            <span className="bg-primary/10 text-primary px-2 py-1 rounded text-sm font-medium">
-              {getRoleLabel(user?.role || 'admin')}
-            </span>
-          </div>
+          {availableRoles.length > 0 && (
+            <div className="flex justify-between items-start">
+              <span className="text-muted-foreground">الصلاحيات المتاحة</span>
+              <div className="flex flex-wrap gap-1 justify-end">
+                {availableRoles.map((r, i) => (
+                  <span key={i} className="bg-secondary px-2 py-0.5 rounded text-xs">
+                    {getRoleLabel(r.role)}
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
         </CardContent>
       </Card>
 
@@ -127,6 +189,19 @@ const Settings: React.FC = () => {
         <LogOut className="w-4 h-4 ms-2" />
         {t('auth.logout')}
       </Button>
+
+      {/* Role Selection Dialog */}
+      <RoleSelectionDialog
+        open={showRoleSelection}
+        roles={availableRoles}
+        onSelectRole={selectRole}
+      />
+
+      {/* Branch Selection Dialog */}
+      <BranchSelectionDialog
+        open={showBranchSelection}
+        onSelectBranch={selectBranch}
+      />
     </div>
   );
 };
