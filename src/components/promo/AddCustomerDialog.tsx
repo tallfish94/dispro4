@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { UserPlus, Loader2, MapPin, ChevronDown, ChevronUp, Home, Store, Building2 } from 'lucide-react';
+import { UserPlus, Loader2, MapPin, ChevronDown, ChevronUp, Store, Building2, Warehouse } from 'lucide-react';
 import { Customer, Branch } from '@/types/database';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
@@ -37,7 +37,7 @@ const AddCustomerDialog: React.FC<AddCustomerDialogProps> = ({
   const [isLoading, setIsLoading] = useState(false);
   const [showMap, setShowMap] = useState(false);
   const [searchAddressQuery, setSearchAddressQuery] = useState('');
-  const [locationType, setLocationType] = useState<'home' | 'store' | 'office'>('store');
+  const [locationType, setLocationType] = useState<'store' | 'warehouse' | 'office'>('store');
   // Use activeBranch automatically for admins
   const effectiveBranchId = role === 'admin' && activeBranch ? activeBranch.id : null;
 
@@ -195,13 +195,13 @@ const AddCustomerDialog: React.FC<AddCustomerDialogProps> = ({
               </Button>
               <Button
                 type="button"
-                variant={locationType === 'home' ? 'default' : 'outline'}
+                variant={locationType === 'warehouse' ? 'default' : 'outline'}
                 size="sm"
                 className="flex-1"
-                onClick={() => setLocationType('home')}
+                onClick={() => setLocationType('warehouse')}
               >
-                <Home className="w-4 h-4 ml-1" />
-                منزل
+                <Warehouse className="w-4 h-4 ml-1" />
+                مخزن
               </Button>
               <Button
                 type="button"

@@ -217,6 +217,16 @@ const LocationPicker: React.FC<LocationPickerProps> = ({
     );
   };
 
+  const handleSearchKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      e.stopPropagation();
+      if (searchQuery.trim()) {
+        handleSearch(searchQuery.trim());
+      }
+    }
+  };
+
   return (
     <div className="space-y-3">
       {/* Search Input - positioned relative with high z-index for dropdown */}
@@ -226,6 +236,7 @@ const LocationPicker: React.FC<LocationPickerProps> = ({
             <Input
               value={searchQuery}
               onChange={(e) => handleSearchInputChange(e.target.value)}
+              onKeyDown={handleSearchKeyDown}
               placeholder={t('customers.search_location') || 'ابحث عن موقع...'}
               className="pe-10 text-right"
               dir="rtl"
