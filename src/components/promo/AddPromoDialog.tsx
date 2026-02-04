@@ -28,7 +28,7 @@ const AddPromoDialog: React.FC<AddPromoDialogProps> = ({
   product,
   onSuccess,
 }) => {
-  const { workerId, role } = useAuth();
+  const { workerId, role, activeBranch } = useAuth();
   const { t } = useLanguage();
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [selectedCustomerId, setSelectedCustomerId] = useState<string>('');
@@ -61,10 +61,17 @@ const AddPromoDialog: React.FC<AddPromoDialogProps> = ({
   const fetchCustomers = async () => {
     setIsLoadingCustomers(true);
     try {
-      const { data, error } = await supabase
+      let query = supabase
         .from('customers')
         .select('*')
         .order('name');
+      
+      // Filter by active branch if admin has selected one
+      if (isAdmin && activeBranch) {
+        query = query.eq('branch_id', activeBranch.id);
+      }
+
+      const { data, error } = await query;
 
       if (error) throw error;
       setCustomers(data || []);
