@@ -81,17 +81,34 @@ const OrdersContent: React.FC = () => {
   }, [activeBranch]);
 
   const fetchData = async () => {
-    const branchFilter = activeBranch ? { branch_id: activeBranch.id } : {};
-    
-    const [customersRes, productsRes, workersRes] = await Promise.all([
-      supabase.from('customers').select('*').match(branchFilter).order('name'),
-      supabase.from('products').select('*').eq('is_active', true).order('name'),
-      supabase.from('workers').select('*').eq('is_active', true).match(branchFilter).order('full_name'),
-    ]);
+    try {
+      // Build queries
+      let customersQuery = supabase.from('customers').select('*').order('name');
+      let workersQuery = supabase.from('workers').select('*').eq('is_active', true).order('full_name');
+      
+      // Apply branch filter if active branch exists
+      if (activeBranch) {
+        customersQuery = customersQuery.eq('branch_id', activeBranch.id);
+        workersQuery = workersQuery.eq('branch_id', activeBranch.id);
+      }
+      
+      const [customersRes, productsRes, workersRes] = await Promise.all([
+        customersQuery,
+        supabase.from('products').select('*').eq('is_active', true).order('name'),
+        workersQuery,
+      ]);
 
-    if (customersRes.data) setCustomers(customersRes.data);
-    if (productsRes.data) setProducts(productsRes.data);
-    if (workersRes.data) setWorkers(workersRes.data.filter(w => w.role === 'worker'));
+      console.log('Customers fetch result:', customersRes);
+      
+      if (customersRes.error) {
+        console.error('Error fetching customers:', customersRes.error);
+      }
+      if (customersRes.data) setCustomers(customersRes.data);
+      if (productsRes.data) setProducts(productsRes.data);
+      if (workersRes.data) setWorkers(workersRes.data.filter(w => w.role === 'worker'));
+    } catch (error) {
+      console.error('Error in fetchData:', error);
+    }
   };
 
   const handleProductClick = (product: Product) => {
