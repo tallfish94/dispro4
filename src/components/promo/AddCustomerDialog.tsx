@@ -176,19 +176,19 @@ const AddCustomerDialog: React.FC<AddCustomerDialogProps> = ({
             />
           </div>
 
-          {/* Location Map Section */}
+          {/* Location Map Section - GPS Feature */}
           <Collapsible open={showMap} onOpenChange={setShowMap}>
             <CollapsibleTrigger asChild>
               <Button
                 type="button"
                 variant="outline"
-                className="w-full justify-between"
+                className="w-full justify-between border-primary/30 hover:bg-primary/5"
               >
                 <span className="flex items-center gap-2">
                   <MapPin className="w-4 h-4 text-primary" />
-                  {t('customers.select_location') || 'تحديد الموقع على الخريطة'}
+                  <span>تحديد الموقع على الخريطة (GPS)</span>
                   {latitude && longitude && (
-                    <span className="text-xs text-primary font-bold">✓</span>
+                    <span className="text-xs bg-primary text-primary-foreground px-1.5 py-0.5 rounded">✓</span>
                   )}
                 </span>
                 {showMap ? (
