@@ -172,13 +172,11 @@ const Customers: React.FC = () => {
   const handleLocationChange = (lat: number, lng: number, addressFromMap?: string) => {
     setLatitude(lat);
     setLongitude(lng);
-    if (addressFromMap && !address) {
-      const parts = addressFromMap.split(',');
-      if (parts.length > 2) {
-        setAddress(parts.slice(0, 3).join(',').trim());
-      } else {
-        setAddress(addressFromMap);
-      }
+    if (addressFromMap) {
+      // Format address with dashes: حي الاستقلال - ماماش - مستغانم
+      const parts = addressFromMap.split(',').map(p => p.trim()).filter(Boolean);
+      const formattedAddress = parts.join(' - ');
+      setAddress(formattedAddress);
     }
   };
 
