@@ -9,8 +9,9 @@ import { Label } from '@/components/ui/label';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { Switch } from '@/components/ui/switch';
-import { Plus, Package, Loader2, Trash2, Box, Pencil } from 'lucide-react';
+import { Plus, Package, Loader2, Trash2, Box, Pencil, Stamp } from 'lucide-react';
 import { toast } from 'sonner';
+import StampPriceDialog from '@/components/products/StampPriceDialog';
 
 const Products: React.FC = () => {
   const { workerId } = useAuth();
@@ -38,6 +39,7 @@ const Products: React.FC = () => {
   const [editPriceRetail, setEditPriceRetail] = useState<number>(0);
   const [editPriceNoInvoice, setEditPriceNoInvoice] = useState<number>(0);
   const [isUpdating, setIsUpdating] = useState(false);
+  const [showStampPriceDialog, setShowStampPriceDialog] = useState(false);
 
   useEffect(() => {
     fetchProducts();
@@ -229,19 +231,28 @@ const Products: React.FC = () => {
       {/* Header */}
       <div className="flex items-center justify-between">
         <h2 className="text-xl font-bold">إدارة المنتجات</h2>
-        <Dialog open={showAddDialog} onOpenChange={setShowAddDialog}>
-          <DialogTrigger asChild>
-            <Button size="sm">
-              <Plus className="w-4 h-4 ml-2" />
-              إضافة منتج
-            </Button>
-          </DialogTrigger>
-          <DialogContent className="max-w-md max-h-[90vh] overflow-y-auto" dir="rtl">
-            <DialogHeader>
-              <DialogTitle>إضافة منتج جديد</DialogTitle>
-            </DialogHeader>
-            <form onSubmit={handleAddProduct} className="space-y-4">
-              <div className="space-y-2">
+        <div className="flex items-center gap-2">
+          <Button 
+            size="sm" 
+            variant="outline"
+            onClick={() => setShowStampPriceDialog(true)}
+          >
+            <Stamp className="w-4 h-4 ml-2" />
+            سعر الطابع
+          </Button>
+          <Dialog open={showAddDialog} onOpenChange={setShowAddDialog}>
+            <DialogTrigger asChild>
+              <Button size="sm">
+                <Plus className="w-4 h-4 ml-2" />
+                إضافة منتج
+              </Button>
+            </DialogTrigger>
+            <DialogContent className="max-w-md max-h-[90vh] overflow-y-auto" dir="rtl">
+              <DialogHeader>
+                <DialogTitle>إضافة منتج جديد</DialogTitle>
+              </DialogHeader>
+              <form onSubmit={handleAddProduct} className="space-y-4">
+                <div className="space-y-2">
                 <Label>اسم المنتج</Label>
                 <Input
                   value={productName}
@@ -337,10 +348,11 @@ const Products: React.FC = () => {
                 ) : (
                   'إضافة المنتج'
                 )}
-              </Button>
-            </form>
-          </DialogContent>
-        </Dialog>
+                </Button>
+              </form>
+            </DialogContent>
+          </Dialog>
+        </div>
       </div>
 
       {/* Stats */}
@@ -574,6 +586,12 @@ const Products: React.FC = () => {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {/* Stamp Price Dialog */}
+      <StampPriceDialog 
+        open={showStampPriceDialog} 
+        onOpenChange={setShowStampPriceDialog} 
+      />
     </div>
   );
 };

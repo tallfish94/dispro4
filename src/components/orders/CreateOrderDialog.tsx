@@ -10,8 +10,9 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { 
   ShoppingCart, Plus, Minus, Loader2, User, 
-  Receipt, ReceiptText, UserPlus, Edit2, XCircle, Package, Check, ChevronsUpDown
+  Receipt, ReceiptText, UserPlus, Edit2, XCircle, Package, Check, ChevronsUpDown, Stamp, AlertCircle
 } from 'lucide-react';
+import { Alert, AlertDescription } from '@/components/ui/alert';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
@@ -45,6 +46,7 @@ const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({ open, onOpenChang
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [isLoadingData, setIsLoadingData] = useState(false);
+  const [stampPrice, setStampPrice] = useState<number | null>(null);
 
   // Form states
   const [selectedCustomerId, setSelectedCustomerId] = useState('');
@@ -84,9 +86,10 @@ const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({ open, onOpenChang
         customersQuery = customersQuery.eq('branch_id', activeBranch.id);
       }
       
-      const [customersRes, productsRes] = await Promise.all([
+      const [customersRes, productsRes, stampPriceRes] = await Promise.all([
         customersQuery,
         supabase.from('products').select('*').eq('is_active', true).order('name'),
+        supabase.from('settings').select('value').eq('key', 'stamp_price').is('branch_id', null).maybeSingle(),
       ]);
 
       if (customersRes.error) throw customersRes.error;
@@ -94,6 +97,9 @@ const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({ open, onOpenChang
 
       setCustomers(customersRes.data || []);
       setProducts(productsRes.data || []);
+      if (stampPriceRes.data) {
+        setStampPrice(Number(stampPriceRes.data.value));
+      }
     } catch (error) {
       console.error('Error fetching data:', error);
       toast.error('تعذر جلب البيانات');
@@ -407,6 +413,17 @@ const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({ open, onOpenChang
                     <span className="text-sm">بدون فاتورة</span>
                   </Button>
                 </div>
+                
+                {/* Stamp Price Reminder */}
+                {paymentType === 'with_invoice' && stampPrice !== null && stampPrice > 0 && (
+                  <Alert className="bg-amber-500/10 border-amber-500/30">
+                    <Stamp className="h-4 w-4 text-amber-600" />
+                    <AlertDescription className="text-amber-700 dark:text-amber-400 flex items-center gap-2">
+                      <span>تذكير: سعر الطابع الجبائي</span>
+                      <span className="font-bold">{stampPrice.toLocaleString('ar-DZ', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} دج</span>
+                    </AlertDescription>
+                  </Alert>
+                )}
               </section>
 
               {/* Products */}
