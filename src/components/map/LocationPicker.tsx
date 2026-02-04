@@ -19,6 +19,8 @@ interface LocationPickerProps {
   longitude?: number | null;
   onLocationChange: (lat: number, lng: number, address?: string) => void;
   initialSearchQuery?: string;
+  onSearchFromAddress?: () => void;
+  addressToSearch?: string;
 }
 
 interface SearchResult {
@@ -32,6 +34,8 @@ const LocationPicker: React.FC<LocationPickerProps> = ({
   longitude,
   onLocationChange,
   initialSearchQuery,
+  onSearchFromAddress,
+  addressToSearch,
 }) => {
   const { t } = useLanguage();
   // Default to Algeria center
@@ -227,6 +231,27 @@ const LocationPicker: React.FC<LocationPickerProps> = ({
               )}
             </div>
           </div>
+          {addressToSearch && (
+            <Button
+              type="button"
+              variant="default"
+              size="icon"
+              onClick={() => {
+                if (addressToSearch.trim()) {
+                  setSearchQuery(addressToSearch.trim());
+                  handleSearch(addressToSearch.trim());
+                }
+              }}
+              disabled={!addressToSearch.trim() || isSearching}
+              title="البحث عن العنوان"
+            >
+              {isSearching ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <Search className="w-4 h-4" />
+              )}
+            </Button>
+          )}
           <Button
             type="button"
             variant="outline"

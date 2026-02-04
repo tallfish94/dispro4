@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { UserPlus, Loader2, MapPin, ChevronDown, ChevronUp, Search, Home, Store, Building2 } from 'lucide-react';
+import { UserPlus, Loader2, MapPin, ChevronDown, ChevronUp, Home, Store, Building2 } from 'lucide-react';
 import { Customer, Branch } from '@/types/database';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
@@ -167,32 +167,13 @@ const AddCustomerDialog: React.FC<AddCustomerDialogProps> = ({
 
           <div className="space-y-2">
             <Label htmlFor="customer-address">{t('common.address')}</Label>
-            <div className="flex gap-2">
-              <Input
-                id="customer-address"
-                value={address}
-                onChange={(e) => setAddress(e.target.value)}
-                placeholder={t('common.address')}
-                className="text-right flex-1"
-              />
-              <Button
-                type="button"
-                variant="default"
-                size="icon"
-                className="shrink-0"
-                onClick={() => {
-                  if (address.trim()) {
-                    setShowMap(true);
-                    setSearchAddressQuery(address.trim());
-                  }
-                }}
-                disabled={!address.trim()}
-                title="البحث عن العنوان في الخريطة"
-              >
-                <Search className="w-4 h-4" />
-              </Button>
-            </div>
-            <p className="text-xs text-muted-foreground">اكتب العنوان ثم اضغط 🔍 للبحث على الخريطة</p>
+            <Input
+              id="customer-address"
+              value={address}
+              onChange={(e) => setAddress(e.target.value)}
+              placeholder={t('common.address')}
+              className="text-right"
+            />
           </div>
 
           {/* Location Type Selection */}
@@ -260,6 +241,7 @@ const AddCustomerDialog: React.FC<AddCustomerDialogProps> = ({
                 longitude={longitude}
                 onLocationChange={handleLocationChange}
                 initialSearchQuery={searchAddressQuery}
+                addressToSearch={address}
               />
             </CollapsibleContent>
           </Collapsible>
