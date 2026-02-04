@@ -174,6 +174,9 @@ const AddCustomerDialog: React.FC<AddCustomerDialogProps> = ({
               placeholder={t('common.address')}
               className="text-right"
             />
+            <p className="text-xs text-muted-foreground">
+              💡 افتح الخريطة أدناه للبحث عن هذا العنوان أو تحديد الموقع يدوياً
+            </p>
           </div>
 
           {/* Location Type Selection */}
@@ -214,7 +217,16 @@ const AddCustomerDialog: React.FC<AddCustomerDialogProps> = ({
           </div>
 
           {/* Location Map Section - GPS Feature */}
-          <Collapsible open={showMap} onOpenChange={setShowMap}>
+          <Collapsible 
+            open={showMap} 
+            onOpenChange={(isOpen) => {
+              setShowMap(isOpen);
+              // Auto-search when opening map if address has text
+              if (isOpen && address.trim()) {
+                setSearchAddressQuery(address.trim());
+              }
+            }}
+          >
             <CollapsibleTrigger asChild>
               <Button
                 type="button"
