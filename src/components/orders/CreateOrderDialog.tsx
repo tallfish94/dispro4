@@ -1,0 +1,512 @@
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
+import { ScrollArea } from '@/components/ui/scroll-area';
+import { Badge } from '@/components/ui/badge';
+import { 
+  ShoppingCart, Plus, Minus, Loader2, User, 
+  Receipt, ReceiptText, Search, UserPlus, Edit2, XCircle, Package
+} from 'lucide-react';
+import { toast } from 'sonner';
+import { supabase } from '@/integrations/supabase/client';
+import { useAuth } from '@/contexts/AuthContext';
+import { useCreateOrder, useMyOrders } from '@/hooks/useOrders';
+import { Customer, Product, PaymentType } from '@/types/database';
+import ProductQuantityDialog from './ProductQuantityDialog';
+import DeliveryWorkerSelect from './DeliveryWorkerSelect';
+import AddCustomerDialog from '@/components/promo/AddCustomerDialog';
+import EditCustomerDialog from './EditCustomerDialog';
+import CustomerRecentOrders from './CustomerRecentOrders';
+
+interface CreateOrderDialogProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}
+
+interface OrderItem {
+  productId: string;
+  quantity: number;
+}
+
+const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({ open, onOpenChange }) => {
+  const { workerId, activeBranch } = useAuth();
+  const createOrder = useCreateOrder();
+  const { data: orders } = useMyOrders();
+
+  // Data states
+  const [customers, setCustomers] = useState<Customer[]>([]);
+  const [products, setProducts] = useState<Product[]>([]);
+  const [isLoadingData, setIsLoadingData] = useState(false);
+
+  // Form states
+  const [selectedCustomerId, setSelectedCustomerId] = useState('');
+  const [orderItems, setOrderItems] = useState<OrderItem[]>([]);
+  const [notes, setNotes] = useState('');
+  const [deliveryDate, setDeliveryDate] = useState('');
+  const [paymentType, setPaymentType] = useState<PaymentType>('with_invoice');
+  const [selectedDeliveryWorker, setSelectedDeliveryWorker] = useState('');
+  
+  // Search and dialogs
+  const [customerSearch, setCustomerSearch] = useState('');
+  const [showAddCustomerDialog, setShowAddCustomerDialog] = useState(false);
+  const [showEditCustomerDialog, setShowEditCustomerDialog] = useState(false);
+  const [showQuantityDialog, setShowQuantityDialog] = useState(false);
+  const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
+
+  // Derived data
+  const selectedCustomer = useMemo(() => 
+    customers.find(c => c.id === selectedCustomerId), 
+    [customers, selectedCustomerId]
+  );
+
+  const filteredCustomers = useMemo(() => {
+    if (!customerSearch.trim()) return customers;
+    const search = customerSearch.toLowerCase();
+    return customers.filter(c => 
+      c.name.toLowerCase().includes(search) ||
+      c.wilaya?.toLowerCase().includes(search) ||
+      c.phone?.includes(search) ||
+      c.address?.toLowerCase().includes(search)
+    );
+  }, [customers, customerSearch]);
+
+  // Fetch data when dialog opens
+  useEffect(() => {
+    if (open && workerId) {
+      fetchData();
+    }
+  }, [open, workerId, activeBranch]);
+
+  const fetchData = async () => {
+    setIsLoadingData(true);
+    try {
+      let customersQuery = supabase.from('customers').select('*').order('name');
+      
+      if (activeBranch) {
+        customersQuery = customersQuery.eq('branch_id', activeBranch.id);
+      }
+      
+      const [customersRes, productsRes] = await Promise.all([
+        customersQuery,
+        supabase.from('products').select('*').eq('is_active', true).order('name'),
+      ]);
+
+      if (customersRes.error) throw customersRes.error;
+      if (productsRes.error) throw productsRes.error;
+
+      setCustomers(customersRes.data || []);
+      setProducts(productsRes.data || []);
+    } catch (error) {
+      console.error('Error fetching data:', error);
+      toast.error('تعذر جلب البيانات');
+    } finally {
+      setIsLoadingData(false);
+    }
+  };
+
+  const resetForm = useCallback(() => {
+    setSelectedCustomerId('');
+    setOrderItems([]);
+    setNotes('');
+    setDeliveryDate('');
+    setPaymentType('with_invoice');
+    setSelectedDeliveryWorker('');
+    setCustomerSearch('');
+  }, []);
+
+  const handleClose = useCallback((isOpen: boolean) => {
+    if (!isOpen) {
+      resetForm();
+    }
+    onOpenChange(isOpen);
+  }, [onOpenChange, resetForm]);
+
+  // Product handlers
+  const handleProductClick = (product: Product) => {
+    setSelectedProduct(product);
+    setShowQuantityDialog(true);
+  };
+
+  const handleAddProductWithQuantity = (productId: string, quantity: number) => {
+    setOrderItems(prev => {
+      const existing = prev.find(item => item.productId === productId);
+      if (existing) {
+        return prev.map(item => 
+          item.productId === productId 
+            ? { ...item, quantity: item.quantity + quantity }
+            : item
+        );
+      }
+      return [...prev, { productId, quantity }];
+    });
+  };
+
+  const handleUpdateQuantity = (productId: string, delta: number) => {
+    setOrderItems(prev => 
+      prev.map(item => {
+        if (item.productId === productId) {
+          const newQuantity = item.quantity + delta;
+          return newQuantity > 0 ? { ...item, quantity: newQuantity } : item;
+        }
+        return item;
+      }).filter(item => item.quantity > 0)
+    );
+  };
+
+  const handleRemoveProduct = (productId: string) => {
+    setOrderItems(prev => prev.filter(item => item.productId !== productId));
+  };
+
+  const getProductName = (productId: string) => {
+    return products.find(p => p.id === productId)?.name || '';
+  };
+
+  // Customer handlers
+  const handleNewCustomerAdded = (newCustomer: Customer) => {
+    setCustomers(prev => [...prev, newCustomer]);
+    setSelectedCustomerId(newCustomer.id);
+    setShowAddCustomerDialog(false);
+    setCustomerSearch('');
+  };
+
+  const handleCustomerUpdated = (updatedCustomer: Customer) => {
+    setCustomers(prev => prev.map(c => c.id === updatedCustomer.id ? updatedCustomer : c));
+    setShowEditCustomerDialog(false);
+  };
+
+  // Submit handler
+  const handleCreateOrder = async () => {
+    if (!selectedCustomerId) {
+      toast.error('يرجى اختيار العميل');
+      return;
+    }
+    if (orderItems.length === 0) {
+      toast.error('يرجى إضافة منتجات للطلبية');
+      return;
+    }
+
+    try {
+      await createOrder.mutateAsync({
+        customerId: selectedCustomerId,
+        items: orderItems,
+        notes: notes || undefined,
+        deliveryDate: deliveryDate || undefined,
+        paymentType,
+        assignedWorkerId: selectedDeliveryWorker && selectedDeliveryWorker !== 'none' ? selectedDeliveryWorker : undefined,
+      });
+      
+      toast.success('تم إنشاء الطلبية بنجاح');
+      handleClose(false);
+    } catch (error: any) {
+      toast.error(error.message || 'حدث خطأ');
+    }
+  };
+
+  return (
+    <>
+      <Dialog open={open} onOpenChange={handleClose}>
+        <DialogContent className="max-w-lg max-h-[90vh] p-0 gap-0 overflow-hidden" dir="rtl">
+          <DialogHeader className="p-4 pb-2 border-b">
+            <DialogTitle className="flex items-center gap-2">
+              <ShoppingCart className="w-5 h-5" />
+              إنشاء طلبية جديدة
+            </DialogTitle>
+          </DialogHeader>
+
+          <ScrollArea className="max-h-[calc(90vh-8rem)] px-4">
+            <div className="py-4 space-y-5">
+              {/* Customer Section */}
+              <section className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <Label className="text-base font-semibold">العميل</Label>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="h-8 text-xs text-primary hover:text-primary"
+                    onClick={() => setShowAddCustomerDialog(true)}
+                  >
+                    <UserPlus className="w-4 h-4 ml-1" />
+                    عميل جديد
+                  </Button>
+                </div>
+                
+                {/* Search Input */}
+                <div className="relative">
+                  <Search className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" />
+                  <Input
+                    placeholder="ابحث عن عميل..."
+                    value={customerSearch}
+                    onChange={(e) => setCustomerSearch(e.target.value)}
+                    className="pr-10"
+                  />
+                </div>
+                
+                {/* Customer List */}
+                <div className="border rounded-lg overflow-hidden">
+                  {isLoadingData ? (
+                    <div className="p-8 flex items-center justify-center">
+                      <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
+                    </div>
+                  ) : filteredCustomers.length === 0 ? (
+                    <div className="p-6 text-center text-muted-foreground text-sm">
+                      <User className="w-8 h-8 mx-auto mb-2 opacity-50" />
+                      {customerSearch ? 'لا توجد نتائج للبحث' : 'لا يوجد عملاء'}
+                    </div>
+                  ) : (
+                    <div className="max-h-40 overflow-y-auto">
+                      {filteredCustomers.map((customer) => (
+                        <button
+                          key={customer.id}
+                          type="button"
+                          onClick={() => setSelectedCustomerId(customer.id)}
+                          className={`w-full flex items-center gap-3 p-3 text-right transition-colors border-b last:border-b-0 ${
+                            selectedCustomerId === customer.id
+                              ? 'bg-primary/10 border-primary/20'
+                              : 'hover:bg-muted/50'
+                          }`}
+                        >
+                          <div className={`w-9 h-9 rounded-full flex items-center justify-center text-sm font-bold shrink-0 ${
+                            selectedCustomerId === customer.id
+                              ? 'bg-primary text-primary-foreground'
+                              : 'bg-muted text-muted-foreground'
+                          }`}>
+                            {customer.name?.charAt(0) || '?'}
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <p className="font-medium truncate">{customer.name}</p>
+                            <p className="text-xs text-muted-foreground truncate">
+                              {customer.wilaya}
+                              {customer.phone && ` • ${customer.phone}`}
+                            </p>
+                          </div>
+                          {selectedCustomerId === customer.id && (
+                            <div className="w-2 h-2 rounded-full bg-primary shrink-0" />
+                          )}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* Selected Customer Info */}
+                {selectedCustomer && (
+                  <div className="p-3 bg-muted/50 rounded-lg space-y-3">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <div className="w-10 h-10 rounded-full bg-primary flex items-center justify-center text-primary-foreground font-bold">
+                          {selectedCustomer.name?.charAt(0) || '?'}
+                        </div>
+                        <div>
+                          <p className="font-bold">{selectedCustomer.name}</p>
+                          <p className="text-xs text-muted-foreground">
+                            {selectedCustomer.wilaya}
+                            {selectedCustomer.phone && ` • ${selectedCustomer.phone}`}
+                          </p>
+                        </div>
+                      </div>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="h-8 w-8"
+                        onClick={() => setShowEditCustomerDialog(true)}
+                      >
+                        <Edit2 className="w-4 h-4" />
+                      </Button>
+                    </div>
+                    
+                    {orders && orders.length > 0 && (
+                      <CustomerRecentOrders
+                        customerId={selectedCustomerId}
+                        orders={orders}
+                        maxOrders={5}
+                      />
+                    )}
+                  </div>
+                )}
+              </section>
+
+              {/* Payment Type */}
+              <section className="space-y-3">
+                <Label className="text-base font-semibold">طريقة الشراء</Label>
+                <div className="grid grid-cols-2 gap-3">
+                  <Button
+                    type="button"
+                    variant={paymentType === 'with_invoice' ? 'default' : 'outline'}
+                    className="h-16 flex flex-col gap-1.5"
+                    onClick={() => setPaymentType('with_invoice')}
+                  >
+                    <Receipt className="w-5 h-5" />
+                    <span className="text-sm">بفاتورة</span>
+                  </Button>
+                  <Button
+                    type="button"
+                    variant={paymentType === 'without_invoice' ? 'default' : 'outline'}
+                    className="h-16 flex flex-col gap-1.5"
+                    onClick={() => setPaymentType('without_invoice')}
+                  >
+                    <ReceiptText className="w-5 h-5" />
+                    <span className="text-sm">بدون فاتورة</span>
+                  </Button>
+                </div>
+              </section>
+
+              {/* Products */}
+              <section className="space-y-3">
+                <Label className="text-base font-semibold">المنتجات</Label>
+                <div className="grid grid-cols-2 gap-2">
+                  {products.map((product) => {
+                    const inCart = orderItems.find(item => item.productId === product.id);
+                    return (
+                      <Button
+                        key={product.id}
+                        variant={inCart ? 'secondary' : 'outline'}
+                        size="sm"
+                        onClick={() => handleProductClick(product)}
+                        className="text-xs h-auto py-2.5 justify-start"
+                      >
+                        <Plus className="w-3.5 h-3.5 ml-1.5 shrink-0" />
+                        <span className="truncate">{product.name}</span>
+                        {inCart && (
+                          <Badge variant="default" className="mr-auto text-[10px] px-1.5">
+                            {inCart.quantity}
+                          </Badge>
+                        )}
+                      </Button>
+                    );
+                  })}
+                </div>
+              </section>
+
+              {/* Selected Items */}
+              {orderItems.length > 0 && (
+                <section className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <Label className="text-base font-semibold">سلة الطلبية</Label>
+                    <Badge variant="secondary" className="text-xs">
+                      <Package className="w-3 h-3 ml-1" />
+                      {orderItems.reduce((sum, item) => sum + item.quantity, 0)} قطعة
+                    </Badge>
+                  </div>
+                  <div className="space-y-2 bg-muted/50 rounded-lg p-3">
+                    {orderItems.map((item) => (
+                      <div key={item.productId} className="flex items-center justify-between gap-2">
+                        <span className="font-medium text-sm truncate flex-1">{getProductName(item.productId)}</span>
+                        <div className="flex items-center gap-1.5">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="icon"
+                            className="h-7 w-7"
+                            onClick={() => handleUpdateQuantity(item.productId, -1)}
+                          >
+                            <Minus className="w-3 h-3" />
+                          </Button>
+                          <span className="w-8 text-center font-bold text-sm">{item.quantity}</span>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="icon"
+                            className="h-7 w-7"
+                            onClick={() => handleUpdateQuantity(item.productId, 1)}
+                          >
+                            <Plus className="w-3 h-3" />
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            className="h-7 w-7 text-destructive hover:text-destructive"
+                            onClick={() => handleRemoveProduct(item.productId)}
+                          >
+                            <XCircle className="w-4 h-4" />
+                          </Button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              )}
+
+              {/* Delivery Worker */}
+              <DeliveryWorkerSelect
+                customerBranchId={selectedCustomer?.branch_id || null}
+                value={selectedDeliveryWorker}
+                onChange={setSelectedDeliveryWorker}
+              />
+
+              {/* Delivery Date */}
+              <section className="space-y-2">
+                <Label>تاريخ التوصيل (اختياري)</Label>
+                <Input
+                  type="date"
+                  value={deliveryDate}
+                  onChange={(e) => setDeliveryDate(e.target.value)}
+                />
+              </section>
+
+              {/* Notes */}
+              <section className="space-y-2">
+                <Label>ملاحظات (اختياري)</Label>
+                <Textarea
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  placeholder="أي ملاحظات إضافية..."
+                  rows={2}
+                />
+              </section>
+            </div>
+          </ScrollArea>
+
+          {/* Footer */}
+          <div className="p-4 border-t bg-background">
+            <Button 
+              onClick={handleCreateOrder} 
+              className="w-full h-12 text-base"
+              disabled={createOrder.isPending || !selectedCustomerId || orderItems.length === 0}
+            >
+              {createOrder.isPending ? (
+                <Loader2 className="w-5 h-5 ml-2 animate-spin" />
+              ) : (
+                <ShoppingCart className="w-5 h-5 ml-2" />
+              )}
+              إنشاء الطلبية
+              {orderItems.length > 0 && (
+                <Badge variant="secondary" className="mr-2 bg-primary-foreground/20">
+                  {orderItems.reduce((sum, item) => sum + item.quantity, 0)}
+                </Badge>
+              )}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Sub-dialogs */}
+      <ProductQuantityDialog
+        open={showQuantityDialog}
+        onOpenChange={setShowQuantityDialog}
+        product={selectedProduct}
+        onConfirm={handleAddProductWithQuantity}
+      />
+
+      <AddCustomerDialog
+        open={showAddCustomerDialog}
+        onOpenChange={setShowAddCustomerDialog}
+        onSuccess={handleNewCustomerAdded}
+      />
+
+      <EditCustomerDialog
+        open={showEditCustomerDialog}
+        onOpenChange={setShowEditCustomerDialog}
+        customer={selectedCustomer || null}
+        onSuccess={handleCustomerUpdated}
+      />
+    </>
+  );
+};
+
+export default CreateOrderDialog;
