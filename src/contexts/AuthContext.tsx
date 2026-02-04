@@ -241,6 +241,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     localStorage.setItem(STORAGE_KEY, JSON.stringify(session));
 
     setPendingWorker(null);
+    setWorkerId(worker.id);
     setActiveBranch(branch);
     setAuthState({
       user: worker,
