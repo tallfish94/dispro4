@@ -60,6 +60,7 @@ interface SearchLocation {
   lat: number;
   lon: number;
   display_name: string;
+  type?: string;
 }
 
 const NearbyStores: React.FC = () => {
@@ -124,7 +125,7 @@ const NearbyStores: React.FC = () => {
     };
   }, []);
 
-  // Search for location
+  // Search for location - prioritize cities and populated places
   const handleSearch = async (query: string) => {
     if (query.length < 3) {
       setSearchResults([]);
@@ -134,14 +135,34 @@ const NearbyStores: React.FC = () => {
 
     setIsSearching(true);
     try {
+      // Add featuretype parameter to prioritize cities/towns
       const response = await fetch(
-        `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query)}&countrycodes=dz&limit=5&accept-language=ar`
+        `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query)}&countrycodes=dz&limit=10&accept-language=ar&addressdetails=1`
       );
-      const data: SearchLocation[] = await response.json();
-      setSearchResults(data.map(item => ({
+      const data: any[] = await response.json();
+      
+      // Sort results to prioritize cities, towns, and villages over administrative boundaries
+      const priorityTypes = ['city', 'town', 'village', 'suburb', 'neighbourhood', 'hamlet'];
+      const sortedData = data.sort((a, b) => {
+        const aType = a.type || '';
+        const bType = b.type || '';
+        const aPriority = priorityTypes.indexOf(aType);
+        const bPriority = priorityTypes.indexOf(bType);
+        
+        // If both are priority types, sort by their priority order
+        if (aPriority !== -1 && bPriority !== -1) return aPriority - bPriority;
+        // If only one is a priority type, it comes first
+        if (aPriority !== -1) return -1;
+        if (bPriority !== -1) return 1;
+        // Otherwise, keep original order
+        return 0;
+      }).slice(0, 5);
+      
+      setSearchResults(sortedData.map(item => ({
         lat: parseFloat(item.lat as any),
         lon: parseFloat(item.lon as any),
-        display_name: item.display_name
+        display_name: item.display_name,
+        type: item.type
       })));
       setShowResults(true);
     } catch (error) {
@@ -175,18 +196,29 @@ const NearbyStores: React.FC = () => {
     markersRef.current = [];
 
     try {
-      // Overpass API query for shops (supermarket, convenience, grocery)
+      // Overpass API query for shops - expanded to include more types
       const query = `
-        [out:json][timeout:25];
+        [out:json][timeout:30];
         (
           node["shop"="supermarket"](around:${radius},${lat},${lon});
           node["shop"="convenience"](around:${radius},${lat},${lon});
           node["shop"="grocery"](around:${radius},${lat},${lon});
           node["shop"="general"](around:${radius},${lat},${lon});
+          node["shop"="greengrocer"](around:${radius},${lat},${lon});
+          node["shop"="bakery"](around:${radius},${lat},${lon});
+          node["shop"="butcher"](around:${radius},${lat},${lon});
+          node["shop"="deli"](around:${radius},${lat},${lon});
+          node["shop"="kiosk"](around:${radius},${lat},${lon});
+          node["shop"="variety_store"](around:${radius},${lat},${lon});
+          node["shop"="wholesale"](around:${radius},${lat},${lon});
           node["amenity"="marketplace"](around:${radius},${lat},${lon});
           way["shop"="supermarket"](around:${radius},${lat},${lon});
           way["shop"="convenience"](around:${radius},${lat},${lon});
           way["shop"="grocery"](around:${radius},${lat},${lon});
+          way["shop"="general"](around:${radius},${lat},${lon});
+          way["shop"="greengrocer"](around:${radius},${lat},${lon});
+          way["amenity"="marketplace"](around:${radius},${lat},${lon});
+          relation["amenity"="marketplace"](around:${radius},${lat},${lon});
         );
         out body center;
       `;
@@ -220,13 +252,24 @@ const NearbyStores: React.FC = () => {
           ? addressParts.join(' - ') 
           : (element.tags?.['addr:housenumber'] ? `رقم ${element.tags['addr:housenumber']}` : 'العنوان غير متوفر');
 
-        // Determine store type
+        // Determine store type - expanded types
         let type = 'محل';
         let typeKey = 'other';
-        if (element.tags?.shop === 'supermarket') { type = 'سوبرماركت'; typeKey = 'supermarket'; }
-        else if (element.tags?.shop === 'convenience') { type = 'بقالة'; typeKey = 'convenience'; }
-        else if (element.tags?.shop === 'grocery') { type = 'محل مواد غذائية'; typeKey = 'grocery'; }
-        else if (element.tags?.amenity === 'marketplace') { type = 'سوق'; typeKey = 'marketplace'; }
+        const shopType = element.tags?.shop;
+        const amenityType = element.tags?.amenity;
+        
+        if (shopType === 'supermarket') { type = 'سوبرماركت'; typeKey = 'supermarket'; }
+        else if (shopType === 'convenience') { type = 'بقالة'; typeKey = 'convenience'; }
+        else if (shopType === 'grocery') { type = 'محل مواد غذائية'; typeKey = 'grocery'; }
+        else if (shopType === 'greengrocer') { type = 'خضار وفواكه'; typeKey = 'grocery'; }
+        else if (shopType === 'bakery') { type = 'مخبزة'; typeKey = 'convenience'; }
+        else if (shopType === 'butcher') { type = 'جزار'; typeKey = 'convenience'; }
+        else if (shopType === 'deli') { type = 'أطعمة جاهزة'; typeKey = 'convenience'; }
+        else if (shopType === 'kiosk') { type = 'كشك'; typeKey = 'convenience'; }
+        else if (shopType === 'variety_store') { type = 'متجر متنوع'; typeKey = 'convenience'; }
+        else if (shopType === 'wholesale') { type = 'جملة'; typeKey = 'supermarket'; }
+        else if (shopType === 'general') { type = 'محل عام'; typeKey = 'convenience'; }
+        else if (amenityType === 'marketplace') { type = 'سوق'; typeKey = 'marketplace'; }
 
         return {
           id: element.id,
