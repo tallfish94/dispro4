@@ -86,6 +86,9 @@ export const translations: Translations = {
   'customers.no_results': { ar: 'لا توجد نتائج', fr: 'Aucun résultat' },
   'customers.confirm_delete': { ar: 'تأكيد الحذف', fr: 'Confirmer la suppression' },
   'customers.delete_message': { ar: 'هل أنت متأكد من حذف العميل', fr: 'Voulez-vous vraiment supprimer le client' },
+  'customers.search_location': { ar: 'ابحث عن موقع...', fr: 'Rechercher un lieu...' },
+  'customers.click_to_select': { ar: 'انقر على الخريطة لتحديد الموقع', fr: 'Cliquez sur la carte pour sélectionner' },
+  'customers.current_location': { ar: 'موقعي الحالي', fr: 'Ma position actuelle' },
   
   // Workers
   'workers.title': { ar: 'إدارة العمال', fr: 'Gestion des employés' },
