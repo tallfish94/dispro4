@@ -86,6 +86,15 @@ const OrdersContent: React.FC = () => {
     }
   }, [activeBranch, workerId]);
 
+  // Fallback: ensure customers are loaded when opening the create-order dialog
+  useEffect(() => {
+    if (!showAddDialog) return;
+    if (!workerId) return;
+    if (customers.length > 0) return;
+    fetchData();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [showAddDialog]);
+
   const fetchData = async () => {
     try {
       console.log('Fetching data... activeBranch:', activeBranch, 'workerId:', workerId);
@@ -110,8 +119,10 @@ const OrdersContent: React.FC = () => {
       
       if (customersRes.error) {
         console.error('Error fetching customers:', customersRes.error);
+        toast.error('تعذر جلب قائمة العملاء');
+        throw customersRes.error;
       }
-      if (customersRes.data) setCustomers(customersRes.data);
+      setCustomers(customersRes.data || []);
       if (productsRes.data) setProducts(productsRes.data);
       if (workersRes.data) setWorkers(workersRes.data.filter(w => w.role === 'worker'));
     } catch (error) {
