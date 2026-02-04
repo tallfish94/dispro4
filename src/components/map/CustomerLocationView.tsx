@@ -1,5 +1,4 @@
-import React from 'react';
-import { MapContainer, TileLayer, Marker, Popup } from 'react-leaflet';
+import React, { useEffect, useRef } from 'react';
 import { Button } from '@/components/ui/button';
 import { Navigation, ExternalLink } from 'lucide-react';
 import 'leaflet/dist/leaflet.css';
@@ -26,6 +25,41 @@ const CustomerLocationView: React.FC<CustomerLocationViewProps> = ({
   customerName,
   address,
 }) => {
+  const mapContainerRef = useRef<HTMLDivElement>(null);
+  const mapRef = useRef<L.Map | null>(null);
+
+  useEffect(() => {
+    if (!mapContainerRef.current || mapRef.current) return;
+
+    const map = L.map(mapContainerRef.current, {
+      center: [latitude, longitude],
+      zoom: 15,
+      scrollWheelZoom: false,
+    });
+
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+    }).addTo(map);
+
+    // Add marker with popup
+    const marker = L.marker([latitude, longitude]).addTo(map);
+    
+    if (customerName || address) {
+      let popupContent = '<div class="text-center">';
+      if (customerName) popupContent += `<p class="font-bold">${customerName}</p>`;
+      if (address) popupContent += `<p class="text-sm">${address}</p>`;
+      popupContent += '</div>';
+      marker.bindPopup(popupContent);
+    }
+
+    mapRef.current = map;
+
+    return () => {
+      map.remove();
+      mapRef.current = null;
+    };
+  }, [latitude, longitude, customerName, address]);
+
   const openInGoogleMaps = () => {
     const url = `https://www.google.com/maps/dir/?api=1&destination=${latitude},${longitude}`;
     window.open(url, '_blank');
@@ -40,27 +74,7 @@ const CustomerLocationView: React.FC<CustomerLocationViewProps> = ({
     <div className="space-y-3">
       {/* Map Container */}
       <div className="h-48 rounded-lg overflow-hidden border">
-        <MapContainer
-          center={[latitude, longitude]}
-          zoom={15}
-          style={{ height: '100%', width: '100%' }}
-          scrollWheelZoom={false}
-        >
-          <TileLayer
-            attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-            url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-          />
-          <Marker position={[latitude, longitude]}>
-            {(customerName || address) && (
-              <Popup>
-                <div className="text-center">
-                  {customerName && <p className="font-bold">{customerName}</p>}
-                  {address && <p className="text-sm">{address}</p>}
-                </div>
-              </Popup>
-            )}
-          </Marker>
-        </MapContainer>
+        <div ref={mapContainerRef} className="h-full w-full" />
       </div>
 
       {/* Navigation Buttons */}
