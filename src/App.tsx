@@ -19,6 +19,7 @@ import Settings from "./pages/admin/Settings";
 import PromoTable from "./pages/admin/PromoTable";
 import Branches from "./pages/admin/Branches";
 import Permissions from "./pages/admin/Permissions";
+import ActivityLogs from "./pages/admin/ActivityLogs";
 import NotFound from "./pages/NotFound";
 import { Loader2 } from "lucide-react";
 
@@ -138,6 +139,12 @@ const AppRoutes = () => {
       <Route path="/permissions" element={
         <ProtectedRoute adminOnly>
           <Permissions />
+        </ProtectedRoute>
+      } />
+
+      <Route path="/activity-logs" element={
+        <ProtectedRoute adminOnly>
+          <ActivityLogs />
         </ProtectedRoute>
       } />
 

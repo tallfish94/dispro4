@@ -1,47 +1,150 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { supabase } from '@/integrations/supabase/client';
-import { PromoWithDetails } from '@/types/database';
+import { PromoWithDetails, Customer, Product } from '@/types/database';
 import { useAuth } from '@/contexts/AuthContext';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
-import { Package, Calendar, User, Loader2, Search } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Label } from '@/components/ui/label';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Textarea } from '@/components/ui/textarea';
+import { Package, Calendar, User, Loader2, Search, Pencil, Trash2, Activity } from 'lucide-react';
 import { format } from 'date-fns';
 import { ar } from 'date-fns/locale';
 import { toast } from 'sonner';
+import { useLogActivity, useMyActivityLogs } from '@/hooks/useActivityLogs';
+import { ACTION_TYPES, ENTITY_TYPES } from '@/types/activityLog';
+import { Badge } from '@/components/ui/badge';
+import { ScrollArea } from '@/components/ui/scroll-area';
 
 const MyPromos: React.FC = () => {
-  const { workerId } = useAuth();
+  const { workerId, activeBranch } = useAuth();
   const [promos, setPromos] = useState<PromoWithDetails[]>([]);
+  const [customers, setCustomers] = useState<Customer[]>([]);
+  const [products, setProducts] = useState<Product[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
+  
+  // Edit dialog state
+  const [showEditDialog, setShowEditDialog] = useState(false);
+  const [editingPromo, setEditingPromo] = useState<PromoWithDetails | null>(null);
+  const [editVente, setEditVente] = useState(0);
+  const [editGratuite, setEditGratuite] = useState(0);
+  const [editCustomer, setEditCustomer] = useState('');
+  const [editProduct, setEditProduct] = useState('');
+  const [editNotes, setEditNotes] = useState('');
+  const [isSaving, setIsSaving] = useState(false);
+
+  const logActivity = useLogActivity();
+  const { data: myLogs } = useMyActivityLogs();
 
   useEffect(() => {
     if (workerId) {
-      fetchPromos();
+      fetchData();
     }
-  }, [workerId]);
+  }, [workerId, activeBranch]);
 
-  const fetchPromos = async () => {
+  const fetchData = async () => {
     try {
-      const { data, error } = await supabase
+      const [promosRes, customersRes, productsRes] = await Promise.all([
+        supabase
+          .from('promos')
+          .select(`*, customer:customers(*), product:products(*)`)
+          .eq('worker_id', workerId)
+          .order('promo_date', { ascending: false }),
+        supabase.from('customers').select('*').order('name'),
+        supabase.from('products').select('*').eq('is_active', true).order('name'),
+      ]);
+
+      if (promosRes.error) throw promosRes.error;
+      setPromos((promosRes.data || []) as PromoWithDetails[]);
+      if (customersRes.data) setCustomers(customersRes.data);
+      if (productsRes.data) setProducts(productsRes.data);
+    } catch (error) {
+      console.error('Error fetching data:', error);
+      toast.error('فشل تحميل البيانات');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleEdit = (promo: PromoWithDetails) => {
+    setEditingPromo(promo);
+    setEditVente(promo.vente_quantity);
+    setEditGratuite(promo.gratuite_quantity);
+    setEditCustomer(promo.customer_id);
+    setEditProduct(promo.product_id);
+    setEditNotes(promo.notes || '');
+    setShowEditDialog(true);
+  };
+
+  const handleSaveEdit = async () => {
+    if (!editingPromo) return;
+    
+    setIsSaving(true);
+    try {
+      const { error } = await supabase
         .from('promos')
-        .select(`
-          *,
-          customer:customers(*),
-          product:products(*)
-        `)
-        .eq('worker_id', workerId)
-        .order('promo_date', { ascending: false });
+        .update({
+          vente_quantity: editVente,
+          gratuite_quantity: editGratuite,
+          customer_id: editCustomer,
+          product_id: editProduct,
+          notes: editNotes || null,
+        })
+        .eq('id', editingPromo.id);
 
       if (error) throw error;
 
-      const promosData = data || [];
-      setPromos(promosData as PromoWithDetails[]);
-    } catch (error) {
-      console.error('Error fetching promos:', error);
-      toast.error('فشل تحميل العروض');
+      // Log activity
+      await logActivity.mutateAsync({
+        actionType: 'update',
+        entityType: 'promo',
+        entityId: editingPromo.id,
+        details: {
+          الكمية_المباعة: editVente,
+          الكمية_المجانية: editGratuite,
+        },
+      });
+
+      toast.success('تم تعديل العملية بنجاح');
+      setShowEditDialog(false);
+      fetchData();
+    } catch (error: any) {
+      toast.error(error.message);
     } finally {
-      setIsLoading(false);
+      setIsSaving(false);
+    }
+  };
+
+  const handleDelete = async (promo: PromoWithDetails) => {
+    if (!confirm('هل أنت متأكد من حذف هذه العملية؟')) return;
+
+    try {
+      const { error } = await supabase
+        .from('promos')
+        .delete()
+        .eq('id', promo.id);
+
+      if (error) throw error;
+
+      // Log activity
+      await logActivity.mutateAsync({
+        actionType: 'delete',
+        entityType: 'promo',
+        entityId: promo.id,
+        details: {
+          العميل: promo.customer?.name,
+          المنتج: promo.product?.name,
+        },
+      });
+
+      toast.success('تم حذف العملية');
+      fetchData();
+    } catch (error: any) {
+      toast.error(error.message);
     }
   };
 
@@ -58,7 +161,6 @@ const MyPromos: React.FC = () => {
     );
   }, [promos, searchQuery]);
 
-  // Calculate totals based on filtered results
   const totalVente = useMemo(() => 
     filteredPromos.reduce((sum, p) => sum + p.vente_quantity, 0), 
     [filteredPromos]
@@ -99,67 +201,208 @@ const MyPromos: React.FC = () => {
         </Card>
       </div>
 
-      {/* Search */}
-      <div className="relative">
-        <Search className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-        <Input
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-          placeholder="البحث عن عميل أو منتج..."
-          className="pr-10 text-right"
-        />
-      </div>
-
-      {/* Promos List */}
-      <div>
-        <h3 className="text-lg font-bold mb-3">سجل العروض ({filteredPromos.length})</h3>
+      {/* Tabs */}
+      <Tabs defaultValue="promos" className="w-full">
+        <TabsList className="grid w-full grid-cols-2">
+          <TabsTrigger value="promos">عملياتي</TabsTrigger>
+          <TabsTrigger value="activity">الأحداث</TabsTrigger>
+        </TabsList>
         
-        {filteredPromos.length === 0 ? (
-          <div className="text-center py-12 text-muted-foreground">
-            <Package className="w-12 h-12 mx-auto mb-3 opacity-50" />
-            <p>{searchQuery ? 'لا توجد نتائج للبحث' : 'لا توجد عروض مسجلة'}</p>
+        <TabsContent value="promos" className="space-y-4 mt-4">
+          {/* Search */}
+          <div className="relative">
+            <Search className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+            <Input
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="البحث عن عميل أو منتج..."
+              className="pr-10 text-right"
+            />
           </div>
-        ) : (
-          <div className="space-y-3">
-            {filteredPromos.map((promo) => (
-              <Card key={promo.id} className="overflow-hidden">
-                <CardContent className="p-4">
-                  <div className="flex items-start justify-between">
-                    <div className="flex-1">
-                      <div className="flex items-center gap-2 mb-2">
-                        <span className="bg-primary/10 text-primary px-2 py-1 rounded-md text-sm font-bold">
-                          {promo.vente_quantity} مبيعات
-                        </span>
-                        {promo.gratuite_quantity > 0 && (
-                          <span className="bg-green-100 text-green-700 px-2 py-1 rounded-md text-sm font-bold">
-                            {promo.gratuite_quantity} مجاني
-                          </span>
-                        )}
-                        <span className="font-bold">{promo.product?.name}</span>
+
+          {/* Promos List */}
+          <div>
+            <h3 className="text-lg font-bold mb-3">سجل العروض ({filteredPromos.length})</h3>
+            
+            {filteredPromos.length === 0 ? (
+              <div className="text-center py-12 text-muted-foreground">
+                <Package className="w-12 h-12 mx-auto mb-3 opacity-50" />
+                <p>{searchQuery ? 'لا توجد نتائج للبحث' : 'لا توجد عروض مسجلة'}</p>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {filteredPromos.map((promo) => (
+                  <Card key={promo.id} className="overflow-hidden">
+                    <CardContent className="p-4">
+                      <div className="flex items-start justify-between">
+                        <div className="flex-1">
+                          <div className="flex items-center gap-2 mb-2 flex-wrap">
+                            <span className="bg-primary/10 text-primary px-2 py-1 rounded-md text-sm font-bold">
+                              {promo.vente_quantity} مبيعات
+                            </span>
+                            {promo.gratuite_quantity > 0 && (
+                              <span className="bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400 px-2 py-1 rounded-md text-sm font-bold">
+                                {promo.gratuite_quantity} مجاني
+                              </span>
+                            )}
+                            <span className="font-bold">{promo.product?.name}</span>
+                          </div>
+                          <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                            <User className="w-4 h-4" />
+                            <span>{promo.customer?.name}</span>
+                          </div>
+                          <div className="flex items-center gap-2 text-sm text-muted-foreground mt-1">
+                            <Calendar className="w-4 h-4" />
+                            <span>
+                              {format(new Date(promo.promo_date), 'dd MMM yyyy - HH:mm', { locale: ar })}
+                            </span>
+                          </div>
+                          {promo.notes && (
+                            <p className="text-sm text-muted-foreground mt-2 bg-muted/50 p-2 rounded">
+                              {promo.notes}
+                            </p>
+                          )}
+                        </div>
+                        
+                        {/* Action buttons */}
+                        <div className="flex flex-col gap-2">
+                          <Button
+                            variant="outline"
+                            size="icon"
+                            className="h-8 w-8"
+                            onClick={() => handleEdit(promo)}
+                          >
+                            <Pencil className="w-4 h-4" />
+                          </Button>
+                          <Button
+                            variant="outline"
+                            size="icon"
+                            className="h-8 w-8 text-destructive"
+                            onClick={() => handleDelete(promo)}
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </Button>
+                        </div>
                       </div>
-                      <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                        <User className="w-4 h-4" />
-                        <span>{promo.customer?.name}</span>
-                      </div>
-                      <div className="flex items-center gap-2 text-sm text-muted-foreground mt-1">
-                        <Calendar className="w-4 h-4" />
-                        <span>
-                          {format(new Date(promo.promo_date), 'dd MMM yyyy - HH:mm', { locale: ar })}
-                        </span>
-                      </div>
-                      {promo.notes && (
-                        <p className="text-sm text-muted-foreground mt-2 bg-muted/50 p-2 rounded">
-                          {promo.notes}
-                        </p>
-                      )}
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+            )}
+          </div>
+        </TabsContent>
+        
+        <TabsContent value="activity" className="mt-4">
+          <ScrollArea className="h-[calc(100vh-300px)]">
+            <div className="space-y-3">
+              {myLogs?.map((log) => (
+                <Card key={log.id}>
+                  <CardContent className="p-3">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <Badge variant="outline">
+                        {ACTION_TYPES[log.action_type] || log.action_type}
+                      </Badge>
+                      <Badge variant="secondary">
+                        {ENTITY_TYPES[log.entity_type] || log.entity_type}
+                      </Badge>
                     </div>
-                  </div>
-                </CardContent>
-              </Card>
-            ))}
+                    {log.details && (
+                      <div className="mt-2 text-sm text-muted-foreground">
+                        {Object.entries(log.details).map(([key, value]) => (
+                          <span key={key} className="mr-2">{key}: {String(value)}</span>
+                        ))}
+                      </div>
+                    )}
+                    <p className="text-xs text-muted-foreground mt-2">
+                      {format(new Date(log.created_at), 'dd/MM/yyyy HH:mm', { locale: ar })}
+                    </p>
+                  </CardContent>
+                </Card>
+              ))}
+              
+              {(!myLogs || myLogs.length === 0) && (
+                <div className="text-center py-12 text-muted-foreground">
+                  <Activity className="w-12 h-12 mx-auto mb-3 opacity-50" />
+                  <p>لا توجد أحداث مسجلة</p>
+                </div>
+              )}
+            </div>
+          </ScrollArea>
+        </TabsContent>
+      </Tabs>
+
+      {/* Edit Dialog */}
+      <Dialog open={showEditDialog} onOpenChange={setShowEditDialog}>
+        <DialogContent className="max-w-sm" dir="rtl">
+          <DialogHeader>
+            <DialogTitle>تعديل العملية</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label>العميل</Label>
+              <Select value={editCustomer} onValueChange={setEditCustomer}>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {customers.map((c) => (
+                    <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            
+            <div className="space-y-2">
+              <Label>المنتج</Label>
+              <Select value={editProduct} onValueChange={setEditProduct}>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {products.map((p) => (
+                    <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label>كمية البيع</Label>
+                <Input
+                  type="number"
+                  value={editVente}
+                  onChange={(e) => setEditVente(Number(e.target.value))}
+                  min={0}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>كمية المجاني</Label>
+                <Input
+                  type="number"
+                  value={editGratuite}
+                  onChange={(e) => setEditGratuite(Number(e.target.value))}
+                  min={0}
+                />
+              </div>
+            </div>
+            
+            <div className="space-y-2">
+              <Label>ملاحظات</Label>
+              <Textarea
+                value={editNotes}
+                onChange={(e) => setEditNotes(e.target.value)}
+                className="text-right"
+              />
+            </div>
+            
+            <Button onClick={handleSaveEdit} className="w-full" disabled={isSaving}>
+              {isSaving ? <Loader2 className="w-4 h-4 ml-2 animate-spin" /> : null}
+              حفظ التعديلات
+            </Button>
           </div>
-        )}
-      </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };
