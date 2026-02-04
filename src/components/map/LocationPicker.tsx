@@ -21,6 +21,7 @@ interface LocationPickerProps {
   initialSearchQuery?: string;
   onSearchFromAddress?: () => void;
   addressToSearch?: string;
+  defaultWilaya?: string;
 }
 
 interface SearchResult {
@@ -36,6 +37,7 @@ const LocationPicker: React.FC<LocationPickerProps> = ({
   initialSearchQuery,
   onSearchFromAddress,
   addressToSearch,
+  defaultWilaya,
 }) => {
   const { t } = useLanguage();
   // Default to Algeria center
@@ -93,14 +95,19 @@ const LocationPicker: React.FC<LocationPickerProps> = ({
     };
   }, []);
 
-  // Auto-search when initialSearchQuery is provided
+  // Auto-search when initialSearchQuery or defaultWilaya is provided
   useEffect(() => {
-    if (initialSearchQuery && mapReady && !initialSearchDoneRef.current) {
+    if (mapReady && !initialSearchDoneRef.current && !position) {
       initialSearchDoneRef.current = true;
-      setSearchQuery(initialSearchQuery);
-      handleSearch(initialSearchQuery);
+      
+      // Priority: initialSearchQuery > defaultWilaya
+      const searchTerm = initialSearchQuery || defaultWilaya;
+      if (searchTerm) {
+        setSearchQuery(searchTerm);
+        handleSearch(searchTerm);
+      }
     }
-  }, [initialSearchQuery, mapReady]);
+  }, [initialSearchQuery, defaultWilaya, mapReady, position]);
 
   // Update marker when position changes
   useEffect(() => {

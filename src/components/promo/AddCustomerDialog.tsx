@@ -254,6 +254,7 @@ const AddCustomerDialog: React.FC<AddCustomerDialogProps> = ({
                 onLocationChange={handleLocationChange}
                 initialSearchQuery={searchAddressQuery}
                 addressToSearch={address}
+                defaultWilaya={activeBranch?.wilaya}
               />
             </CollapsibleContent>
           </Collapsible>
