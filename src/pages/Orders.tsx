@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { Customer, Product, Worker, PaymentType } from '@/types/database';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -12,7 +12,7 @@ import { Badge } from '@/components/ui/badge';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { 
   ShoppingCart, Plus, Minus, Loader2, Package, User, Calendar, 
-  CheckCircle, Clock, Truck, XCircle, UserCheck, Receipt, ReceiptText
+  CheckCircle, Clock, Truck, XCircle, UserCheck, Receipt, ReceiptText, Printer
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useLanguage } from '@/contexts/LanguageContext';
@@ -23,6 +23,7 @@ import { ar } from 'date-fns/locale';
 import ProductQuantityDialog from '@/components/orders/ProductQuantityDialog';
 import DeliveryWorkerSelect from '@/components/orders/DeliveryWorkerSelect';
 import PermissionGate from '@/components/auth/PermissionGate';
+import OrdersPrintView from '@/components/print/OrdersPrintView';
 
 const STATUS_CONFIG = {
   pending: { label: 'قيد الانتظار', color: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400', icon: Clock },
@@ -59,6 +60,11 @@ const OrdersContent: React.FC = () => {
   const [paymentType, setPaymentType] = useState<PaymentType>('with_invoice');
   const [selectedWorker, setSelectedWorker] = useState<string>('');
   const [selectedDeliveryWorker, setSelectedDeliveryWorker] = useState<string>('');
+  
+  // Print state
+  const [isPrintReady, setIsPrintReady] = useState(false);
+  const [allOrderItems, setAllOrderItems] = useState<Map<string, any[]>>(new Map());
+  const printRef = useRef<HTMLDivElement>(null);
   
   const { data: orders, isLoading } = useMyOrders();
   const { data: selectedOrderItems } = useOrderItems(selectedOrderId);
@@ -186,6 +192,45 @@ const OrdersContent: React.FC = () => {
     return products.find(p => p.id === productId)?.name || '';
   };
 
+  // Handle print
+  const handlePrint = async () => {
+    if (!orders || orders.length === 0) {
+      toast.error('لا توجد طلبات للطباعة');
+      return;
+    }
+
+    try {
+      // Fetch all order items for all orders
+      const orderIds = orders.map(o => o.id);
+      const { data: items, error } = await supabase
+        .from('order_items')
+        .select('*, product:products(*)')
+        .in('order_id', orderIds);
+
+      if (error) throw error;
+
+      // Group items by order_id
+      const itemsMap = new Map<string, any[]>();
+      items?.forEach(item => {
+        const existing = itemsMap.get(item.order_id) || [];
+        existing.push(item);
+        itemsMap.set(item.order_id, existing);
+      });
+
+      setAllOrderItems(itemsMap);
+      setIsPrintReady(true);
+
+      // Wait for render then print
+      setTimeout(() => {
+        window.print();
+        setIsPrintReady(false);
+      }, 100);
+    } catch (error: any) {
+      toast.error('حدث خطأ أثناء تحضير الطباعة');
+      console.error(error);
+    }
+  };
+
   if (isLoading) {
     return (
       <div className="flex items-center justify-center py-20">
@@ -196,16 +241,36 @@ const OrdersContent: React.FC = () => {
 
   return (
     <div className="p-4 space-y-4">
+      {/* Print View */}
+      <OrdersPrintView
+        ref={printRef}
+        orders={orders || []}
+        orderItems={allOrderItems}
+        products={products}
+        title="قائمة الطلبات"
+        isVisible={isPrintReady}
+      />
+
       {/* Header */}
       <div className="flex items-center justify-between">
         <h2 className="text-xl font-bold">الطلبيات</h2>
-        <Dialog open={showAddDialog} onOpenChange={setShowAddDialog}>
-          <DialogTrigger asChild>
-            <Button size="sm">
-              <ShoppingCart className="w-4 h-4 ml-2" />
-              طلبية جديدة
-            </Button>
-          </DialogTrigger>
+        <div className="flex items-center gap-2">
+          <Button 
+            variant="outline" 
+            size="sm" 
+            onClick={handlePrint}
+            disabled={!orders || orders.length === 0}
+          >
+            <Printer className="w-4 h-4 ml-2" />
+            طباعة
+          </Button>
+          <Dialog open={showAddDialog} onOpenChange={setShowAddDialog}>
+            <DialogTrigger asChild>
+              <Button size="sm">
+                <ShoppingCart className="w-4 h-4 ml-2" />
+                طلبية جديدة
+              </Button>
+            </DialogTrigger>
           <DialogContent className="max-w-lg max-h-[90vh]" dir="rtl">
             <DialogHeader>
               <DialogTitle>إنشاء طلبية جديدة</DialogTitle>
@@ -358,8 +423,8 @@ const OrdersContent: React.FC = () => {
             </ScrollArea>
           </DialogContent>
         </Dialog>
+        </div>
       </div>
-
       {/* Stats */}
       <div className="grid grid-cols-2 gap-3">
         <Card className="bg-primary/10">
