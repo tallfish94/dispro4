@@ -6,7 +6,7 @@ import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { 
   Search, MapPin, Loader2, Store, Phone, Navigation, 
-  Building2, ShoppingCart, RefreshCw, UserPlus, Check 
+  Building2, ShoppingCart, RefreshCw, UserPlus, Check, AlertTriangle, Filter
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useLanguage } from '@/contexts/LanguageContext';
@@ -69,6 +69,8 @@ const NearbyStores: React.FC = () => {
   const [mapReady, setMapReady] = useState(false);
   const [savingStoreId, setSavingStoreId] = useState<number | null>(null);
   const [savedStoreIds, setSavedStoreIds] = useState<Set<number>>(new Set());
+  const [apiError, setApiError] = useState<{ lat: number; lon: number } | null>(null);
+  const [selectedFilter, setSelectedFilter] = useState<string>('all');
   const initialLoadDone = useRef(false);
   
   const mapContainerRef = useRef<HTMLDivElement>(null);
@@ -147,9 +149,10 @@ const NearbyStores: React.FC = () => {
   };
 
   // Search for nearby stores using Overpass API
-  const searchNearbyStores = useCallback(async (lat: number, lon: number) => {
+  const searchNearbyStores = useCallback(async (lat: number, lon: number, retryCount = 0) => {
     setIsLoadingStores(true);
     setStores([]);
+    setApiError(null);
 
     // Clear existing markers
     markersRef.current.forEach(marker => marker.remove());
@@ -181,6 +184,10 @@ const NearbyStores: React.FC = () => {
         },
       });
 
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}`);
+      }
+
       const data = await response.json();
       
       const storesList: NearbyStore[] = data.elements.map((element: any) => {
@@ -200,10 +207,11 @@ const NearbyStores: React.FC = () => {
 
         // Determine store type
         let type = 'محل';
-        if (element.tags?.shop === 'supermarket') type = 'سوبرماركت';
-        else if (element.tags?.shop === 'convenience') type = 'بقالة';
-        else if (element.tags?.shop === 'grocery') type = 'محل مواد غذائية';
-        else if (element.tags?.amenity === 'marketplace') type = 'سوق';
+        let typeKey = 'other';
+        if (element.tags?.shop === 'supermarket') { type = 'سوبرماركت'; typeKey = 'supermarket'; }
+        else if (element.tags?.shop === 'convenience') { type = 'بقالة'; typeKey = 'convenience'; }
+        else if (element.tags?.shop === 'grocery') { type = 'محل مواد غذائية'; typeKey = 'grocery'; }
+        else if (element.tags?.amenity === 'marketplace') { type = 'سوق'; typeKey = 'marketplace'; }
 
         return {
           id: element.id,
@@ -213,6 +221,7 @@ const NearbyStores: React.FC = () => {
           lat: storeLat,
           lon: storeLon,
           type,
+          typeKey,
         };
       }).filter((store: NearbyStore) => store.lat && store.lon);
 
@@ -242,11 +251,32 @@ const NearbyStores: React.FC = () => {
       }
     } catch (error) {
       console.error('Error fetching stores:', error);
-      toast.error('حدث خطأ في جلب المحلات');
+      
+      // Auto retry once
+      if (retryCount < 1) {
+        toast.info('جاري إعادة المحاولة...');
+        setTimeout(() => searchNearbyStores(lat, lon, retryCount + 1), 2000);
+        return;
+      }
+      
+      // Show error with retry option
+      setApiError({ lat, lon });
+      toast.error('فشل الاتصال بخدمة البحث. اضغط على "إعادة المحاولة"');
     } finally {
       setIsLoadingStores(false);
     }
   }, []);
+
+  // Filter stores based on selected filter
+  const filteredStores = selectedFilter === 'all' 
+    ? stores 
+    : stores.filter(store => {
+        if (selectedFilter === 'supermarket') return store.type === 'سوبرماركت';
+        if (selectedFilter === 'convenience') return store.type === 'بقالة';
+        if (selectedFilter === 'grocery') return store.type === 'محل مواد غذائية';
+        if (selectedFilter === 'marketplace') return store.type === 'سوق';
+        return true;
+      });
 
   // Auto-load from URL params
   useEffect(() => {
@@ -372,7 +402,7 @@ const NearbyStores: React.FC = () => {
 
         {/* Search Results Dropdown */}
         {showResults && searchResults.length > 0 && (
-          <div className="absolute z-50 w-full mt-1 bg-popover border rounded-lg shadow-lg max-h-48 overflow-y-auto">
+          <div className="absolute z-[2000] w-full mt-1 bg-popover border rounded-lg shadow-lg max-h-48 overflow-y-auto">
             {searchResults.map((result, index) => (
               <button
                 key={index}
@@ -389,6 +419,83 @@ const NearbyStores: React.FC = () => {
           </div>
         )}
       </div>
+
+      {/* API Error with Retry */}
+      {apiError && (
+        <Card className="border-destructive bg-destructive/10">
+          <CardContent className="p-4">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <AlertTriangle className="w-5 h-5 text-destructive" />
+                <div>
+                  <p className="font-medium text-destructive">فشل الاتصال بخدمة البحث</p>
+                  <p className="text-sm text-muted-foreground">تحقق من اتصالك بالإنترنت وحاول مرة أخرى</p>
+                </div>
+              </div>
+              <Button
+                variant="destructive"
+                size="sm"
+                onClick={() => searchNearbyStores(apiError.lat, apiError.lon)}
+                disabled={isLoadingStores}
+              >
+                <RefreshCw className={`w-4 h-4 ml-1 ${isLoadingStores ? 'animate-spin' : ''}`} />
+                إعادة المحاولة
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Store Type Filters */}
+      {stores.length > 0 && (
+        <div className="flex gap-2 flex-wrap">
+          <Button
+            variant={selectedFilter === 'all' ? 'default' : 'outline'}
+            size="sm"
+            onClick={() => setSelectedFilter('all')}
+            className="gap-1"
+          >
+            <Filter className="w-3 h-3" />
+            الكل ({stores.length})
+          </Button>
+          {stores.some(s => s.type === 'سوبرماركت') && (
+            <Button
+              variant={selectedFilter === 'supermarket' ? 'default' : 'outline'}
+              size="sm"
+              onClick={() => setSelectedFilter('supermarket')}
+            >
+              سوبرماركت ({stores.filter(s => s.type === 'سوبرماركت').length})
+            </Button>
+          )}
+          {stores.some(s => s.type === 'بقالة') && (
+            <Button
+              variant={selectedFilter === 'convenience' ? 'default' : 'outline'}
+              size="sm"
+              onClick={() => setSelectedFilter('convenience')}
+            >
+              بقالة ({stores.filter(s => s.type === 'بقالة').length})
+            </Button>
+          )}
+          {stores.some(s => s.type === 'محل مواد غذائية') && (
+            <Button
+              variant={selectedFilter === 'grocery' ? 'default' : 'outline'}
+              size="sm"
+              onClick={() => setSelectedFilter('grocery')}
+            >
+              مواد غذائية ({stores.filter(s => s.type === 'محل مواد غذائية').length})
+            </Button>
+          )}
+          {stores.some(s => s.type === 'سوق') && (
+            <Button
+              variant={selectedFilter === 'marketplace' ? 'default' : 'outline'}
+              size="sm"
+              onClick={() => setSelectedFilter('marketplace')}
+            >
+              سوق ({stores.filter(s => s.type === 'سوق').length})
+            </Button>
+          )}
+        </div>
+      )}
 
       {/* Map */}
       <div className="relative h-64 rounded-lg overflow-hidden border">
@@ -409,7 +516,7 @@ const NearbyStores: React.FC = () => {
         <div className="flex items-center justify-between">
           <Badge variant="secondary" className="gap-1">
             <ShoppingCart className="w-3 h-3" />
-            {stores.length} محل
+            {filteredStores.length} / {stores.length} محل
           </Badge>
           <Button
             variant="ghost"
@@ -425,7 +532,7 @@ const NearbyStores: React.FC = () => {
 
       {/* Stores List */}
       <div className="space-y-3">
-        {stores.map((store) => (
+        {filteredStores.map((store) => (
           <Card key={store.id} className="overflow-hidden">
             <CardContent className="p-4">
               <div className="flex items-start justify-between gap-3">
