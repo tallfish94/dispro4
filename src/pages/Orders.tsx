@@ -507,20 +507,7 @@ const OrdersContent: React.FC = () => {
                       ) : (
                         filteredCustomers.map((customer) => (
                           <SelectItem key={customer.id} value={customer.id}>
-                            <div className="flex items-center gap-2 w-full">
-                              <div className="w-7 h-7 rounded-full bg-primary/10 flex items-center justify-center text-primary text-xs font-bold">
-                                {customer.name?.charAt(0) || '?'}
-                              </div>
-                              <div className="flex-1">
-                                <span className="font-medium">{customer.name}</span>
-                                {customer.wilaya && (
-                                  <span className="text-xs text-muted-foreground flex items-center gap-1 mt-0.5">
-                                    <MapPin className="w-3 h-3" />
-                                    {customer.wilaya}
-                                  </span>
-                                )}
-                              </div>
-                            </div>
+                            {customer.name}{customer.wilaya ? ` (${customer.wilaya})` : ''}
                           </SelectItem>
                         ))
                       )}
