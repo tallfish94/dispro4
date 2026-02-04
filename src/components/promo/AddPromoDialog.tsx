@@ -43,6 +43,8 @@ const AddPromoDialog: React.FC<AddPromoDialogProps> = ({
   const [customerSearchOpen, setCustomerSearchOpen] = useState(false);
 
   const isAdmin = role === 'admin';
+  const isBranchAdmin = role === 'branch_admin';
+  const canSetBonus = isAdmin || isBranchAdmin;
   
   const selectedCustomer = customers.find(c => c.id === selectedCustomerId);
 
@@ -298,7 +300,7 @@ const AddPromoDialog: React.FC<AddPromoDialogProps> = ({
             </div>
 
             {/* Admin Only: Bonus Section */}
-            {isAdmin && (
+            {canSetBonus && (
               <div className="space-y-3 p-4 bg-gradient-to-r from-amber-500/10 to-orange-500/10 rounded-xl border border-amber-500/20">
                 <div className="flex items-center justify-between">
                   <Label className="flex items-center gap-2 font-semibold">

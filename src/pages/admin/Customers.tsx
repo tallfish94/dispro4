@@ -7,7 +7,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
@@ -15,6 +15,7 @@ import { Plus, User, Loader2, Trash2, Phone, MapPin, Search, Pencil, Building2, 
 import { toast } from 'sonner';
 import { ALGERIAN_WILAYAS, DEFAULT_WILAYA } from '@/data/algerianWilayas';
 import LazyLocationPicker from '@/components/map/LazyLocationPicker';
+import AddCustomerDialog from '@/components/promo/AddCustomerDialog';
 
 const Customers: React.FC = () => {
   const { workerId, activeBranch, role } = useAuth();
@@ -25,7 +26,7 @@ const Customers: React.FC = () => {
   const [showAddDialog, setShowAddDialog] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   
-  // Add/Edit form state
+  // Edit form state
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [address, setAddress] = useState('');
@@ -93,42 +94,9 @@ const Customers: React.FC = () => {
     return branches.find(b => b.id === branchId)?.name;
   };
 
-  const handleAddCustomer = async (e: React.FormEvent) => {
-    e.preventDefault();
-
-    if (!name.trim()) {
-      toast.error(t('customers.name'));
-      return;
-    }
-
-    setIsSaving(true);
-    try {
-      // Use activeBranch automatically for admins
-      const finalBranchId = role === 'admin' && activeBranch ? activeBranch.id : null;
-      
-      const { error } = await supabase.from('customers').insert({
-        name: name.trim(),
-        phone: phone.trim() || null,
-        address: address.trim() || null,
-        wilaya: wilaya,
-        branch_id: finalBranchId,
-        created_by: workerId,
-        latitude: latitude,
-        longitude: longitude,
-      });
-
-      if (error) throw error;
-
-      toast.success(t('customers.add') + ' ✓');
-      setShowAddDialog(false);
-      resetForm();
-      fetchData();
-    } catch (error: any) {
-      console.error('Error adding customer:', error);
-      toast.error(error.message);
-    } finally {
-      setIsSaving(false);
-    }
+  const handleCustomerAdded = (newCustomer: Customer) => {
+    setCustomers(prev => [...prev, newCustomer].sort((a, b) => a.name.localeCompare(b.name)));
+    setShowAddDialog(false);
   };
 
   const handleEditCustomer = async (e: React.FormEvent) => {
@@ -240,121 +208,10 @@ const Customers: React.FC = () => {
       {/* Header */}
       <div className="flex items-center justify-between">
         <h2 className="text-xl font-bold">{t('customers.title')}</h2>
-        <Dialog open={showAddDialog} onOpenChange={(open) => {
-          setShowAddDialog(open);
-          if (!open) resetForm();
-        }}>
-          <DialogTrigger asChild>
-            <Button size="sm">
-              <Plus className="w-4 h-4 ml-2" />
-              {t('customers.add')}
-            </Button>
-          </DialogTrigger>
-          <DialogContent className="max-w-sm max-h-[90vh] overflow-y-auto" dir="rtl">
-            <DialogHeader>
-              <DialogTitle>{t('customers.add_new')}</DialogTitle>
-            </DialogHeader>
-            <form onSubmit={handleAddCustomer} className="space-y-4">
-              <div className="space-y-2">
-                <Label>{t('customers.name')} *</Label>
-                <Input
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder={t('customers.name')}
-                  className="text-right"
-                  autoFocus
-                />
-              </div>
-              <div className="space-y-2">
-                <Label>{t('common.phone')}</Label>
-                <Input
-                  type="tel"
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  placeholder={t('common.phone')}
-                  className="text-right"
-                  dir="ltr"
-                />
-              </div>
-              <div className="space-y-2">
-                <Label>{t('customers.wilaya')}</Label>
-                <Select value={wilaya} onValueChange={setWilaya}>
-                  <SelectTrigger>
-                    <SelectValue placeholder={t('customers.select_wilaya')} />
-                  </SelectTrigger>
-                  <SelectContent className="bg-popover z-50 max-h-60">
-                    {ALGERIAN_WILAYAS.map((w) => (
-                      <SelectItem key={w.code} value={w.name}>
-                        {w.code} - {w.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              {/* Show active branch info if admin has selected one */}
-              {role === 'admin' && activeBranch && (
-                <div className="space-y-2">
-                  <Label>{t('nav.branches')}</Label>
-                  <div className="p-3 bg-primary/10 rounded-lg border border-primary/20">
-                    <p className="font-medium">{activeBranch.name}</p>
-                    <p className="text-sm text-muted-foreground">{activeBranch.wilaya}</p>
-                  </div>
-                </div>
-              )}
-              <div className="space-y-2">
-                <Label>{t('common.address')}</Label>
-                <Input
-                  value={address}
-                  onChange={(e) => setAddress(e.target.value)}
-                  placeholder={t('common.address')}
-                  className="text-right"
-                />
-              </div>
-              
-              {/* Location Map Section - GPS Feature */}
-              <Collapsible open={showMap} onOpenChange={setShowMap}>
-                <CollapsibleTrigger asChild>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="w-full justify-between border-primary/30 hover:bg-primary/5"
-                  >
-                    <span className="flex items-center gap-2">
-                      <Navigation className="w-4 h-4 text-primary" />
-                      <span>تحديد الموقع على الخريطة (GPS)</span>
-                      {latitude && longitude && (
-                        <span className="text-xs bg-primary text-primary-foreground px-1.5 py-0.5 rounded">✓</span>
-                      )}
-                    </span>
-                    {showMap ? (
-                      <ChevronUp className="w-4 h-4" />
-                    ) : (
-                      <ChevronDown className="w-4 h-4" />
-                    )}
-                  </Button>
-                </CollapsibleTrigger>
-                <CollapsibleContent className="pt-3">
-                  <LazyLocationPicker
-                    latitude={latitude}
-                    longitude={longitude}
-                    onLocationChange={handleLocationChange}
-                  />
-                </CollapsibleContent>
-              </Collapsible>
-              
-              <Button type="submit" className="w-full" disabled={isSaving}>
-                {isSaving ? (
-                  <>
-                    <Loader2 className="w-4 h-4 ml-2 animate-spin" />
-                    {t('common.loading')}
-                  </>
-                ) : (
-                  t('customers.add')
-                )}
-              </Button>
-            </form>
-          </DialogContent>
-        </Dialog>
+        <Button size="sm" onClick={() => setShowAddDialog(true)}>
+          <Plus className="w-4 h-4 ml-2" />
+          {t('customers.add')}
+        </Button>
       </div>
 
       {/* Stats */}
@@ -447,6 +304,13 @@ const Customers: React.FC = () => {
         )}
       </div>
 
+      {/* Add Customer Dialog - Using unified component */}
+      <AddCustomerDialog
+        open={showAddDialog}
+        onOpenChange={setShowAddDialog}
+        onSuccess={handleCustomerAdded}
+      />
+
       {/* Edit Dialog */}
       <Dialog open={showEditDialog} onOpenChange={(open) => {
         setShowEditDialog(open);
@@ -496,22 +360,24 @@ const Customers: React.FC = () => {
                 </SelectContent>
               </Select>
             </div>
-            <div className="space-y-2">
-              <Label>{t('nav.branches')}</Label>
-              <Select value={branchId || 'none'} onValueChange={(val) => setBranchId(val === 'none' ? '' : val)}>
-                <SelectTrigger>
-                  <SelectValue placeholder={t('branches.select')} />
-                </SelectTrigger>
-                <SelectContent className="bg-popover z-50 max-h-60">
-                  <SelectItem value="none">{t('branches.no_admin')}</SelectItem>
-                  {branches.map((branch) => (
-                    <SelectItem key={branch.id} value={branch.id}>
-                      {branch.name} - {branch.wilaya}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
+            {role === 'admin' && (
+              <div className="space-y-2">
+                <Label>{t('nav.branches')}</Label>
+                <Select value={branchId} onValueChange={setBranchId}>
+                  <SelectTrigger>
+                    <SelectValue placeholder={t('branches.select_branch')} />
+                  </SelectTrigger>
+                  <SelectContent className="bg-popover z-50 max-h-60">
+                    <SelectItem value="">بدون فرع</SelectItem>
+                    {branches.map((branch) => (
+                      <SelectItem key={branch.id} value={branch.id}>
+                        {branch.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
             <div className="space-y-2">
               <Label>{t('common.address')}</Label>
               <Input
@@ -522,7 +388,7 @@ const Customers: React.FC = () => {
               />
             </div>
             
-            {/* Location Map Section */}
+            {/* Location Map Section - GPS Feature */}
             <Collapsible open={showMap} onOpenChange={setShowMap}>
               <CollapsibleTrigger asChild>
                 <Button
@@ -532,7 +398,7 @@ const Customers: React.FC = () => {
                 >
                   <span className="flex items-center gap-2">
                     <Navigation className="w-4 h-4 text-primary" />
-                    <span>تحديد/تعديل الموقع على الخريطة</span>
+                    <span>تحديد الموقع على الخريطة (GPS)</span>
                     {latitude && longitude && (
                       <span className="text-xs bg-primary text-primary-foreground px-1.5 py-0.5 rounded">✓</span>
                     )}
@@ -567,16 +433,16 @@ const Customers: React.FC = () => {
         </DialogContent>
       </Dialog>
 
-      {/* Delete Confirmation Dialog */}
-      <AlertDialog open={!!customerToDelete} onOpenChange={(open) => !open && setCustomerToDelete(null)}>
+      {/* Delete Confirmation */}
+      <AlertDialog open={!!customerToDelete} onOpenChange={() => setCustomerToDelete(null)}>
         <AlertDialogContent dir="rtl">
           <AlertDialogHeader>
-            <AlertDialogTitle>{t('customers.confirm_delete')}</AlertDialogTitle>
+            <AlertDialogTitle>{t('common.confirm')}</AlertDialogTitle>
             <AlertDialogDescription>
-              {t('customers.delete_message')} "{customerToDelete?.name}"؟
+              {t('customers.delete_confirm')} "{customerToDelete?.name}"؟
             </AlertDialogDescription>
           </AlertDialogHeader>
-          <AlertDialogFooter className="flex gap-2">
+          <AlertDialogFooter className="gap-2">
             <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
             <AlertDialogAction
               onClick={handleDeleteCustomer}
