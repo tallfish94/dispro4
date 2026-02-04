@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { supabase } from '@/integrations/supabase/client';
-import { Worker, Branch } from '@/types/database';
+import { Worker, Branch, AppRole } from '@/types/database';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -8,27 +8,39 @@ import { Label } from '@/components/ui/label';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
-import { UserPlus, Users, Loader2, Eye, EyeOff, Shield, Building2 } from 'lucide-react';
+import { Checkbox } from '@/components/ui/checkbox';
+import { UserPlus, Users, Loader2, Eye, EyeOff, Shield, Building2, Plus, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useAuth } from '@/contexts/AuthContext';
+import { Badge } from '@/components/ui/badge';
 
-type AppRole = 'admin' | 'worker' | 'supervisor' | 'branch_admin';
+interface WorkerRoleEntry {
+  id?: string;
+  role: AppRole;
+  branch_id: string | null;
+  branch_name?: string | null;
+}
+
+interface WorkerWithRoles extends Worker {
+  worker_roles: WorkerRoleEntry[];
+}
 
 const Workers: React.FC = () => {
   const { t } = useLanguage();
   const { activeBranch, role } = useAuth();
-  const [workers, setWorkers] = useState<Worker[]>([]);
+  const [workers, setWorkers] = useState<WorkerWithRoles[]>([]);
   const [branches, setBranches] = useState<Branch[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [showAddDialog, setShowAddDialog] = useState(false);
+  const [showRolesDialog, setShowRolesDialog] = useState(false);
+  const [selectedWorker, setSelectedWorker] = useState<WorkerWithRoles | null>(null);
   
   // Form state
   const [username, setUsername] = useState('');
   const [fullName, setFullName] = useState('');
   const [password, setPassword] = useState('');
-  const [workerRole, setWorkerRole] = useState<AppRole>('worker');
-  const [branchId, setBranchId] = useState<string>('none');
+  const [workerRoles, setWorkerRoles] = useState<WorkerRoleEntry[]>([{ role: 'worker', branch_id: null }]);
   const [showPassword, setShowPassword] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
 
@@ -39,6 +51,8 @@ const Workers: React.FC = () => {
     worker: t('workers.role_worker'),
   };
 
+  const ALL_ROLES: AppRole[] = ['worker', 'branch_admin', 'supervisor', 'admin'];
+
   useEffect(() => {
     fetchData();
   }, []);
@@ -46,22 +60,40 @@ const Workers: React.FC = () => {
   // Filter workers by activeBranch
   const filteredWorkers = useMemo(() => {
     if (role === 'admin' && activeBranch) {
-      return workers.filter(w => w.branch_id === activeBranch.id);
+      return workers.filter(w => 
+        w.branch_id === activeBranch.id || 
+        w.worker_roles.some(wr => wr.branch_id === activeBranch.id)
+      );
     }
     return workers;
   }, [workers, activeBranch, role]);
 
   const fetchData = async () => {
     try {
-      const [workersRes, branchesRes] = await Promise.all([
+      const [workersRes, branchesRes, workerRolesRes] = await Promise.all([
         supabase.from('workers').select('*').order('created_at', { ascending: false }),
-        supabase.from('branches').select('*').eq('is_active', true).order('name')
+        supabase.from('branches').select('*').eq('is_active', true).order('name'),
+        supabase.from('worker_roles').select('*, branches(name)')
       ]);
 
       if (workersRes.error) throw workersRes.error;
       if (branchesRes.error) throw branchesRes.error;
+      if (workerRolesRes.error) throw workerRolesRes.error;
 
-      setWorkers(workersRes.data || []);
+      // Map worker roles to workers
+      const workersWithRoles: WorkerWithRoles[] = (workersRes.data || []).map(worker => ({
+        ...worker,
+        worker_roles: (workerRolesRes.data || [])
+          .filter(wr => wr.worker_id === worker.id)
+          .map(wr => ({
+            id: wr.id,
+            role: wr.role as AppRole,
+            branch_id: wr.branch_id,
+            branch_name: (wr.branches as any)?.name || null
+          }))
+      }));
+
+      setWorkers(workersWithRoles);
       setBranches(branchesRes.data || []);
     } catch (error) {
       console.error('Error fetching data:', error);
@@ -76,11 +108,36 @@ const Workers: React.FC = () => {
     return branches.find(b => b.id === branchId)?.name;
   };
 
+  const addRoleEntry = () => {
+    setWorkerRoles([...workerRoles, { role: 'worker', branch_id: null }]);
+  };
+
+  const removeRoleEntry = (index: number) => {
+    if (workerRoles.length > 1) {
+      setWorkerRoles(workerRoles.filter((_, i) => i !== index));
+    }
+  };
+
+  const updateRoleEntry = (index: number, field: 'role' | 'branch_id', value: string) => {
+    const updated = [...workerRoles];
+    if (field === 'role') {
+      updated[index].role = value as AppRole;
+    } else {
+      updated[index].branch_id = value === 'none' ? null : value;
+    }
+    setWorkerRoles(updated);
+  };
+
   const handleAddWorker = async (e: React.FormEvent) => {
     e.preventDefault();
 
     if (!username.trim() || !fullName.trim() || !password.trim()) {
       toast.error(t('auth.fill_all_fields'));
+      return;
+    }
+
+    if (workerRoles.length === 0) {
+      toast.error('يجب تحديد صلاحية واحدة على الأقل');
       return;
     }
 
@@ -97,37 +154,113 @@ const Workers: React.FC = () => {
         throw new Error(t('auth.invalid_credentials'));
       }
 
-      // Create worker record directly (no Supabase Auth needed)
+      // Create worker record
       const passwordHash = btoa(password);
       
-      // Use activeBranch if admin has selected one
-      const finalBranchId = branchId && branchId !== 'none' 
-        ? branchId 
-        : (role === 'admin' && activeBranch ? activeBranch.id : null);
+      // Use the first role's branch or activeBranch as the default
+      const firstRole = workerRoles[0];
+      const finalBranchId = firstRole.branch_id || (role === 'admin' && activeBranch ? activeBranch.id : null);
       
-      const { error: workerError } = await supabase
+      const { data: newWorker, error: workerError } = await supabase
         .from('workers')
         .insert({
           username: username.trim().toLowerCase(),
           full_name: fullName.trim(),
           password_hash: passwordHash,
-          role: workerRole,
+          role: firstRole.role,
           branch_id: finalBranchId,
-          is_active: true, // Always active by default
-        });
+          is_active: true,
+        })
+        .select()
+        .single();
 
       if (workerError) throw workerError;
+
+      // Insert worker roles
+      const rolesToInsert = workerRoles.map(wr => ({
+        worker_id: newWorker.id,
+        role: wr.role,
+        branch_id: wr.branch_id || (role === 'admin' && activeBranch ? activeBranch.id : null)
+      }));
+
+      const { error: rolesError } = await supabase
+        .from('worker_roles')
+        .insert(rolesToInsert);
+
+      if (rolesError) throw rolesError;
 
       toast.success(t('workers.add') + ' ✓');
       setShowAddDialog(false);
       setUsername('');
       setFullName('');
       setPassword('');
-      setWorkerRole('worker');
-      setBranchId('none');
+      setWorkerRoles([{ role: 'worker', branch_id: null }]);
       fetchData();
     } catch (error: any) {
       console.error('Error adding worker:', error);
+      toast.error(error.message);
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const openRolesDialog = (worker: WorkerWithRoles) => {
+    setSelectedWorker(worker);
+    setWorkerRoles(worker.worker_roles.length > 0 
+      ? worker.worker_roles.map(wr => ({ role: wr.role, branch_id: wr.branch_id, id: wr.id }))
+      : [{ role: worker.role, branch_id: worker.branch_id }]
+    );
+    setShowRolesDialog(true);
+  };
+
+  const saveWorkerRoles = async () => {
+    if (!selectedWorker) return;
+
+    if (workerRoles.length === 0) {
+      toast.error('يجب تحديد صلاحية واحدة على الأقل');
+      return;
+    }
+
+    setIsSaving(true);
+    try {
+      // Delete existing roles
+      const { error: deleteError } = await supabase
+        .from('worker_roles')
+        .delete()
+        .eq('worker_id', selectedWorker.id);
+
+      if (deleteError) throw deleteError;
+
+      // Insert new roles
+      const rolesToInsert = workerRoles.map(wr => ({
+        worker_id: selectedWorker.id,
+        role: wr.role,
+        branch_id: wr.branch_id
+      }));
+
+      const { error: insertError } = await supabase
+        .from('worker_roles')
+        .insert(rolesToInsert);
+
+      if (insertError) throw insertError;
+
+      // Update the main worker record with the first role
+      const { error: updateError } = await supabase
+        .from('workers')
+        .update({ 
+          role: workerRoles[0].role,
+          branch_id: workerRoles[0].branch_id 
+        })
+        .eq('id', selectedWorker.id);
+
+      if (updateError) throw updateError;
+
+      toast.success('تم تحديث الصلاحيات بنجاح');
+      setShowRolesDialog(false);
+      setSelectedWorker(null);
+      fetchData();
+    } catch (error: any) {
+      console.error('Error updating worker roles:', error);
       toast.error(error.message);
     } finally {
       setIsSaving(false);
@@ -151,39 +284,75 @@ const Workers: React.FC = () => {
     }
   };
 
-  const updateWorkerRole = async (worker: Worker, newRole: AppRole) => {
-    try {
-      const { error } = await supabase
-        .from('workers')
-        .update({ role: newRole })
-        .eq('id', worker.id);
-
-      if (error) throw error;
-
-      toast.success(`${t('workers.role')}: ${ROLE_LABELS[newRole]}`);
-      fetchData();
-    } catch (error) {
-      console.error('Error updating worker role:', error);
-      toast.error(t('common.loading'));
-    }
-  };
-
-  const updateWorkerBranch = async (worker: Worker, newBranchId: string) => {
-    try {
-      const { error } = await supabase
-        .from('workers')
-        .update({ branch_id: newBranchId && newBranchId !== 'none' ? newBranchId : null })
-        .eq('id', worker.id);
-
-      if (error) throw error;
-
-      toast.success(t('nav.branches') + ' ✓');
-      fetchData();
-    } catch (error) {
-      console.error('Error updating worker branch:', error);
-      toast.error(t('common.loading'));
-    }
-  };
+  const RoleEntryForm = ({ roles, onAdd, onRemove, onUpdate, showBranchDefault = false }: {
+    roles: WorkerRoleEntry[];
+    onAdd: () => void;
+    onRemove: (index: number) => void;
+    onUpdate: (index: number, field: 'role' | 'branch_id', value: string) => void;
+    showBranchDefault?: boolean;
+  }) => (
+    <div className="space-y-3">
+      <div className="flex items-center justify-between">
+        <Label>الصلاحيات</Label>
+        <Button type="button" variant="outline" size="sm" onClick={onAdd}>
+          <Plus className="w-4 h-4 ml-1" />
+          إضافة صلاحية
+        </Button>
+      </div>
+      {roles.map((roleEntry, index) => (
+        <div key={index} className="flex items-center gap-2 p-3 border rounded-lg bg-muted/30">
+          <div className="flex-1 space-y-2">
+            <Select
+              value={roleEntry.role}
+              onValueChange={(val) => onUpdate(index, 'role', val)}
+            >
+              <SelectTrigger className="h-9">
+                <SelectValue placeholder="اختر الصلاحية" />
+              </SelectTrigger>
+              <SelectContent>
+                {ALL_ROLES.map(r => (
+                  <SelectItem key={r} value={r}>{ROLE_LABELS[r]}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            {(showBranchDefault && role === 'admin' && activeBranch) ? (
+              <div className="text-sm text-muted-foreground px-2">
+                الفرع: {activeBranch.name}
+              </div>
+            ) : (
+              <Select
+                value={roleEntry.branch_id || 'none'}
+                onValueChange={(val) => onUpdate(index, 'branch_id', val)}
+              >
+                <SelectTrigger className="h-9">
+                  <SelectValue placeholder="اختر الفرع" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">بدون فرع</SelectItem>
+                  {branches.map((branch) => (
+                    <SelectItem key={branch.id} value={branch.id}>
+                      {branch.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
+          </div>
+          {roles.length > 1 && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="shrink-0 text-destructive hover:text-destructive"
+              onClick={() => onRemove(index)}
+            >
+              <X className="w-4 h-4" />
+            </Button>
+          )}
+        </div>
+      ))}
+    </div>
+  );
 
   if (isLoading) {
     return (
@@ -209,7 +378,7 @@ const Workers: React.FC = () => {
             <DialogHeader>
               <DialogTitle>{t('workers.add_new')}</DialogTitle>
             </DialogHeader>
-            <form onSubmit={handleAddWorker} className="space-y-4">
+            <form onSubmit={handleAddWorker} className="space-y-4 max-h-[70vh] overflow-y-auto">
               <div className="space-y-2">
                 <Label>{t('workers.full_name')}</Label>
                 <Input
@@ -249,47 +418,15 @@ const Workers: React.FC = () => {
                   </button>
                 </div>
               </div>
-              <div className="space-y-2">
-                <Label>{t('workers.role')}</Label>
-                <Select value={workerRole} onValueChange={(val) => setWorkerRole(val as AppRole)}>
-                  <SelectTrigger>
-                    <SelectValue placeholder={t('workers.select_role')} />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="worker">{t('workers.role_worker')}</SelectItem>
-                    <SelectItem value="branch_admin">{t('workers.role_branch_admin')}</SelectItem>
-                    <SelectItem value="supervisor">{t('workers.role_supervisor')}</SelectItem>
-                    <SelectItem value="admin">{t('workers.role_admin')}</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              {/* Show active branch info if admin has selected one, otherwise show dropdown */}
-              {role === 'admin' && activeBranch ? (
-                <div className="space-y-2">
-                  <Label>{t('nav.branches')}</Label>
-                  <div className="p-3 bg-primary/10 rounded-lg border border-primary/20">
-                    <p className="font-medium">{activeBranch.name}</p>
-                    <p className="text-sm text-muted-foreground">{activeBranch.wilaya}</p>
-                  </div>
-                </div>
-              ) : (
-                <div className="space-y-2">
-                  <Label>{t('nav.branches')}</Label>
-                  <Select value={branchId} onValueChange={setBranchId}>
-                    <SelectTrigger>
-                      <SelectValue placeholder={t('branches.select')} />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="none">{t('branches.no_admin')}</SelectItem>
-                      {branches.map((branch) => (
-                        <SelectItem key={branch.id} value={branch.id}>
-                          {branch.name} - {branch.wilaya}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-              )}
+              
+              <RoleEntryForm
+                roles={workerRoles}
+                onAdd={addRoleEntry}
+                onRemove={removeRoleEntry}
+                onUpdate={updateRoleEntry}
+                showBranchDefault={true}
+              />
+
               <Button type="submit" className="w-full" disabled={isSaving}>
                 {isSaving ? (
                   <>
@@ -328,45 +465,42 @@ const Workers: React.FC = () => {
                   <p className="font-bold truncate">{worker.full_name}</p>
                   <p className="text-sm text-muted-foreground">@{worker.username}</p>
                   
-                  {/* Branch */}
-                  <div className="mt-2 flex items-center gap-2">
-                    <Building2 className="w-4 h-4 text-muted-foreground" />
-                    <Select
-                      value={worker.branch_id || 'none'}
-                      onValueChange={(val) => updateWorkerBranch(worker, val)}
-                    >
-                      <SelectTrigger className="h-8 w-auto min-w-[120px]">
-                        <SelectValue placeholder={t('branches.select')} />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="none">{t('branches.no_admin')}</SelectItem>
-                        {branches.map((branch) => (
-                          <SelectItem key={branch.id} value={branch.id}>
-                            {branch.name}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                  {/* Roles badges */}
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {worker.worker_roles.length > 0 ? (
+                      worker.worker_roles.map((wr, idx) => (
+                        <Badge 
+                          key={idx} 
+                          variant="secondary"
+                          className="flex items-center gap-1"
+                        >
+                          <Shield className="w-3 h-3" />
+                          {ROLE_LABELS[wr.role]}
+                          {wr.branch_name && (
+                            <span className="text-muted-foreground">
+                              ({wr.branch_name})
+                            </span>
+                          )}
+                        </Badge>
+                      ))
+                    ) : (
+                      <Badge variant="secondary">
+                        <Shield className="w-3 h-3 ml-1" />
+                        {ROLE_LABELS[worker.role]}
+                      </Badge>
+                    )}
                   </div>
                   
-                  {/* Role */}
-                  <div className="mt-2 flex items-center gap-2">
-                    <Shield className="w-4 h-4 text-muted-foreground" />
-                    <Select
-                      value={worker.role}
-                      onValueChange={(val) => updateWorkerRole(worker, val as AppRole)}
-                    >
-                      <SelectTrigger className="h-8 w-auto min-w-[100px]">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="worker">{t('workers.role_worker')}</SelectItem>
-                        <SelectItem value="branch_admin">{t('workers.role_branch_admin')}</SelectItem>
-                        <SelectItem value="supervisor">{t('workers.role_supervisor')}</SelectItem>
-                        <SelectItem value="admin">{t('workers.role_admin')}</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
+                  {/* Edit roles button */}
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="mt-3"
+                    onClick={() => openRolesDialog(worker)}
+                  >
+                    <Shield className="w-4 h-4 ml-2" />
+                    تعديل الصلاحيات
+                  </Button>
                 </div>
                 <div className="flex flex-col items-end gap-2">
                   <span className={`text-xs px-2 py-1 rounded font-medium ${worker.is_active ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400' : 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400'}`}>
@@ -389,6 +523,40 @@ const Workers: React.FC = () => {
           </div>
         )}
       </div>
+
+      {/* Edit Roles Dialog */}
+      <Dialog open={showRolesDialog} onOpenChange={setShowRolesDialog}>
+        <DialogContent className="max-w-md" dir="rtl">
+          <DialogHeader>
+            <DialogTitle>
+              تعديل صلاحيات {selectedWorker?.full_name}
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 max-h-[60vh] overflow-y-auto py-2">
+            <RoleEntryForm
+              roles={workerRoles}
+              onAdd={addRoleEntry}
+              onRemove={removeRoleEntry}
+              onUpdate={updateRoleEntry}
+            />
+          </div>
+          <div className="flex gap-2 pt-4">
+            <Button onClick={saveWorkerRoles} disabled={isSaving} className="flex-1">
+              {isSaving ? (
+                <>
+                  <Loader2 className="w-4 h-4 ml-2 animate-spin" />
+                  جاري الحفظ...
+                </>
+              ) : (
+                'حفظ التغييرات'
+              )}
+            </Button>
+            <Button variant="outline" onClick={() => setShowRolesDialog(false)}>
+              إلغاء
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };
