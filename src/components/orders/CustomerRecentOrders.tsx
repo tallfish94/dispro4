@@ -1,9 +1,10 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useEffect, useState } from 'react';
 import { OrderWithDetails } from '@/types/database';
 import { Badge } from '@/components/ui/badge';
 import { format } from 'date-fns';
 import { ar } from 'date-fns/locale';
-import { ShoppingCart, Clock, CheckCircle, Truck, XCircle, Package } from 'lucide-react';
+import { ShoppingCart, Clock, CheckCircle, Truck, XCircle, Package, Loader2 } from 'lucide-react';
+import { supabase } from '@/integrations/supabase/client';
 
 interface CustomerRecentOrdersProps {
   customerId: string;
@@ -22,14 +23,50 @@ const STATUS_CONFIG = {
 const CustomerRecentOrders: React.FC<CustomerRecentOrdersProps> = ({
   customerId,
   orders,
-  maxOrders = 3,
+  maxOrders = 5,
 }) => {
+  const [orderItemsCounts, setOrderItemsCounts] = useState<Map<string, number>>(new Map());
+  const [isLoading, setIsLoading] = useState(false);
+
   const customerOrders = useMemo(() => {
     return orders
       .filter(order => order.customer_id === customerId)
       .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
       .slice(0, maxOrders);
   }, [orders, customerId, maxOrders]);
+
+  // Fetch order items counts for each order
+  useEffect(() => {
+    const fetchOrderItemsCounts = async () => {
+      if (customerOrders.length === 0) return;
+      
+      setIsLoading(true);
+      try {
+        const orderIds = customerOrders.map(o => o.id);
+        const { data, error } = await supabase
+          .from('order_items')
+          .select('order_id, quantity')
+          .in('order_id', orderIds);
+
+        if (error) throw error;
+
+        // Sum quantities by order_id
+        const countsMap = new Map<string, number>();
+        data?.forEach(item => {
+          const current = countsMap.get(item.order_id) || 0;
+          countsMap.set(item.order_id, current + item.quantity);
+        });
+        
+        setOrderItemsCounts(countsMap);
+      } catch (error) {
+        console.error('Error fetching order items counts:', error);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
+    fetchOrderItemsCounts();
+  }, [customerOrders]);
 
   if (customerOrders.length === 0) {
     return (
@@ -46,25 +83,36 @@ const CustomerRecentOrders: React.FC<CustomerRecentOrdersProps> = ({
         <ShoppingCart className="w-3 h-3" />
         آخر {customerOrders.length} طلبيات
       </p>
-      <div className="space-y-1.5">
+      <div className="space-y-1.5 max-h-40 overflow-y-auto">
         {customerOrders.map((order) => {
           const status = STATUS_CONFIG[order.status as keyof typeof STATUS_CONFIG] || STATUS_CONFIG.pending;
           const StatusIcon = status.icon;
+          const totalPieces = orderItemsCounts.get(order.id) || 0;
           
           return (
             <div
               key={order.id}
-              className="flex items-center justify-between p-2 bg-muted/30 rounded-md text-xs"
+              className="flex items-center justify-between p-2 bg-muted/30 rounded-md text-xs gap-2"
             >
-              <div className="flex items-center gap-2">
-                <StatusIcon className="w-3.5 h-3.5 text-muted-foreground" />
-                <span className="text-muted-foreground">
-                  {format(new Date(order.created_at), 'dd MMM', { locale: ar })}
+              <div className="flex items-center gap-2 flex-1 min-w-0">
+                <StatusIcon className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+                <span className="text-muted-foreground whitespace-nowrap">
+                  {format(new Date(order.created_at), 'dd MMM yyyy', { locale: ar })}
                 </span>
               </div>
-              <Badge variant="secondary" className={`text-[10px] px-1.5 py-0.5 ${status.color}`}>
-                {status.label}
-              </Badge>
+              
+              <div className="flex items-center gap-2">
+                {isLoading ? (
+                  <Loader2 className="w-3 h-3 animate-spin text-muted-foreground" />
+                ) : (
+                  <span className="text-muted-foreground font-medium whitespace-nowrap">
+                    {totalPieces} قطعة
+                  </span>
+                )}
+                <Badge variant="secondary" className={`text-[10px] px-1.5 py-0.5 shrink-0 ${status.color}`}>
+                  {status.label}
+                </Badge>
+              </div>
             </div>
           );
         })}
