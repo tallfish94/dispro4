@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { supabase } from '@/integrations/supabase/client';
-import { Customer, Product, Worker, PaymentType } from '@/types/database';
+import { Customer, Product, Worker, PaymentType, OrderWithDetails } from '@/types/database';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -24,6 +24,7 @@ import ProductQuantityDialog from '@/components/orders/ProductQuantityDialog';
 import DeliveryWorkerSelect from '@/components/orders/DeliveryWorkerSelect';
 import PermissionGate from '@/components/auth/PermissionGate';
 import OrdersPrintView from '@/components/print/OrdersPrintView';
+import PrintOrdersDialog from '@/components/orders/PrintOrdersDialog';
 
 const STATUS_CONFIG = {
   pending: { label: 'قيد الانتظار', color: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400', icon: Clock },
@@ -64,6 +65,9 @@ const OrdersContent: React.FC = () => {
   // Print state
   const [isPrintReady, setIsPrintReady] = useState(false);
   const [allOrderItems, setAllOrderItems] = useState<Map<string, any[]>>(new Map());
+  const [showPrintDialog, setShowPrintDialog] = useState(false);
+  const [filteredOrdersForPrint, setFilteredOrdersForPrint] = useState<OrderWithDetails[]>([]);
+  const [printWorkerName, setPrintWorkerName] = useState<string | null>(null);
   const printRef = useRef<HTMLDivElement>(null);
   
   const { data: orders, isLoading } = useMyOrders();
@@ -213,8 +217,8 @@ const OrdersContent: React.FC = () => {
     return products.find(p => p.id === productId)?.name || '';
   };
 
-  // Handle print
-  const handlePrint = async () => {
+  // Handle print with filter options
+  const handlePrint = async (filterWorkerId: string | null, printPerWorker: boolean) => {
     if (!orders || orders.length === 0) {
       toast.error('لا توجد طلبات للطباعة');
       return;
@@ -239,13 +243,50 @@ const OrdersContent: React.FC = () => {
       });
 
       setAllOrderItems(itemsMap);
-      setIsPrintReady(true);
 
-      // Wait for render then print
-      setTimeout(() => {
-        window.print();
+      if (printPerWorker) {
+        // Print separate pages for each worker
+        const workersWithOrders = workers.filter(worker => 
+          orders.some(order => order.assigned_worker_id === worker.id)
+        );
+
+        for (const worker of workersWithOrders) {
+          const workerOrders = orders.filter(o => o.assigned_worker_id === worker.id);
+          setFilteredOrdersForPrint(workerOrders);
+          setPrintWorkerName(worker.full_name);
+          setIsPrintReady(true);
+
+          await new Promise(resolve => setTimeout(resolve, 150));
+          window.print();
+          await new Promise(resolve => setTimeout(resolve, 500));
+        }
+        
         setIsPrintReady(false);
-      }, 100);
+        setPrintWorkerName(null);
+      } else {
+        // Filter orders based on selection
+        let ordersToprint = orders;
+        let workerName: string | null = null;
+
+        if (filterWorkerId === 'unassigned') {
+          ordersToprint = orders.filter(o => !o.assigned_worker_id);
+          workerName = 'طلبات بدون عامل';
+        } else if (filterWorkerId) {
+          ordersToprint = orders.filter(o => o.assigned_worker_id === filterWorkerId);
+          workerName = workers.find(w => w.id === filterWorkerId)?.full_name || null;
+        }
+
+        setFilteredOrdersForPrint(ordersToprint);
+        setPrintWorkerName(workerName);
+        setIsPrintReady(true);
+
+        // Wait for render then print
+        setTimeout(() => {
+          window.print();
+          setIsPrintReady(false);
+          setPrintWorkerName(null);
+        }, 100);
+      }
     } catch (error: any) {
       toast.error('حدث خطأ أثناء تحضير الطباعة');
       console.error(error);
@@ -265,11 +306,20 @@ const OrdersContent: React.FC = () => {
       {/* Print View */}
       <OrdersPrintView
         ref={printRef}
-        orders={orders || []}
+        orders={filteredOrdersForPrint.length > 0 ? filteredOrdersForPrint : orders || []}
         orderItems={allOrderItems}
         products={products}
-        title="قائمة الطلبات"
+        title={printWorkerName ? `قائمة طلبات - ${printWorkerName}` : 'قائمة الطلبات'}
         isVisible={isPrintReady}
+      />
+
+      {/* Print Dialog */}
+      <PrintOrdersDialog
+        open={showPrintDialog}
+        onOpenChange={setShowPrintDialog}
+        workers={workers}
+        orders={orders || []}
+        onPrint={handlePrint}
       />
 
       {/* Header */}
@@ -279,7 +329,7 @@ const OrdersContent: React.FC = () => {
           <Button 
             variant="outline" 
             size="sm" 
-            onClick={handlePrint}
+            onClick={() => setShowPrintDialog(true)}
             disabled={!orders || orders.length === 0}
           >
             <Printer className="w-4 h-4 ml-2" />
