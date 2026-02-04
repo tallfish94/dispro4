@@ -1,0 +1,262 @@
+import React, { useState, useEffect, useRef } from 'react';
+import { MapContainer, TileLayer, Marker, useMapEvents, useMap } from 'react-leaflet';
+import { Input } from '@/components/ui/input';
+import { Button } from '@/components/ui/button';
+import { Search, MapPin, Loader2, Navigation } from 'lucide-react';
+import { useLanguage } from '@/contexts/LanguageContext';
+import 'leaflet/dist/leaflet.css';
+import L from 'leaflet';
+
+// Fix for default marker icon
+delete (L.Icon.Default.prototype as any)._getIconUrl;
+L.Icon.Default.mergeOptions({
+  iconRetinaUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-icon-2x.png',
+  iconUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-icon.png',
+  shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-shadow.png',
+});
+
+interface LocationPickerProps {
+  latitude?: number | null;
+  longitude?: number | null;
+  onLocationChange: (lat: number, lng: number, address?: string) => void;
+}
+
+interface SearchResult {
+  display_name: string;
+  lat: string;
+  lon: string;
+}
+
+// Component to handle map clicks
+const MapClickHandler: React.FC<{
+  onLocationSelect: (lat: number, lng: number) => void;
+}> = ({ onLocationSelect }) => {
+  useMapEvents({
+    click: (e) => {
+      onLocationSelect(e.latlng.lat, e.latlng.lng);
+    },
+  });
+  return null;
+};
+
+// Component to fly to location
+const FlyToLocation: React.FC<{ lat: number; lng: number }> = ({ lat, lng }) => {
+  const map = useMap();
+  useEffect(() => {
+    map.flyTo([lat, lng], 15, { duration: 1 });
+  }, [lat, lng, map]);
+  return null;
+};
+
+const LocationPicker: React.FC<LocationPickerProps> = ({
+  latitude,
+  longitude,
+  onLocationChange,
+}) => {
+  const { t } = useLanguage();
+  // Default to Algeria center
+  const defaultLat = 28.0339;
+  const defaultLng = 1.6596;
+  
+  const [position, setPosition] = useState<[number, number] | null>(
+    latitude && longitude ? [latitude, longitude] : null
+  );
+  const [searchQuery, setSearchQuery] = useState('');
+  const [searchResults, setSearchResults] = useState<SearchResult[]>([]);
+  const [isSearching, setIsSearching] = useState(false);
+  const [isLocating, setIsLocating] = useState(false);
+  const [showResults, setShowResults] = useState(false);
+  const searchTimeoutRef = useRef<NodeJS.Timeout>();
+
+  const handleLocationSelect = async (lat: number, lng: number) => {
+    setPosition([lat, lng]);
+    setShowResults(false);
+    
+    // Reverse geocode to get address
+    try {
+      const response = await fetch(
+        `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&accept-language=ar`
+      );
+      const data = await response.json();
+      onLocationChange(lat, lng, data.display_name);
+    } catch (error) {
+      onLocationChange(lat, lng);
+    }
+  };
+
+  const handleSearch = async (query: string) => {
+    if (query.length < 3) {
+      setSearchResults([]);
+      setShowResults(false);
+      return;
+    }
+
+    setIsSearching(true);
+    try {
+      const response = await fetch(
+        `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query)}&countrycodes=dz&limit=5&accept-language=ar`
+      );
+      const data: SearchResult[] = await response.json();
+      setSearchResults(data);
+      setShowResults(true);
+    } catch (error) {
+      console.error('Search error:', error);
+    } finally {
+      setIsSearching(false);
+    }
+  };
+
+  const handleSearchInputChange = (value: string) => {
+    setSearchQuery(value);
+    
+    if (searchTimeoutRef.current) {
+      clearTimeout(searchTimeoutRef.current);
+    }
+    
+    searchTimeoutRef.current = setTimeout(() => {
+      handleSearch(value);
+    }, 500);
+  };
+
+  const handleResultSelect = (result: SearchResult) => {
+    const lat = parseFloat(result.lat);
+    const lng = parseFloat(result.lon);
+    setPosition([lat, lng]);
+    setSearchQuery(result.display_name);
+    setShowResults(false);
+    onLocationChange(lat, lng, result.display_name);
+  };
+
+  const handleGetCurrentLocation = () => {
+    if (!navigator.geolocation) {
+      return;
+    }
+
+    setIsLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        const lat = pos.coords.latitude;
+        const lng = pos.coords.longitude;
+        setPosition([lat, lng]);
+        
+        // Reverse geocode
+        try {
+          const response = await fetch(
+            `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&accept-language=ar`
+          );
+          const data = await response.json();
+          onLocationChange(lat, lng, data.display_name);
+        } catch (error) {
+          onLocationChange(lat, lng);
+        }
+        setIsLocating(false);
+      },
+      (error) => {
+        console.error('Geolocation error:', error);
+        setIsLocating(false);
+      },
+      { enableHighAccuracy: true }
+    );
+  };
+
+  return (
+    <div className="space-y-3">
+      {/* Search Input */}
+      <div className="relative">
+        <div className="flex gap-2">
+          <div className="relative flex-1">
+            <Input
+              value={searchQuery}
+              onChange={(e) => handleSearchInputChange(e.target.value)}
+              placeholder={t('customers.search_location') || 'ابحث عن موقع...'}
+              className="pe-10 text-right"
+              dir="rtl"
+            />
+            <div className="absolute start-3 top-1/2 -translate-y-1/2">
+              {isSearching ? (
+                <Loader2 className="w-4 h-4 animate-spin text-muted-foreground" />
+              ) : (
+                <Search className="w-4 h-4 text-muted-foreground" />
+              )}
+            </div>
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            size="icon"
+            onClick={handleGetCurrentLocation}
+            disabled={isLocating}
+            title={t('customers.current_location') || 'موقعي الحالي'}
+          >
+            {isLocating ? (
+              <Loader2 className="w-4 h-4 animate-spin" />
+            ) : (
+              <Navigation className="w-4 h-4" />
+            )}
+          </Button>
+        </div>
+
+        {/* Search Results Dropdown */}
+        {showResults && searchResults.length > 0 && (
+          <div className="absolute z-50 w-full mt-1 bg-popover border rounded-lg shadow-lg max-h-48 overflow-y-auto">
+            {searchResults.map((result, index) => (
+              <button
+                key={index}
+                type="button"
+                className="w-full px-3 py-2 text-right text-sm hover:bg-accent transition-colors border-b last:border-0"
+                onClick={() => handleResultSelect(result)}
+              >
+                <div className="flex items-start gap-2">
+                  <MapPin className="w-4 h-4 text-primary mt-0.5 shrink-0" />
+                  <span className="line-clamp-2">{result.display_name}</span>
+                </div>
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Map Container */}
+      <div className="relative h-64 rounded-lg overflow-hidden border">
+        <MapContainer
+          center={position || [defaultLat, defaultLng]}
+          zoom={position ? 15 : 5}
+          style={{ height: '100%', width: '100%' }}
+          scrollWheelZoom={true}
+        >
+          <TileLayer
+            attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+            url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+          />
+          <MapClickHandler onLocationSelect={handleLocationSelect} />
+          {position && (
+            <>
+              <Marker position={position} />
+              <FlyToLocation lat={position[0]} lng={position[1]} />
+            </>
+          )}
+        </MapContainer>
+        
+        {/* Instructions overlay */}
+        {!position && (
+          <div className="absolute inset-0 flex items-center justify-center bg-background/50 pointer-events-none">
+            <div className="bg-background/90 px-4 py-2 rounded-lg text-sm text-muted-foreground flex items-center gap-2">
+              <MapPin className="w-4 h-4" />
+              {t('customers.click_to_select') || 'انقر على الخريطة لتحديد الموقع'}
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Selected Location Info */}
+      {position && (
+        <div className="flex items-center gap-2 text-sm text-muted-foreground bg-secondary/50 px-3 py-2 rounded-lg">
+          <MapPin className="w-4 h-4 text-primary" />
+          <span dir="ltr">{position[0].toFixed(6)}, {position[1].toFixed(6)}</span>
+        </div>
+      )}
+    </div>
+  );
+};
+
+export default LocationPicker;
