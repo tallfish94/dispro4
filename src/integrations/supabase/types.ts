@@ -557,6 +557,7 @@ export type Database = {
         Row: {
           branch_id: string | null
           created_at: string
+          custom_role_id: string | null
           id: string
           role: Database["public"]["Enums"]["app_role"]
           worker_id: string
@@ -564,6 +565,7 @@ export type Database = {
         Insert: {
           branch_id?: string | null
           created_at?: string
+          custom_role_id?: string | null
           id?: string
           role: Database["public"]["Enums"]["app_role"]
           worker_id: string
@@ -571,6 +573,7 @@ export type Database = {
         Update: {
           branch_id?: string | null
           created_at?: string
+          custom_role_id?: string | null
           id?: string
           role?: Database["public"]["Enums"]["app_role"]
           worker_id?: string
@@ -581,6 +584,13 @@ export type Database = {
             columns: ["branch_id"]
             isOneToOne: false
             referencedRelation: "branches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "worker_roles_custom_role_id_fkey"
+            columns: ["custom_role_id"]
+            isOneToOne: false
+            referencedRelation: "custom_roles"
             referencedColumns: ["id"]
           },
           {
