@@ -98,8 +98,8 @@ const Customers: React.FC = () => {
 
     setIsSaving(true);
     try {
-      // Use activeBranch if admin has selected one
-      const finalBranchId = branchId || (role === 'admin' && activeBranch ? activeBranch.id : null);
+      // Use activeBranch automatically for admins
+      const finalBranchId = role === 'admin' && activeBranch ? activeBranch.id : null;
       
       const { error } = await supabase.from('customers').insert({
         name: name.trim(),
@@ -265,22 +265,16 @@ const Customers: React.FC = () => {
                   </SelectContent>
                 </Select>
               </div>
-              <div className="space-y-2">
-                <Label>{t('nav.branches')}</Label>
-                <Select value={branchId || 'none'} onValueChange={(val) => setBranchId(val === 'none' ? '' : val)}>
-                  <SelectTrigger>
-                    <SelectValue placeholder={t('branches.select')} />
-                  </SelectTrigger>
-                  <SelectContent className="bg-popover z-50 max-h-60">
-                    <SelectItem value="none">{t('branches.no_admin')}</SelectItem>
-                    {branches.map((branch) => (
-                      <SelectItem key={branch.id} value={branch.id}>
-                        {branch.name} - {branch.wilaya}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
+              {/* Show active branch info if admin has selected one */}
+              {role === 'admin' && activeBranch && (
+                <div className="space-y-2">
+                  <Label>{t('nav.branches')}</Label>
+                  <div className="p-3 bg-primary/10 rounded-lg border border-primary/20">
+                    <p className="font-medium">{activeBranch.name}</p>
+                    <p className="text-sm text-muted-foreground">{activeBranch.wilaya}</p>
+                  </div>
+                </div>
+              )}
               <div className="space-y-2">
                 <Label>{t('common.address')}</Label>
                 <Input
