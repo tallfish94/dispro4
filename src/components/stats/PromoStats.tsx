@@ -2,21 +2,16 @@ import React, { useMemo } from 'react';
 import { PromoWithDetails, Worker } from '@/types/database';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Package, Users, TrendingUp, Calendar } from 'lucide-react';
+import { Package, Users, TrendingUp } from 'lucide-react';
 import { 
-  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer,
-  PieChart, Pie, Cell
+  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer
 } from 'recharts';
-
-const CHART_COLORS = ['hsl(var(--primary))', 'hsl(142, 76%, 36%)', 'hsl(var(--secondary))', 'hsl(47, 96%, 53%)', 'hsl(280, 87%, 65%)'];
 
 interface PromoStatsProps {
   promos: PromoWithDetails[];
   workers: Worker[];
   selectedWorker: string;
   setSelectedWorker: (value: string) => void;
-  selectedMonth: string;
-  setSelectedMonth: (value: string) => void;
 }
 
 const PromoStats: React.FC<PromoStatsProps> = ({
@@ -24,8 +19,6 @@ const PromoStats: React.FC<PromoStatsProps> = ({
   workers,
   selectedWorker,
   setSelectedWorker,
-  selectedMonth,
-  setSelectedMonth,
 }) => {
   const totalVente = promos.reduce((sum, p) => sum + p.vente_quantity, 0);
   const totalGratuite = promos.reduce((sum, p) => sum + p.gratuite_quantity, 0);
@@ -52,11 +45,11 @@ const PromoStats: React.FC<PromoStatsProps> = ({
     return acc;
   }, {} as Record<string, { vente: number; gratuite: number; count: number }>);
 
-  // Prepare chart data for workers
+  // Prepare chart data for workers - vertical bar chart
   const workerChartData = useMemo(() => {
     return workerStats
       .filter(ws => ws.totalVente > 0 || ws.totalGratuite > 0)
-      .slice(0, 6)
+      .slice(0, 8)
       .map(ws => ({
         name: ws.worker.full_name?.split(' ')[0] || '',
         مبيعات: ws.totalVente,
@@ -64,47 +57,35 @@ const PromoStats: React.FC<PromoStatsProps> = ({
       }));
   }, [workerStats]);
 
-  // Prepare chart data for products (pie chart)
+  // Prepare chart data for products - vertical bar chart
   const productChartData = useMemo(() => {
-    return Object.entries(productStats).map(([name, stats]) => ({
-      name,
-      value: stats.vente + stats.gratuite,
-      vente: stats.vente,
-      gratuite: stats.gratuite,
-    }));
+    return Object.entries(productStats)
+      .slice(0, 8)
+      .map(([name, stats]) => ({
+        name: name.length > 10 ? name.substring(0, 10) + '...' : name,
+        fullName: name,
+        مبيعات: stats.vente,
+        مجاني: stats.gratuite,
+      }));
   }, [productStats]);
 
   return (
     <div className="space-y-4">
-      {/* Filters */}
-      <div className="flex gap-2">
-        <Select value={selectedMonth} onValueChange={setSelectedMonth}>
-          <SelectTrigger className="flex-1">
-            <Calendar className="w-4 h-4 ml-2" />
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent className="bg-popover z-50">
-            <SelectItem value="current">الشهر الحالي</SelectItem>
-            <SelectItem value="last">الشهر الماضي</SelectItem>
-            <SelectItem value="all">الكل</SelectItem>
-          </SelectContent>
-        </Select>
-
-        <Select value={selectedWorker} onValueChange={setSelectedWorker}>
-          <SelectTrigger className="flex-1">
-            <Users className="w-4 h-4 ml-2" />
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent className="bg-popover z-50">
-            <SelectItem value="all">جميع العمال</SelectItem>
-            {workers.map((worker) => (
-              <SelectItem key={worker.id} value={worker.id}>
-                {worker.full_name}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
+      {/* Worker Filter */}
+      <Select value={selectedWorker} onValueChange={setSelectedWorker}>
+        <SelectTrigger className="w-full">
+          <Users className="w-4 h-4 ml-2" />
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent className="bg-popover z-50">
+          <SelectItem value="all">جميع العمال</SelectItem>
+          {workers.map((worker) => (
+            <SelectItem key={worker.id} value={worker.id}>
+              {worker.full_name}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
 
       {/* Summary Stats */}
       <div className="grid grid-cols-3 gap-3">
@@ -138,18 +119,19 @@ const PromoStats: React.FC<PromoStatsProps> = ({
             <CardTitle className="text-lg">📊 أداء العمال</CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="h-64">
+            <div className="h-72">
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={workerChartData} layout="vertical" margin={{ top: 5, right: 20, left: 40, bottom: 5 }}>
+                <BarChart data={workerChartData} margin={{ top: 5, right: 10, left: 10, bottom: 5 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-                  <XAxis type="number" stroke="hsl(var(--muted-foreground))" fontSize={12} />
-                  <YAxis 
+                  <XAxis 
                     dataKey="name" 
-                    type="category" 
                     stroke="hsl(var(--muted-foreground))" 
                     fontSize={12}
-                    width={60}
+                    angle={-45}
+                    textAnchor="end"
+                    height={60}
                   />
+                  <YAxis stroke="hsl(var(--muted-foreground))" fontSize={12} />
                   <Tooltip 
                     contentStyle={{ 
                       backgroundColor: 'hsl(var(--popover))', 
@@ -159,8 +141,8 @@ const PromoStats: React.FC<PromoStatsProps> = ({
                     }} 
                   />
                   <Legend wrapperStyle={{ direction: 'rtl' }} />
-                  <Bar dataKey="مبيعات" fill="hsl(var(--primary))" radius={[0, 4, 4, 0]} />
-                  <Bar dataKey="مجاني" fill="hsl(142, 76%, 36%)" radius={[0, 4, 4, 0]} />
+                  <Bar dataKey="مبيعات" fill="hsl(var(--primary))" />
+                  <Bar dataKey="مجاني" fill="hsl(142, 76%, 36%)" />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -172,26 +154,22 @@ const PromoStats: React.FC<PromoStatsProps> = ({
       {productChartData.length > 0 && (
         <Card>
           <CardHeader className="pb-2">
-            <CardTitle className="text-lg">🥧 توزيع المنتجات</CardTitle>
+            <CardTitle className="text-lg">📦 توزيع المنتجات</CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="h-64">
+            <div className="h-72">
               <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  <Pie
-                    data={productChartData}
-                    cx="50%"
-                    cy="50%"
-                    labelLine={false}
-                    label={({ name, percent }) => `${name} (${(percent * 100).toFixed(0)}%)`}
-                    outerRadius={80}
-                    fill="#8884d8"
-                    dataKey="value"
-                  >
-                    {productChartData.map((entry, index) => (
-                      <Cell key={`cell-${index}`} fill={CHART_COLORS[index % CHART_COLORS.length]} />
-                    ))}
-                  </Pie>
+                <BarChart data={productChartData} margin={{ top: 5, right: 10, left: 10, bottom: 5 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                  <XAxis 
+                    dataKey="name" 
+                    stroke="hsl(var(--muted-foreground))" 
+                    fontSize={11}
+                    angle={-45}
+                    textAnchor="end"
+                    height={70}
+                  />
+                  <YAxis stroke="hsl(var(--muted-foreground))" fontSize={12} />
                   <Tooltip 
                     contentStyle={{ 
                       backgroundColor: 'hsl(var(--popover))', 
@@ -199,12 +177,12 @@ const PromoStats: React.FC<PromoStatsProps> = ({
                       borderRadius: '8px',
                       direction: 'rtl'
                     }}
-                    formatter={(value, name, props) => [
-                      `${props.payload.vente} مبيعات + ${props.payload.gratuite} مجاني`,
-                      props.payload.name
-                    ]}
+                    labelFormatter={(label, payload) => payload[0]?.payload?.fullName || label}
                   />
-                </PieChart>
+                  <Legend wrapperStyle={{ direction: 'rtl' }} />
+                  <Bar dataKey="مبيعات" fill="hsl(var(--primary))" />
+                  <Bar dataKey="مجاني" fill="hsl(142, 76%, 36%)" />
+                </BarChart>
               </ResponsiveContainer>
             </div>
           </CardContent>

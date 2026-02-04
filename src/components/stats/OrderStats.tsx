@@ -1,11 +1,9 @@
 import React, { useMemo } from 'react';
 import { OrderWithDetails, Worker } from '@/types/database';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { ShoppingCart, Calendar, Clock, Truck, CheckCircle, XCircle, UserCheck } from 'lucide-react';
+import { ShoppingCart, Clock, Truck, CheckCircle, XCircle, UserCheck } from 'lucide-react';
 import { 
-  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer,
-  PieChart, Pie, Cell
+  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer
 } from 'recharts';
 import { Badge } from '@/components/ui/badge';
 
@@ -17,20 +15,14 @@ const STATUS_CONFIG: Record<string, { label: string; color: string; icon: any }>
   cancelled: { label: 'ملغي', color: 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400', icon: XCircle },
 };
 
-const CHART_COLORS = ['hsl(var(--primary))', 'hsl(142, 76%, 36%)', 'hsl(47, 96%, 53%)', 'hsl(280, 87%, 65%)', 'hsl(var(--destructive))'];
-
 interface OrderStatsProps {
   orders: OrderWithDetails[];
   workers: Worker[];
-  selectedMonth: string;
-  setSelectedMonth: (value: string) => void;
 }
 
 const OrderStats: React.FC<OrderStatsProps> = ({
   orders,
   workers,
-  selectedMonth,
-  setSelectedMonth,
 }) => {
   // Calculate order stats
   const totalOrders = orders.length;
@@ -38,7 +30,7 @@ const OrderStats: React.FC<OrderStatsProps> = ({
   const pendingOrders = orders.filter(o => o.status === 'pending' || o.status === 'assigned' || o.status === 'in_progress').length;
   const cancelledOrders = orders.filter(o => o.status === 'cancelled').length;
 
-  // Status distribution
+  // Status distribution for bar chart
   const statusStats = useMemo(() => {
     const stats: Record<string, number> = {};
     orders.forEach(order => {
@@ -101,7 +93,7 @@ const OrderStats: React.FC<OrderStatsProps> = ({
     return Object.values(stats).sort((a, b) => b.assigned - a.assigned);
   }, [orders]);
 
-  // Chart data for sales reps
+  // Chart data for sales reps - vertical bar chart
   const salesRepChartData = useMemo(() => {
     return salesRepStats.slice(0, 6).map(stat => ({
       name: stat.worker?.full_name?.split(' ')[0] || 'غير معروف',
@@ -111,7 +103,7 @@ const OrderStats: React.FC<OrderStatsProps> = ({
     }));
   }, [salesRepStats]);
 
-  // Chart data for delivery workers
+  // Chart data for delivery workers - vertical bar chart
   const deliveryChartData = useMemo(() => {
     return deliveryWorkerStats.slice(0, 6).map(stat => ({
       name: stat.worker?.full_name?.split(' ')[0] || 'غير معروف',
@@ -121,21 +113,16 @@ const OrderStats: React.FC<OrderStatsProps> = ({
     }));
   }, [deliveryWorkerStats]);
 
+  // Status chart data for bar chart
+  const statusChartData = useMemo(() => {
+    return statusStats.map(stat => ({
+      name: stat.name,
+      عدد: stat.value,
+    }));
+  }, [statusStats]);
+
   return (
     <div className="space-y-4">
-      {/* Filters */}
-      <Select value={selectedMonth} onValueChange={setSelectedMonth}>
-        <SelectTrigger className="w-full">
-          <Calendar className="w-4 h-4 ml-2" />
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent className="bg-popover z-50">
-          <SelectItem value="current">الشهر الحالي</SelectItem>
-          <SelectItem value="last">الشهر الماضي</SelectItem>
-          <SelectItem value="all">الكل</SelectItem>
-        </SelectContent>
-      </Select>
-
       {/* Summary Stats */}
       <div className="grid grid-cols-2 gap-3">
         <Card className="bg-primary text-primary-foreground">
@@ -168,8 +155,8 @@ const OrderStats: React.FC<OrderStatsProps> = ({
         </Card>
       </div>
 
-      {/* Status Distribution Pie Chart */}
-      {statusStats.length > 0 && (
+      {/* Status Distribution Bar Chart */}
+      {statusChartData.length > 0 && (
         <Card>
           <CardHeader className="pb-2">
             <CardTitle className="text-lg">📊 توزيع حالات الطلبات</CardTitle>
@@ -177,21 +164,14 @@ const OrderStats: React.FC<OrderStatsProps> = ({
           <CardContent>
             <div className="h-64">
               <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  <Pie
-                    data={statusStats}
-                    cx="50%"
-                    cy="50%"
-                    labelLine={false}
-                    label={({ name, percent }) => `${name} (${(percent * 100).toFixed(0)}%)`}
-                    outerRadius={80}
-                    fill="#8884d8"
-                    dataKey="value"
-                  >
-                    {statusStats.map((entry, index) => (
-                      <Cell key={`cell-${index}`} fill={CHART_COLORS[index % CHART_COLORS.length]} />
-                    ))}
-                  </Pie>
+                <BarChart data={statusChartData} margin={{ top: 5, right: 10, left: 10, bottom: 5 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                  <XAxis 
+                    dataKey="name" 
+                    stroke="hsl(var(--muted-foreground))" 
+                    fontSize={12}
+                  />
+                  <YAxis stroke="hsl(var(--muted-foreground))" fontSize={12} />
                   <Tooltip 
                     contentStyle={{ 
                       backgroundColor: 'hsl(var(--popover))', 
@@ -200,7 +180,8 @@ const OrderStats: React.FC<OrderStatsProps> = ({
                       direction: 'rtl'
                     }}
                   />
-                </PieChart>
+                  <Bar dataKey="عدد" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} />
+                </BarChart>
               </ResponsiveContainer>
             </div>
           </CardContent>
@@ -214,18 +195,19 @@ const OrderStats: React.FC<OrderStatsProps> = ({
             <CardTitle className="text-lg">📈 أداء مندوبي المبيعات</CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="h-64">
+            <div className="h-72">
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={salesRepChartData} layout="vertical" margin={{ top: 5, right: 20, left: 40, bottom: 5 }}>
+                <BarChart data={salesRepChartData} margin={{ top: 5, right: 10, left: 10, bottom: 5 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-                  <XAxis type="number" stroke="hsl(var(--muted-foreground))" fontSize={12} />
-                  <YAxis 
+                  <XAxis 
                     dataKey="name" 
-                    type="category" 
                     stroke="hsl(var(--muted-foreground))" 
                     fontSize={12}
-                    width={60}
+                    angle={-45}
+                    textAnchor="end"
+                    height={60}
                   />
+                  <YAxis stroke="hsl(var(--muted-foreground))" fontSize={12} />
                   <Tooltip 
                     contentStyle={{ 
                       backgroundColor: 'hsl(var(--popover))', 
@@ -252,18 +234,19 @@ const OrderStats: React.FC<OrderStatsProps> = ({
             <CardTitle className="text-lg">🚚 أداء مندوبي التوصيل</CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="h-64">
+            <div className="h-72">
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={deliveryChartData} layout="vertical" margin={{ top: 5, right: 20, left: 40, bottom: 5 }}>
+                <BarChart data={deliveryChartData} margin={{ top: 5, right: 10, left: 10, bottom: 5 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-                  <XAxis type="number" stroke="hsl(var(--muted-foreground))" fontSize={12} />
-                  <YAxis 
+                  <XAxis 
                     dataKey="name" 
-                    type="category" 
                     stroke="hsl(var(--muted-foreground))" 
                     fontSize={12}
-                    width={60}
+                    angle={-45}
+                    textAnchor="end"
+                    height={60}
                   />
+                  <YAxis stroke="hsl(var(--muted-foreground))" fontSize={12} />
                   <Tooltip 
                     contentStyle={{ 
                       backgroundColor: 'hsl(var(--popover))', 
