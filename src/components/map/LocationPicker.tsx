@@ -219,8 +219,8 @@ const LocationPicker: React.FC<LocationPickerProps> = ({
 
   return (
     <div className="space-y-3">
-      {/* Search Input */}
-      <div className="relative">
+      {/* Search Input - positioned relative with high z-index for dropdown */}
+      <div className="relative z-[2000]">
         <div className="flex gap-2">
           <div className="relative flex-1">
             <Input
@@ -274,7 +274,7 @@ const LocationPicker: React.FC<LocationPickerProps> = ({
 
         {/* Search Results Dropdown */}
         {showResults && searchResults.length > 0 && (
-          <div className="absolute z-50 w-full mt-1 bg-popover border rounded-lg shadow-lg max-h-48 overflow-y-auto">
+          <div className="absolute z-[2001] w-full mt-1 bg-popover border rounded-lg shadow-lg max-h-48 overflow-y-auto">
             {searchResults.map((result, index) => (
               <button
                 key={index}
