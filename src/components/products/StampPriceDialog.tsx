@@ -1,10 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { supabase } from '@/integrations/supabase/client';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Stamp, Loader2 } from 'lucide-react';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import { Stamp, Loader2, DollarSign, Percent } from 'lucide-react';
 import { toast } from 'sonner';
 
 interface StampPriceDialogProps {
@@ -12,11 +13,15 @@ interface StampPriceDialogProps {
   onOpenChange: (open: boolean) => void;
 }
 
+type StampType = 'value' | 'percentage';
+
 const StampPriceDialog: React.FC<StampPriceDialogProps> = ({ open, onOpenChange }) => {
   const [stampPrice, setStampPrice] = useState<string>('');
+  const [stampType, setStampType] = useState<StampType>('value');
   const [isLoading, setIsLoading] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
-  const [existingId, setExistingId] = useState<string | null>(null);
+  const [existingPriceId, setExistingPriceId] = useState<string | null>(null);
+  const [existingTypeId, setExistingTypeId] = useState<string | null>(null);
 
   useEffect(() => {
     if (open) {
@@ -27,21 +32,39 @@ const StampPriceDialog: React.FC<StampPriceDialogProps> = ({ open, onOpenChange 
   const fetchStampPrice = async () => {
     setIsLoading(true);
     try {
-      const { data, error } = await supabase
-        .from('settings')
-        .select('*')
-        .eq('key', 'stamp_price')
-        .is('branch_id', null)
-        .maybeSingle();
+      const [priceRes, typeRes] = await Promise.all([
+        supabase
+          .from('settings')
+          .select('*')
+          .eq('key', 'stamp_price')
+          .is('branch_id', null)
+          .maybeSingle(),
+        supabase
+          .from('settings')
+          .select('*')
+          .eq('key', 'stamp_type')
+          .is('branch_id', null)
+          .maybeSingle(),
+      ]);
 
-      if (error) throw error;
+      if (priceRes.error) throw priceRes.error;
+      if (typeRes.error) throw typeRes.error;
       
-      if (data) {
-        setStampPrice(data.value.toString());
-        setExistingId(data.id);
+      if (priceRes.data) {
+        setStampPrice(priceRes.data.value.toString());
+        setExistingPriceId(priceRes.data.id);
       } else {
         setStampPrice('');
-        setExistingId(null);
+        setExistingPriceId(null);
+      }
+
+      if (typeRes.data) {
+        // value stored as 0 = 'value', 1 = 'percentage'
+        setStampType(typeRes.data.value === 1 ? 'percentage' : 'value');
+        setExistingTypeId(typeRes.data.id);
+      } else {
+        setStampType('value');
+        setExistingTypeId(null);
       }
     } catch (error) {
       console.error('Error fetching stamp price:', error);
@@ -56,32 +79,51 @@ const StampPriceDialog: React.FC<StampPriceDialogProps> = ({ open, onOpenChange 
     
     const price = parseFloat(stampPrice);
     if (isNaN(price) || price < 0) {
-      toast.error('الرجاء إدخال سعر صحيح');
+      toast.error('الرجاء إدخال قيمة صحيحة');
+      return;
+    }
+
+    if (stampType === 'percentage' && price > 100) {
+      toast.error('النسبة يجب أن تكون بين 0 و 100');
       return;
     }
 
     setIsSaving(true);
     try {
-      if (existingId) {
+      // Save price
+      if (existingPriceId) {
         const { error } = await supabase
           .from('settings')
           .update({ value: price })
-          .eq('id', existingId);
-        
+          .eq('id', existingPriceId);
         if (error) throw error;
       } else {
         const { error } = await supabase
           .from('settings')
           .insert({ key: 'stamp_price', value: price, branch_id: null });
-        
         if (error) throw error;
       }
 
-      toast.success('تم حفظ سعر الطابع بنجاح');
+      // Save type (0 = value, 1 = percentage)
+      const typeValue = stampType === 'percentage' ? 1 : 0;
+      if (existingTypeId) {
+        const { error } = await supabase
+          .from('settings')
+          .update({ value: typeValue })
+          .eq('id', existingTypeId);
+        if (error) throw error;
+      } else {
+        const { error } = await supabase
+          .from('settings')
+          .insert({ key: 'stamp_type', value: typeValue, branch_id: null });
+        if (error) throw error;
+      }
+
+      toast.success('تم حفظ إعدادات الطابع بنجاح');
       onOpenChange(false);
     } catch (error: any) {
-      console.error('Error saving stamp price:', error);
-      toast.error(error.message || 'فشل حفظ سعر الطابع');
+      console.error('Error saving stamp settings:', error);
+      toast.error(error.message || 'فشل حفظ الإعدادات');
     } finally {
       setIsSaving(false);
     }
@@ -103,20 +145,67 @@ const StampPriceDialog: React.FC<StampPriceDialogProps> = ({ open, onOpenChange 
           </div>
         ) : (
           <form onSubmit={handleSave} className="space-y-4">
+            {/* Type Selection */}
+            <div className="space-y-3">
+              <Label>نوع الطابع</Label>
+              <RadioGroup 
+                value={stampType} 
+                onValueChange={(val) => setStampType(val as StampType)}
+                className="grid grid-cols-2 gap-3"
+              >
+                <Label
+                  htmlFor="type-value"
+                  className={`flex items-center gap-2 p-3 rounded-lg border cursor-pointer transition-colors ${
+                    stampType === 'value' 
+                      ? 'border-primary bg-primary/10' 
+                      : 'border-border hover:bg-muted'
+                  }`}
+                >
+                  <RadioGroupItem value="value" id="type-value" />
+                  <DollarSign className="w-4 h-4" />
+                  <span>قيمة ثابتة</span>
+                </Label>
+                <Label
+                  htmlFor="type-percentage"
+                  className={`flex items-center gap-2 p-3 rounded-lg border cursor-pointer transition-colors ${
+                    stampType === 'percentage' 
+                      ? 'border-primary bg-primary/10' 
+                      : 'border-border hover:bg-muted'
+                  }`}
+                >
+                  <RadioGroupItem value="percentage" id="type-percentage" />
+                  <Percent className="w-4 h-4" />
+                  <span>نسبة مئوية</span>
+                </Label>
+              </RadioGroup>
+            </div>
+
+            {/* Value Input */}
             <div className="space-y-2">
-              <Label>سعر الطابع (دج)</Label>
-              <Input
-                type="number"
-                min={0}
-                step="0.01"
-                value={stampPrice}
-                onChange={(e) => setStampPrice(e.target.value)}
-                placeholder="0.00"
-                className="text-right"
-                autoFocus
-              />
+              <Label>
+                {stampType === 'value' ? 'سعر الطابع (دج)' : 'نسبة الطابع (%)'}
+              </Label>
+              <div className="relative">
+                <Input
+                  type="number"
+                  min={0}
+                  max={stampType === 'percentage' ? 100 : undefined}
+                  step="0.01"
+                  value={stampPrice}
+                  onChange={(e) => setStampPrice(e.target.value)}
+                  placeholder={stampType === 'value' ? '0.00' : '0'}
+                  className="text-right pl-12"
+                  autoFocus
+                />
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground text-sm">
+                  {stampType === 'value' ? 'دج' : '%'}
+                </span>
+              </div>
               <p className="text-xs text-muted-foreground">
-                يظهر هذا السعر كتذكير عند اختيار طريقة الدفع "بفاتورة"
+                {stampType === 'value' 
+                  ? 'يظهر هذا المبلغ كتذكير عند اختيار طريقة الدفع "بفاتورة"'
+                  : 'يتم حساب مبلغ الطابع كنسبة من إجمالي الطلبية'
+                }
               </p>
             </div>
             
