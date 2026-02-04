@@ -1,16 +1,20 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, lazy, Suspense } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { UserPlus, Loader2 } from 'lucide-react';
+import { UserPlus, Loader2, MapPin, ChevronDown, ChevronUp } from 'lucide-react';
 import { Customer, Branch } from '@/types/database';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { toast } from 'sonner';
 import { ALGERIAN_WILAYAS, DEFAULT_WILAYA } from '@/data/algerianWilayas';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
+
+// Lazy load the map component
+const LocationPicker = lazy(() => import('@/components/map/LocationPicker'));
 
 interface AddCustomerDialogProps {
   open: boolean;
@@ -29,7 +33,10 @@ const AddCustomerDialog: React.FC<AddCustomerDialogProps> = ({
   const [phone, setPhone] = useState('');
   const [address, setAddress] = useState('');
   const [wilaya, setWilaya] = useState(DEFAULT_WILAYA);
+  const [latitude, setLatitude] = useState<number | null>(null);
+  const [longitude, setLongitude] = useState<number | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+  const [showMap, setShowMap] = useState(false);
   
   // Use activeBranch automatically for admins
   const effectiveBranchId = role === 'admin' && activeBranch ? activeBranch.id : null;
@@ -41,8 +48,25 @@ const AddCustomerDialog: React.FC<AddCustomerDialogProps> = ({
       setPhone('');
       setAddress('');
       setWilaya(DEFAULT_WILAYA);
+      setLatitude(null);
+      setLongitude(null);
+      setShowMap(false);
     }
   }, [open]);
+
+  const handleLocationChange = (lat: number, lng: number, addressFromMap?: string) => {
+    setLatitude(lat);
+    setLongitude(lng);
+    if (addressFromMap && !address) {
+      // Extract a shorter address if the full one is too long
+      const parts = addressFromMap.split(',');
+      if (parts.length > 2) {
+        setAddress(parts.slice(0, 3).join(',').trim());
+      } else {
+        setAddress(addressFromMap);
+      }
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -63,6 +87,8 @@ const AddCustomerDialog: React.FC<AddCustomerDialogProps> = ({
           wilaya: wilaya,
           branch_id: effectiveBranchId,
           created_by: workerId,
+          latitude: latitude,
+          longitude: longitude,
         })
         .select()
         .single();
@@ -81,7 +107,7 @@ const AddCustomerDialog: React.FC<AddCustomerDialogProps> = ({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-sm mx-auto" dir="rtl">
+      <DialogContent className="max-w-sm mx-auto max-h-[90vh] overflow-y-auto" dir="rtl">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <UserPlus className="w-5 h-5 text-primary" />
@@ -149,6 +175,43 @@ const AddCustomerDialog: React.FC<AddCustomerDialogProps> = ({
               className="text-right"
             />
           </div>
+
+          {/* Location Map Section */}
+          <Collapsible open={showMap} onOpenChange={setShowMap}>
+            <CollapsibleTrigger asChild>
+              <Button
+                type="button"
+                variant="outline"
+                className="w-full justify-between"
+              >
+                <span className="flex items-center gap-2">
+                  <MapPin className="w-4 h-4 text-primary" />
+                  {t('customers.select_location') || 'تحديد الموقع على الخريطة'}
+                  {latitude && longitude && (
+                    <span className="text-xs text-primary font-bold">✓</span>
+                  )}
+                </span>
+                {showMap ? (
+                  <ChevronUp className="w-4 h-4" />
+                ) : (
+                  <ChevronDown className="w-4 h-4" />
+                )}
+              </Button>
+            </CollapsibleTrigger>
+            <CollapsibleContent className="pt-3">
+              <Suspense fallback={
+                <div className="h-64 flex items-center justify-center bg-muted rounded-lg">
+                  <Loader2 className="w-6 h-6 animate-spin text-primary" />
+                </div>
+              }>
+                <LocationPicker
+                  latitude={latitude}
+                  longitude={longitude}
+                  onLocationChange={handleLocationChange}
+                />
+              </Suspense>
+            </CollapsibleContent>
+          </Collapsible>
 
           <div className="flex gap-2 pt-2">
             <Button

@@ -169,6 +169,8 @@ export type Database = {
           created_at: string
           created_by: string | null
           id: string
+          latitude: number | null
+          longitude: number | null
           name: string
           phone: string | null
           wilaya: string | null
@@ -179,6 +181,8 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           id?: string
+          latitude?: number | null
+          longitude?: number | null
           name: string
           phone?: string | null
           wilaya?: string | null
@@ -189,6 +193,8 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           id?: string
+          latitude?: number | null
+          longitude?: number | null
           name?: string
           phone?: string | null
           wilaya?: string | null
