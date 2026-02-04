@@ -355,30 +355,32 @@ const Workers: React.FC = () => {
             </Select>
           </div>
 
-          {/* الدور المخصص - Custom Role */}
-          <div className="space-y-1">
-            <Label className="text-xs flex items-center gap-1">
-              <Briefcase className="w-3 h-3" />
-              الدور (الصلاحيات)
-            </Label>
-            <Select
-              value={roleEntry.custom_role_id || 'none'}
-              onValueChange={(val) => onUpdate(index, 'custom_role_id', val)}
-            >
-              <SelectTrigger className="h-9">
-                <SelectValue placeholder="اختر الدور" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="none">بدون دور محدد</SelectItem>
-                {customRoles.map((cr) => (
-                  <SelectItem key={cr.id} value={cr.id}>
-                    {cr.name_ar}
-                    {cr.is_system && <span className="text-muted-foreground mr-1">(نظامي)</span>}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
+          {/* الدور المخصص - Custom Role - يظهر فقط للصفة "عامل" */}
+          {roleEntry.role === 'worker' && (
+            <div className="space-y-1">
+              <Label className="text-xs flex items-center gap-1">
+                <Briefcase className="w-3 h-3" />
+                الدور (الصلاحيات)
+              </Label>
+              <Select
+                value={roleEntry.custom_role_id || 'none'}
+                onValueChange={(val) => onUpdate(index, 'custom_role_id', val)}
+              >
+                <SelectTrigger className="h-9">
+                  <SelectValue placeholder="اختر الدور" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">بدون دور محدد</SelectItem>
+                  {customRoles.map((cr) => (
+                    <SelectItem key={cr.id} value={cr.id}>
+                      {cr.name_ar}
+                      {cr.is_system && <span className="text-muted-foreground mr-1">(نظامي)</span>}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
 
           {/* الفرع - Branch */}
           <div className="space-y-1">
