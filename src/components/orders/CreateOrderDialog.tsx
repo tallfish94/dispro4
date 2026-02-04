@@ -29,9 +29,11 @@ interface CreateOrderDialogProps {
   onOpenChange: (open: boolean) => void;
 }
 
-interface OrderItem {
+interface OrderItemWithPrice {
   productId: string;
   quantity: number;
+  unitPrice: number;
+  totalPrice: number;
 }
 
 const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({ open, onOpenChange }) => {
@@ -46,7 +48,7 @@ const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({ open, onOpenChang
 
   // Form states
   const [selectedCustomerId, setSelectedCustomerId] = useState('');
-  const [orderItems, setOrderItems] = useState<OrderItem[]>([]);
+  const [orderItems, setOrderItems] = useState<OrderItemWithPrice[]>([]);
   const [notes, setNotes] = useState('');
   const [deliveryDate, setDeliveryDate] = useState('');
   const [paymentType, setPaymentType] = useState<PaymentType>('with_invoice');
@@ -123,17 +125,30 @@ const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({ open, onOpenChang
     setShowQuantityDialog(true);
   };
 
+  const getProductPrice = (product: Product): number => {
+    if (paymentType === 'with_invoice') {
+      return product.price_invoice || 0;
+    }
+    return product.price_no_invoice || 0;
+  };
+
   const handleAddProductWithQuantity = (productId: string, quantity: number) => {
+    const product = products.find(p => p.id === productId);
+    if (!product) return;
+    
+    const unitPrice = getProductPrice(product);
+    
     setOrderItems(prev => {
       const existing = prev.find(item => item.productId === productId);
       if (existing) {
+        const newQuantity = existing.quantity + quantity;
         return prev.map(item => 
           item.productId === productId 
-            ? { ...item, quantity: item.quantity + quantity }
+            ? { ...item, quantity: newQuantity, totalPrice: newQuantity * unitPrice }
             : item
         );
       }
-      return [...prev, { productId, quantity }];
+      return [...prev, { productId, quantity, unitPrice, totalPrice: quantity * unitPrice }];
     });
   };
 
@@ -142,7 +157,9 @@ const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({ open, onOpenChang
       prev.map(item => {
         if (item.productId === productId) {
           const newQuantity = item.quantity + delta;
-          return newQuantity > 0 ? { ...item, quantity: newQuantity } : item;
+          if (newQuantity > 0) {
+            return { ...item, quantity: newQuantity, totalPrice: newQuantity * item.unitPrice };
+          }
         }
         return item;
       }).filter(item => item.quantity > 0)
@@ -156,6 +173,27 @@ const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({ open, onOpenChang
   const getProductName = (productId: string) => {
     return products.find(p => p.id === productId)?.name || '';
   };
+
+  // Recalculate prices when payment type changes
+  useEffect(() => {
+    if (orderItems.length > 0) {
+      setOrderItems(prev => prev.map(item => {
+        const product = products.find(p => p.id === item.productId);
+        if (product) {
+          const unitPrice = getProductPrice(product);
+          return { ...item, unitPrice, totalPrice: item.quantity * unitPrice };
+        }
+        return item;
+      }));
+    }
+  }, [paymentType, products]);
+
+  // Calculate totals
+  const orderTotals = useMemo(() => {
+    const totalItems = orderItems.reduce((sum, item) => sum + item.quantity, 0);
+    const totalAmount = orderItems.reduce((sum, item) => sum + item.totalPrice, 0);
+    return { totalItems, totalAmount };
+  }, [orderItems]);
 
   // Customer handlers
   const handleNewCustomerAdded = (newCustomer: Customer) => {
@@ -398,20 +436,27 @@ const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({ open, onOpenChang
                 </div>
               </section>
 
-              {/* Selected Items */}
+              {/* Selected Items with Order Summary */}
               {orderItems.length > 0 && (
                 <section className="space-y-3">
                   <div className="flex items-center justify-between">
                     <Label className="text-base font-semibold">سلة الطلبية</Label>
                     <Badge variant="secondary" className="text-xs">
                       <Package className="w-3 h-3 ml-1" />
-                      {orderItems.reduce((sum, item) => sum + item.quantity, 0)} قطعة
+                      {orderTotals.totalItems} قطعة
                     </Badge>
                   </div>
                   <div className="space-y-2 bg-muted/50 rounded-lg p-3">
                     {orderItems.map((item) => (
                       <div key={item.productId} className="flex items-center justify-between gap-2">
-                        <span className="font-medium text-sm truncate flex-1">{getProductName(item.productId)}</span>
+                        <div className="flex-1 min-w-0">
+                          <span className="font-medium text-sm truncate block">{getProductName(item.productId)}</span>
+                          {item.unitPrice > 0 && (
+                            <span className="text-xs text-muted-foreground">
+                              {item.unitPrice.toLocaleString()} دج × {item.quantity} = {item.totalPrice.toLocaleString()} دج
+                            </span>
+                          )}
+                        </div>
                         <div className="flex items-center gap-1.5">
                           <Button
                             type="button"
@@ -444,6 +489,24 @@ const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({ open, onOpenChang
                         </div>
                       </div>
                     ))}
+                    
+                    {/* Order Summary */}
+                    <div className="pt-3 mt-3 border-t border-border/50">
+                      <div className="flex items-center justify-between text-sm">
+                        <span className="text-muted-foreground">إجمالي المنتجات:</span>
+                        <span className="font-medium">{orderItems.length} منتج</span>
+                      </div>
+                      <div className="flex items-center justify-between text-sm">
+                        <span className="text-muted-foreground">إجمالي القطع:</span>
+                        <span className="font-medium">{orderTotals.totalItems} قطعة</span>
+                      </div>
+                      {orderTotals.totalAmount > 0 && (
+                        <div className="flex items-center justify-between text-base font-bold mt-2 pt-2 border-t border-border/50">
+                          <span>المبلغ الإجمالي:</span>
+                          <span className="text-primary">{orderTotals.totalAmount.toLocaleString()} دج</span>
+                        </div>
+                      )}
+                    </div>
                   </div>
                 </section>
               )}
@@ -491,11 +554,15 @@ const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({ open, onOpenChang
                 <ShoppingCart className="w-5 h-5 ml-2" />
               )}
               إنشاء الطلبية
-              {orderItems.length > 0 && (
+              {orderTotals.totalAmount > 0 ? (
                 <Badge variant="secondary" className="mr-2 bg-primary-foreground/20">
-                  {orderItems.reduce((sum, item) => sum + item.quantity, 0)}
+                  {orderTotals.totalAmount.toLocaleString()} دج
                 </Badge>
-              )}
+              ) : orderItems.length > 0 ? (
+                <Badge variant="secondary" className="mr-2 bg-primary-foreground/20">
+                  {orderTotals.totalItems}
+                </Badge>
+              ) : null}
             </Button>
           </div>
         </DialogContent>

@@ -19,6 +19,11 @@ const Products: React.FC = () => {
   const [showAddDialog, setShowAddDialog] = useState(false);
   const [productName, setProductName] = useState('');
   const [piecesPerBox, setPiecesPerBox] = useState<number>(1);
+  const [priceSuperGros, setPriceSuperGros] = useState<number>(0);
+  const [priceGros, setPriceGros] = useState<number>(0);
+  const [priceInvoice, setPriceInvoice] = useState<number>(0);
+  const [priceRetail, setPriceRetail] = useState<number>(0);
+  const [priceNoInvoice, setPriceNoInvoice] = useState<number>(0);
   const [isSaving, setIsSaving] = useState(false);
   const [productToDelete, setProductToDelete] = useState<Product | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -27,6 +32,11 @@ const Products: React.FC = () => {
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [editProductName, setEditProductName] = useState('');
   const [editPiecesPerBox, setEditPiecesPerBox] = useState<number>(1);
+  const [editPriceSuperGros, setEditPriceSuperGros] = useState<number>(0);
+  const [editPriceGros, setEditPriceGros] = useState<number>(0);
+  const [editPriceInvoice, setEditPriceInvoice] = useState<number>(0);
+  const [editPriceRetail, setEditPriceRetail] = useState<number>(0);
+  const [editPriceNoInvoice, setEditPriceNoInvoice] = useState<number>(0);
   const [isUpdating, setIsUpdating] = useState(false);
 
   useEffect(() => {
@@ -68,6 +78,11 @@ const Products: React.FC = () => {
       const { error } = await supabase.from('products').insert({
         name: productName.trim(),
         pieces_per_box: piecesPerBox,
+        price_super_gros: priceSuperGros,
+        price_gros: priceGros,
+        price_invoice: priceInvoice,
+        price_retail: priceRetail,
+        price_no_invoice: priceNoInvoice,
         created_by: workerId,
       });
 
@@ -77,6 +92,11 @@ const Products: React.FC = () => {
       setShowAddDialog(false);
       setProductName('');
       setPiecesPerBox(1);
+      setPriceSuperGros(0);
+      setPriceGros(0);
+      setPriceInvoice(0);
+      setPriceRetail(0);
+      setPriceNoInvoice(0);
       fetchProducts();
     } catch (error: any) {
       console.error('Error adding product:', error);
@@ -110,6 +130,11 @@ const Products: React.FC = () => {
     setEditingProduct(product);
     setEditProductName(product.name);
     setEditPiecesPerBox(product.pieces_per_box);
+    setEditPriceSuperGros(product.price_super_gros || 0);
+    setEditPriceGros(product.price_gros || 0);
+    setEditPriceInvoice(product.price_invoice || 0);
+    setEditPriceRetail(product.price_retail || 0);
+    setEditPriceNoInvoice(product.price_no_invoice || 0);
   };
 
   const handleUpdateProduct = async (e: React.FormEvent) => {
@@ -133,6 +158,11 @@ const Products: React.FC = () => {
         .update({
           name: editProductName.trim(),
           pieces_per_box: editPiecesPerBox,
+          price_super_gros: editPriceSuperGros,
+          price_gros: editPriceGros,
+          price_invoice: editPriceInvoice,
+          price_retail: editPriceRetail,
+          price_no_invoice: editPriceNoInvoice,
         })
         .eq('id', editingProduct.id);
 
@@ -140,7 +170,16 @@ const Products: React.FC = () => {
 
       setProducts(prev => prev.map(p => 
         p.id === editingProduct.id 
-          ? { ...p, name: editProductName.trim(), pieces_per_box: editPiecesPerBox } 
+          ? { 
+              ...p, 
+              name: editProductName.trim(), 
+              pieces_per_box: editPiecesPerBox,
+              price_super_gros: editPriceSuperGros,
+              price_gros: editPriceGros,
+              price_invoice: editPriceInvoice,
+              price_retail: editPriceRetail,
+              price_no_invoice: editPriceNoInvoice,
+            } 
           : p
       ));
 
@@ -197,7 +236,7 @@ const Products: React.FC = () => {
               إضافة منتج
             </Button>
           </DialogTrigger>
-          <DialogContent className="max-w-sm" dir="rtl">
+          <DialogContent className="max-w-md max-h-[90vh] overflow-y-auto" dir="rtl">
             <DialogHeader>
               <DialogTitle>إضافة منتج جديد</DialogTitle>
             </DialogHeader>
@@ -226,6 +265,69 @@ const Products: React.FC = () => {
                   className="text-right"
                 />
               </div>
+              
+              {/* Pricing Section */}
+              <div className="pt-2 border-t">
+                <Label className="text-base font-semibold mb-3 block">الأسعار (دج)</Label>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1.5">
+                    <Label className="text-xs text-muted-foreground">سعر السبر غرو</Label>
+                    <Input
+                      type="number"
+                      min={0}
+                      step="0.01"
+                      value={priceSuperGros}
+                      onChange={(e) => setPriceSuperGros(parseFloat(e.target.value) || 0)}
+                      className="text-right"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label className="text-xs text-muted-foreground">سعر الغرو</Label>
+                    <Input
+                      type="number"
+                      min={0}
+                      step="0.01"
+                      value={priceGros}
+                      onChange={(e) => setPriceGros(parseFloat(e.target.value) || 0)}
+                      className="text-right"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label className="text-xs text-muted-foreground">سعر الفاتورة</Label>
+                    <Input
+                      type="number"
+                      min={0}
+                      step="0.01"
+                      value={priceInvoice}
+                      onChange={(e) => setPriceInvoice(parseFloat(e.target.value) || 0)}
+                      className="text-right"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label className="text-xs text-muted-foreground">سعر التجزئة</Label>
+                    <Input
+                      type="number"
+                      min={0}
+                      step="0.01"
+                      value={priceRetail}
+                      onChange={(e) => setPriceRetail(parseFloat(e.target.value) || 0)}
+                      className="text-right"
+                    />
+                  </div>
+                  <div className="col-span-2 space-y-1.5">
+                    <Label className="text-xs text-muted-foreground">سعر بدون فاتورة</Label>
+                    <Input
+                      type="number"
+                      min={0}
+                      step="0.01"
+                      value={priceNoInvoice}
+                      onChange={(e) => setPriceNoInvoice(parseFloat(e.target.value) || 0)}
+                      className="text-right"
+                    />
+                  </div>
+                </div>
+              </div>
+              
               <Button type="submit" className="w-full" disabled={isSaving}>
                 {isSaving ? (
                   <>
@@ -338,7 +440,7 @@ const Products: React.FC = () => {
 
       {/* Edit Product Dialog */}
       <Dialog open={!!editingProduct} onOpenChange={(open) => !open && setEditingProduct(null)}>
-        <DialogContent className="max-w-sm" dir="rtl">
+        <DialogContent className="max-w-md max-h-[90vh] overflow-y-auto" dir="rtl">
           <DialogHeader>
             <DialogTitle>تعديل المنتج</DialogTitle>
           </DialogHeader>
@@ -367,6 +469,69 @@ const Products: React.FC = () => {
                 className="text-right"
               />
             </div>
+            
+            {/* Pricing Section */}
+            <div className="pt-2 border-t">
+              <Label className="text-base font-semibold mb-3 block">الأسعار (دج)</Label>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <Label className="text-xs text-muted-foreground">سعر السبر غرو</Label>
+                  <Input
+                    type="number"
+                    min={0}
+                    step="0.01"
+                    value={editPriceSuperGros}
+                    onChange={(e) => setEditPriceSuperGros(parseFloat(e.target.value) || 0)}
+                    className="text-right"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="text-xs text-muted-foreground">سعر الغرو</Label>
+                  <Input
+                    type="number"
+                    min={0}
+                    step="0.01"
+                    value={editPriceGros}
+                    onChange={(e) => setEditPriceGros(parseFloat(e.target.value) || 0)}
+                    className="text-right"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="text-xs text-muted-foreground">سعر الفاتورة</Label>
+                  <Input
+                    type="number"
+                    min={0}
+                    step="0.01"
+                    value={editPriceInvoice}
+                    onChange={(e) => setEditPriceInvoice(parseFloat(e.target.value) || 0)}
+                    className="text-right"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="text-xs text-muted-foreground">سعر التجزئة</Label>
+                  <Input
+                    type="number"
+                    min={0}
+                    step="0.01"
+                    value={editPriceRetail}
+                    onChange={(e) => setEditPriceRetail(parseFloat(e.target.value) || 0)}
+                    className="text-right"
+                  />
+                </div>
+                <div className="col-span-2 space-y-1.5">
+                  <Label className="text-xs text-muted-foreground">سعر بدون فاتورة</Label>
+                  <Input
+                    type="number"
+                    min={0}
+                    step="0.01"
+                    value={editPriceNoInvoice}
+                    onChange={(e) => setEditPriceNoInvoice(parseFloat(e.target.value) || 0)}
+                    className="text-right"
+                  />
+                </div>
+              </div>
+            </div>
+            
             <Button type="submit" className="w-full" disabled={isUpdating}>
               {isUpdating ? (
                 <>

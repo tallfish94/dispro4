@@ -233,6 +233,8 @@ export type Database = {
           order_id: string
           product_id: string
           quantity: number
+          total_price: number | null
+          unit_price: number | null
         }
         Insert: {
           created_at?: string
@@ -240,6 +242,8 @@ export type Database = {
           order_id: string
           product_id: string
           quantity?: number
+          total_price?: number | null
+          unit_price?: number | null
         }
         Update: {
           created_at?: string
@@ -247,6 +251,8 @@ export type Database = {
           order_id?: string
           product_id?: string
           quantity?: number
+          total_price?: number | null
+          unit_price?: number | null
         }
         Relationships: [
           {
@@ -277,6 +283,7 @@ export type Database = {
           notes: string | null
           payment_type: string | null
           status: string
+          total_amount: number | null
           updated_at: string
         }
         Insert: {
@@ -290,6 +297,7 @@ export type Database = {
           notes?: string | null
           payment_type?: string | null
           status?: string
+          total_amount?: number | null
           updated_at?: string
         }
         Update: {
@@ -303,6 +311,7 @@ export type Database = {
           notes?: string | null
           payment_type?: string | null
           status?: string
+          total_amount?: number | null
           updated_at?: string
         }
         Relationships: [
@@ -388,6 +397,11 @@ export type Database = {
           is_active: boolean
           name: string
           pieces_per_box: number
+          price_gros: number | null
+          price_invoice: number | null
+          price_no_invoice: number | null
+          price_retail: number | null
+          price_super_gros: number | null
         }
         Insert: {
           created_at?: string
@@ -396,6 +410,11 @@ export type Database = {
           is_active?: boolean
           name: string
           pieces_per_box?: number
+          price_gros?: number | null
+          price_invoice?: number | null
+          price_no_invoice?: number | null
+          price_retail?: number | null
+          price_super_gros?: number | null
         }
         Update: {
           created_at?: string
@@ -404,6 +423,11 @@ export type Database = {
           is_active?: boolean
           name?: string
           pieces_per_box?: number
+          price_gros?: number | null
+          price_invoice?: number | null
+          price_no_invoice?: number | null
+          price_retail?: number | null
+          price_super_gros?: number | null
         }
         Relationships: [
           {
