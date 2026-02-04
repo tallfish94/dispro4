@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { Customer, Product, Worker, PaymentType, OrderWithDetails } from '@/types/database';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -12,7 +12,8 @@ import { Badge } from '@/components/ui/badge';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { 
   ShoppingCart, Plus, Minus, Loader2, Package, User, Calendar, 
-  CheckCircle, Clock, Truck, XCircle, UserCheck, Receipt, ReceiptText, Printer
+  CheckCircle, Clock, Truck, XCircle, UserCheck, Receipt, ReceiptText, Printer,
+  Search, UserPlus, MapPin
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useLanguage } from '@/contexts/LanguageContext';
@@ -25,6 +26,7 @@ import DeliveryWorkerSelect from '@/components/orders/DeliveryWorkerSelect';
 import PermissionGate from '@/components/auth/PermissionGate';
 import OrdersPrintView from '@/components/print/OrdersPrintView';
 import PrintOrdersDialog from '@/components/orders/PrintOrdersDialog';
+import AddCustomerDialog from '@/components/promo/AddCustomerDialog';
 
 const STATUS_CONFIG = {
   pending: { label: 'قيد الانتظار', color: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400', icon: Clock },
@@ -62,6 +64,10 @@ const OrdersContent: React.FC = () => {
   const [selectedWorker, setSelectedWorker] = useState<string>('');
   const [selectedDeliveryWorker, setSelectedDeliveryWorker] = useState<string>('');
   
+  // Customer search and add new customer
+  const [customerSearch, setCustomerSearch] = useState('');
+  const [showAddCustomerDialog, setShowAddCustomerDialog] = useState(false);
+  
   // Print state
   const [isPrintReady, setIsPrintReady] = useState(false);
   const [allOrderItems, setAllOrderItems] = useState<Map<string, any[]>>(new Map());
@@ -79,6 +85,18 @@ const OrdersContent: React.FC = () => {
   // Get selected customer's branch
   const selectedCustomerData = customers.find(c => c.id === selectedCustomer);
   const customerBranchId = selectedCustomerData?.branch_id || null;
+
+  // Filtered customers based on search
+  const filteredCustomers = useMemo(() => {
+    if (!customerSearch.trim()) return customers;
+    const search = customerSearch.toLowerCase();
+    return customers.filter(c => 
+      c.name.toLowerCase().includes(search) ||
+      c.wilaya?.toLowerCase().includes(search) ||
+      c.phone?.includes(search) ||
+      c.address?.toLowerCase().includes(search)
+    );
+  }, [customers, customerSearch]);
 
   useEffect(() => {
     if (workerId) {
@@ -222,6 +240,15 @@ const OrdersContent: React.FC = () => {
     setDeliveryDate('');
     setPaymentType('with_invoice');
     setSelectedDeliveryWorker('');
+    setCustomerSearch('');
+  };
+
+  // Handle new customer added
+  const handleNewCustomerAdded = (newCustomer: Customer) => {
+    setCustomers(prev => [...prev, newCustomer]);
+    setSelectedCustomer(newCustomer.id);
+    setShowAddCustomerDialog(false);
+    setCustomerSearch('');
   };
 
   const getProductName = (productId: string) => {
@@ -429,27 +456,94 @@ const OrdersContent: React.FC = () => {
             </DialogHeader>
             <ScrollArea className="max-h-[70vh] pr-4">
               <div className="space-y-4">
-                {/* Customer Selection */}
+                {/* Customer Selection with Search */}
                 <div className="space-y-2">
-                  <Label>العميل</Label>
+                  <div className="flex items-center justify-between">
+                    <Label>العميل</Label>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="h-7 text-xs text-primary"
+                      onClick={() => setShowAddCustomerDialog(true)}
+                    >
+                      <UserPlus className="w-3 h-3 ml-1" />
+                      عميل جديد
+                    </Button>
+                  </div>
+                  
+                  {/* Search Input */}
+                  <div className="relative">
+                    <Search className="absolute right-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                    <Input
+                      placeholder="ابحث عن عميل..."
+                      value={customerSearch}
+                      onChange={(e) => setCustomerSearch(e.target.value)}
+                      className="pr-9 text-right"
+                    />
+                  </div>
+                  
+                  {/* Customer Select */}
                   <Select value={selectedCustomer} onValueChange={setSelectedCustomer}>
                     <SelectTrigger className="w-full">
                       <User className="w-4 h-4 ml-2" />
                       <SelectValue placeholder="اختر العميل" />
                     </SelectTrigger>
                     <SelectContent className="bg-popover z-50 max-h-60">
-                      {customers.map((customer) => (
-                        <SelectItem key={customer.id} value={customer.id}>
-                          <div className="flex items-center justify-between w-full gap-2">
-                            <span>{customer.name}</span>
-                            {customer.wilaya && (
-                              <span className="text-xs text-muted-foreground">({customer.wilaya})</span>
-                            )}
-                          </div>
-                        </SelectItem>
-                      ))}
+                      {filteredCustomers.length === 0 ? (
+                        <div className="p-4 text-center text-muted-foreground text-sm">
+                          لا يوجد عملاء
+                          <Button
+                            type="button"
+                            variant="link"
+                            size="sm"
+                            className="block mx-auto mt-2 text-primary"
+                            onClick={() => setShowAddCustomerDialog(true)}
+                          >
+                            <UserPlus className="w-4 h-4 ml-1" />
+                            إضافة عميل جديد
+                          </Button>
+                        </div>
+                      ) : (
+                        filteredCustomers.map((customer) => (
+                          <SelectItem key={customer.id} value={customer.id}>
+                            <div className="flex items-center gap-2 w-full">
+                              <div className="w-7 h-7 rounded-full bg-primary/10 flex items-center justify-center text-primary text-xs font-bold">
+                                {customer.name?.charAt(0) || '?'}
+                              </div>
+                              <div className="flex-1">
+                                <span className="font-medium">{customer.name}</span>
+                                {customer.wilaya && (
+                                  <span className="text-xs text-muted-foreground flex items-center gap-1 mt-0.5">
+                                    <MapPin className="w-3 h-3" />
+                                    {customer.wilaya}
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          </SelectItem>
+                        ))
+                      )}
                     </SelectContent>
                   </Select>
+                  
+                  {/* Show selected customer info */}
+                  {selectedCustomerData && (
+                    <div className="p-2 bg-muted/50 rounded-lg text-sm">
+                      <div className="flex items-center gap-2">
+                        <div className="w-8 h-8 rounded-full bg-primary flex items-center justify-center text-primary-foreground font-bold">
+                          {selectedCustomerData.name?.charAt(0) || '?'}
+                        </div>
+                        <div>
+                          <p className="font-bold">{selectedCustomerData.name}</p>
+                          <p className="text-xs text-muted-foreground">
+                            {selectedCustomerData.wilaya}
+                            {selectedCustomerData.phone && ` • ${selectedCustomerData.phone}`}
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                  )}
                 </div>
 
                 {/* Payment Type Selection */}
@@ -760,6 +854,13 @@ const OrdersContent: React.FC = () => {
         onOpenChange={setShowQuantityDialog}
         product={selectedProduct}
         onConfirm={handleAddProductWithQuantity}
+      />
+
+      {/* Add Customer Dialog */}
+      <AddCustomerDialog
+        open={showAddCustomerDialog}
+        onOpenChange={setShowAddCustomerDialog}
+        onSuccess={handleNewCustomerAdded}
       />
     </div>
   );
