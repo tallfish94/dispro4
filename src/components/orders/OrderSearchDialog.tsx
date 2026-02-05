@@ -86,44 +86,76 @@ const OrderSearchDialog: React.FC<OrderSearchDialogProps> = ({ open, onOpenChang
 
   const startScanning = async () => {
     try {
+      // Request camera permission with fallback options
       const stream = await navigator.mediaDevices.getUserMedia({ 
-        video: { facingMode: 'environment' } 
+        video: { 
+          facingMode: { ideal: 'environment' },
+          width: { ideal: 640 },
+          height: { ideal: 480 }
+        } 
       });
+      
       streamRef.current = stream;
-      if (videoRef.current) {
-        videoRef.current.srcObject = stream;
-      }
       setIsScanning(true);
       
-      // Use BarcodeDetector API if available
-      if ('BarcodeDetector' in window) {
-        const barcodeDetector = new (window as any).BarcodeDetector({ formats: ['qr_code'] });
-        const detectCode = async () => {
-          if (!videoRef.current || !isScanning) return;
-          try {
-            const barcodes = await barcodeDetector.detect(videoRef.current);
-            if (barcodes.length > 0) {
-              const code = barcodes[0].rawValue;
-              stopScanning();
-              setSearchCode(code);
-              await searchOrder(code);
-            } else if (streamRef.current) {
+      // Wait for video element to be ready, then attach stream
+      setTimeout(() => {
+        if (videoRef.current && streamRef.current) {
+          videoRef.current.srcObject = streamRef.current;
+          videoRef.current.play().catch(console.error);
+          
+          // Start barcode detection after video is playing
+          if ('BarcodeDetector' in window) {
+            const barcodeDetector = new (window as any).BarcodeDetector({ formats: ['qr_code'] });
+            
+            const detectCode = async () => {
+              if (!videoRef.current || !streamRef.current) return;
+              
+              // Wait for video to have valid dimensions
+              if (videoRef.current.readyState < 2) {
+                requestAnimationFrame(detectCode);
+                return;
+              }
+              
+              try {
+                const barcodes = await barcodeDetector.detect(videoRef.current);
+                if (barcodes.length > 0) {
+                  const code = barcodes[0].rawValue;
+                  stopScanning();
+                  setSearchCode(code);
+                  await searchOrder(code);
+                  return;
+                }
+              } catch (err) {
+                // Ignore detection errors, continue scanning
+              }
+              
+              if (streamRef.current) {
+                requestAnimationFrame(detectCode);
+              }
+            };
+            
+            // Start detection loop
+            videoRef.current.onloadeddata = () => {
               requestAnimationFrame(detectCode);
-            }
-          } catch (err) {
-            if (streamRef.current) {
-              requestAnimationFrame(detectCode);
-            }
+            };
+          } else {
+            toast.error('متصفحك لا يدعم قراءة QR. الرجاء إدخال الكود يدوياً');
+            stopScanning();
           }
-        };
-        requestAnimationFrame(detectCode);
-      } else {
-        toast.error('متصفحك لا يدعم قراءة QR. الرجاء إدخال الكود يدوياً');
-        stopScanning();
-      }
+        }
+      }, 100);
+      
     } catch (error: any) {
-      toast.error('لا يمكن الوصول للكاميرا');
-      console.error(error);
+      console.error('Camera error:', error);
+      if (error.name === 'NotAllowedError') {
+        toast.error('تم رفض إذن الكاميرا. الرجاء السماح بالوصول للكاميرا');
+      } else if (error.name === 'NotFoundError') {
+        toast.error('لم يتم العثور على كاميرا');
+      } else {
+        toast.error('لا يمكن الوصول للكاميرا: ' + error.message);
+      }
+      setIsScanning(false);
     }
   };
 
