@@ -54,6 +54,8 @@ const PAYMENT_STATUS_CONFIG = {
 
 type PaymentStatus = keyof typeof PAYMENT_STATUS_CONFIG;
 
+const INACTIVITY_TIMEOUT = 30000; // 30 seconds
+
 const OrderSearchDialog: React.FC<OrderSearchDialogProps> = ({ open, onOpenChange }) => {
   const [searchCode, setSearchCode] = useState('');
   const [isSearching, setIsSearching] = useState(false);
@@ -71,16 +73,84 @@ const OrderSearchDialog: React.FC<OrderSearchDialogProps> = ({ open, onOpenChang
   const [maxZoom, setMaxZoom] = useState(1);
   const [facingMode, setFacingMode] = useState<'environment' | 'user'>('environment');
   const [useFallbackScanner, setUseFallbackScanner] = useState(false);
+  const [continuousScanMode, setContinuousScanMode] = useState(false);
+  const [scannedOrders, setScannedOrders] = useState<OrderWithDetails[]>([]);
+  const [inactivityTimer, setInactivityTimer] = useState<number>(30);
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const audioContextRef = useRef<AudioContext | null>(null);
   const scanningRef = useRef<boolean>(false);
+  const inactivityTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const countdownIntervalRef = useRef<NodeJS.Timeout | null>(null);
   
   const updateStatus = useUpdateOrderStatus();
   const deleteOrder = useDeleteOrder();
   const logActivity = useLogActivity();
+  
+  // Reset inactivity timer on user activity
+  const resetInactivityTimer = () => {
+    // Clear existing timers
+    if (inactivityTimeoutRef.current) {
+      clearTimeout(inactivityTimeoutRef.current);
+    }
+    if (countdownIntervalRef.current) {
+      clearInterval(countdownIntervalRef.current);
+    }
+    
+    setInactivityTimer(30);
+    
+    // Start countdown
+    countdownIntervalRef.current = setInterval(() => {
+      setInactivityTimer(prev => {
+        if (prev <= 1) {
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    
+    // Set new timeout
+    inactivityTimeoutRef.current = setTimeout(() => {
+      if (countdownIntervalRef.current) {
+        clearInterval(countdownIntervalRef.current);
+      }
+      toast.info('تم إغلاق النافذة تلقائياً بسبب عدم النشاط');
+      onOpenChange(false);
+    }, INACTIVITY_TIMEOUT);
+  };
+  
+  // Start inactivity timer when dialog opens
+  useEffect(() => {
+    if (open) {
+      resetInactivityTimer();
+    } else {
+      // Cleanup timers when dialog closes
+      if (inactivityTimeoutRef.current) {
+        clearTimeout(inactivityTimeoutRef.current);
+      }
+      if (countdownIntervalRef.current) {
+        clearInterval(countdownIntervalRef.current);
+      }
+    }
+    
+    return () => {
+      if (inactivityTimeoutRef.current) {
+        clearTimeout(inactivityTimeoutRef.current);
+      }
+      if (countdownIntervalRef.current) {
+        clearInterval(countdownIntervalRef.current);
+      }
+    };
+  }, [open]);
+  
+  // Reset timer on user interactions
+  const handleUserActivity = () => {
+    if (open) {
+      resetInactivityTimer();
+    }
+  };
 
   // Vibrate phone on success
   const vibratePhone = () => {
@@ -175,6 +245,8 @@ const OrderSearchDialog: React.FC<OrderSearchDialogProps> = ({ open, onOpenChang
       setOrder(null);
       setSearchCode('');
       setOrderItems([]);
+      setContinuousScanMode(false);
+      setScannedOrders([]);
     }
   }, [open]);
 
@@ -196,9 +268,22 @@ const OrderSearchDialog: React.FC<OrderSearchDialogProps> = ({ open, onOpenChang
   const handleScanSuccess = async (code: string) => {
     playSuccessBeep();
     vibratePhone();
-    stopScanning();
+    handleUserActivity();
+    
+    if (!continuousScanMode) {
+      stopScanning();
+    }
+    
     setSearchCode(code);
-    await searchOrder(code);
+    await searchOrder(code, continuousScanMode);
+    
+    // In continuous mode, continue scanning after a brief pause
+    if (continuousScanMode && scanningRef.current) {
+      setTimeout(() => {
+        // Reset scanning loop
+        scanningRef.current = true;
+      }, 1000);
+    }
   };
 
   // Handle image upload for QR scanning
@@ -484,7 +569,7 @@ const OrderSearchDialog: React.FC<OrderSearchDialogProps> = ({ open, onOpenChang
     }
   };
 
-  const searchOrder = async (code: string) => {
+  const searchOrder = async (code: string, isContinuousMode: boolean = false) => {
     if (!code.trim()) {
       toast.error('الرجاء إدخال كود الطلبية');
       return;
@@ -500,8 +585,19 @@ const OrderSearchDialog: React.FC<OrderSearchDialogProps> = ({ open, onOpenChang
       
       if (!orderIds || orderIds.length === 0) {
         toast.error('لم يتم العثور على طلبية بهذا الكود');
-        setOrder(null);
+        if (!isContinuousMode) {
+          setOrder(null);
+        }
         return;
+      }
+      
+      // Check if already scanned in continuous mode
+      if (isContinuousMode) {
+        const alreadyScanned = scannedOrders.some(o => o.id === orderIds[0].order_id);
+        if (alreadyScanned) {
+          toast.info('تم مسح هذه الطلبية مسبقاً');
+          return;
+        }
       }
       
       // Fetch full order details using the found ID
@@ -519,12 +615,13 @@ const OrderSearchDialog: React.FC<OrderSearchDialogProps> = ({ open, onOpenChang
       
       if (!orders || orders.length === 0) {
         toast.error('لم يتم العثور على طلبية بهذا الكود');
-        setOrder(null);
+        if (!isContinuousMode) {
+          setOrder(null);
+        }
         return;
       }
       
       const foundOrder = orders[0] as OrderWithDetails;
-      setOrder(foundOrder);
       
       // Fetch order items
       const { data: items, error: itemsError } = await supabase
@@ -532,14 +629,19 @@ const OrderSearchDialog: React.FC<OrderSearchDialogProps> = ({ open, onOpenChang
         .select(`*, product:products(*)`)
         .eq('order_id', foundOrder.id);
       
-      if (!itemsError && items) {
-        setOrderItems(items);
+      if (isContinuousMode) {
+        // Add to scanned orders list
+        setScannedOrders(prev => [...prev, foundOrder]);
+        toast.success(`تم إضافة طلبية ${foundOrder.customer?.name || 'غير معروف'}`);
+      } else {
+        setOrder(foundOrder);
+        if (!itemsError && items) {
+          setOrderItems(items);
+        }
+        // Close scanner automatically after finding order
+        stopScanning();
+        toast.success('تم العثور على الطلبية');
       }
-      
-      // Close scanner automatically after finding order
-      stopScanning();
-      
-      toast.success('تم العثور على الطلبية');
     } catch (error: any) {
       toast.error(error.message);
     } finally {
@@ -618,31 +720,85 @@ const OrderSearchDialog: React.FC<OrderSearchDialogProps> = ({ open, onOpenChang
   return (
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto" dir="rtl">
+        <DialogContent 
+          className="max-w-lg max-h-[90vh] overflow-y-auto" 
+          dir="rtl"
+          onClick={handleUserActivity}
+          onKeyDown={handleUserActivity}
+        >
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <Search className="w-5 h-5" />
-              البحث عن طلبية
+            <DialogTitle className="flex items-center justify-between">
+              <span className="flex items-center gap-2">
+                <Search className="w-5 h-5" />
+                البحث عن طلبية
+              </span>
+              <Badge variant="outline" className="text-xs">
+                <Clock className="w-3 h-3 ml-1" />
+                {inactivityTimer}ث
+              </Badge>
             </DialogTitle>
           </DialogHeader>
           
           <div className="space-y-4">
+            {/* Continuous Scan Mode Toggle */}
+            <div className="flex items-center justify-between p-2 bg-muted/50 rounded-lg">
+              <span className="text-sm font-medium">وضع المسح المتتالي</span>
+              <Button
+                variant={continuousScanMode ? "default" : "outline"}
+                size="sm"
+                onClick={() => {
+                  handleUserActivity();
+                  setContinuousScanMode(!continuousScanMode);
+                  if (!continuousScanMode) {
+                    setScannedOrders([]);
+                    setOrder(null);
+                  }
+                }}
+              >
+                {continuousScanMode ? 'مُفعّل' : 'مُعطّل'}
+              </Button>
+            </div>
+            
+            {/* Scanned Orders Count in Continuous Mode */}
+            {continuousScanMode && scannedOrders.length > 0 && (
+              <div className="p-3 bg-primary/10 rounded-lg">
+                <div className="flex items-center justify-between">
+                  <span className="font-medium">الطلبيات الممسوحة:</span>
+                  <Badge>{scannedOrders.length}</Badge>
+                </div>
+                <div className="mt-2 max-h-32 overflow-y-auto space-y-1">
+                  {scannedOrders.map((o, i) => (
+                    <div key={o.id} className="flex items-center justify-between text-sm bg-background/50 p-2 rounded">
+                      <span>{i + 1}. {o.customer?.name}</span>
+                      <span className="text-muted-foreground font-mono">{o.id.substring(0, 8).toUpperCase()}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+            
             {/* Search Input */}
             <div className="flex gap-2">
               <Input
                 placeholder="كود الطلبية، اسم العميل، أو رقم الهاتف..."
                 value={searchCode}
-                onChange={(e) => setSearchCode(e.target.value)}
-                onKeyDown={(e) => e.key === 'Enter' && searchOrder(searchCode)}
+                onChange={(e) => {
+                  handleUserActivity();
+                  setSearchCode(e.target.value);
+                }}
+                onKeyDown={(e) => {
+                  handleUserActivity();
+                  if (e.key === 'Enter') searchOrder(searchCode);
+                }}
                 className="flex-1"
               />
-              <Button onClick={() => searchOrder(searchCode)} disabled={isSearching}>
+              <Button onClick={() => { handleUserActivity(); searchOrder(searchCode); }} disabled={isSearching}>
                 {isSearching ? <Loader2 className="w-4 h-4 animate-spin" /> : <Search className="w-4 h-4" />}
               </Button>
-              <Button variant="outline" onClick={isScanning ? stopScanning : startScanning}>
+              <Button variant="outline" onClick={() => { handleUserActivity(); isScanning ? stopScanning() : startScanning(); }}>
                 <QrCode className="w-4 h-4" />
               </Button>
-              <Button variant="outline" onClick={() => fileInputRef.current?.click()}>
+              <Button variant="outline" onClick={() => { handleUserActivity(); fileInputRef.current?.click(); }}>
                 <ImagePlus className="w-4 h-4" />
               </Button>
               <input
@@ -650,7 +806,7 @@ const OrderSearchDialog: React.FC<OrderSearchDialogProps> = ({ open, onOpenChang
                 type="file"
                 accept="image/*"
                 className="hidden"
-                onChange={handleImageUpload}
+                onChange={(e) => { handleUserActivity(); handleImageUpload(e); }}
               />
             </div>
             
@@ -751,8 +907,8 @@ const OrderSearchDialog: React.FC<OrderSearchDialogProps> = ({ open, onOpenChang
               </div>
             )}
             
-            {/* Order Details */}
-            {order && (
+            {/* Order Details - Hide in continuous mode */}
+            {order && !continuousScanMode && (
               <Card>
                 <CardContent className="p-4 space-y-4">
                   {/* Order Header */}
