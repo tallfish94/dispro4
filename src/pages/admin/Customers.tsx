@@ -252,6 +252,7 @@ const Customers: React.FC = () => {
       <LazyCustomersMapView 
         customers={filteredByBranch}
         onCustomerClick={(customer) => openEditDialog(customer)}
+        branchWilaya={activeBranch?.wilaya}
       />
 
       {/* Search */}

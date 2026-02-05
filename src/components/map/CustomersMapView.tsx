@@ -3,6 +3,7 @@ import { Customer } from '@/types/database';
 import { Loader2, MapPin, Users, Store, Warehouse, Building2 } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { Button } from '@/components/ui/button';
+import { WILAYA_COORDINATES, ALGERIA_CENTER } from '@/data/wilayaCoordinates';
 import 'leaflet/dist/leaflet.css';
 import L from 'leaflet';
 
@@ -13,7 +14,6 @@ L.Icon.Default.mergeOptions({
   iconUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-icon.png',
   shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-shadow.png',
 });
-
 // Location type colors
 const LOCATION_COLORS = {
   store: '#3b82f6',     // أزرق للمحلات
@@ -58,6 +58,7 @@ interface CustomerWithLocationType extends Customer {
 interface CustomersMapViewProps {
   customers: CustomerWithLocationType[];
   onCustomerClick?: (customer: CustomerWithLocationType) => void;
+  branchWilaya?: string | null;
 }
 
 type LocationFilterType = 'all' | 'store' | 'warehouse' | 'office';
@@ -65,6 +66,7 @@ type LocationFilterType = 'all' | 'store' | 'warehouse' | 'office';
 const CustomersMapView: React.FC<CustomersMapViewProps> = ({
   customers,
   onCustomerClick,
+  branchWilaya,
 }) => {
   const { t } = useLanguage();
   const mapContainerRef = useRef<HTMLDivElement>(null);
@@ -99,9 +101,12 @@ const CustomersMapView: React.FC<CustomersMapViewProps> = ({
       mapRef.current = null;
     }
 
-    // Default center (Algeria)
-    let center: L.LatLngExpression = [28.0339, 1.6596];
-    let zoom = 5;
+    // Default center based on branch wilaya or Algeria
+    const wilayaCoords = branchWilaya ? WILAYA_COORDINATES[branchWilaya] : null;
+    let center: L.LatLngExpression = wilayaCoords 
+      ? [wilayaCoords.lat, wilayaCoords.lng] 
+      : [ALGERIA_CENTER.lat, ALGERIA_CENTER.lng];
+    let zoom = wilayaCoords ? wilayaCoords.zoom : ALGERIA_CENTER.zoom;
 
     // If we have customers with locations, center on them
     if (filteredCustomers.length > 0) {
@@ -171,7 +176,7 @@ const CustomersMapView: React.FC<CustomersMapViewProps> = ({
         mapRef.current = null;
       }
     };
-  }, [filteredCustomers.length, locationFilter]);
+  }, [filteredCustomers.length, locationFilter, branchWilaya]);
 
   if (customers.length === 0) {
     return null;
