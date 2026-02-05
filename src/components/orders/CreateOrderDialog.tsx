@@ -10,7 +10,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { 
   ShoppingCart, Plus, Minus, Loader2, User, 
-  Receipt, ReceiptText, UserPlus, Edit2, XCircle, Package, Check, ChevronsUpDown, Stamp, AlertCircle
+  Receipt, ReceiptText, UserPlus, Edit2, XCircle, Package, Check, ChevronsUpDown, Stamp
 } from 'lucide-react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { toast } from 'sonner';
@@ -18,11 +18,14 @@ import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useCreateOrder, useMyOrders } from '@/hooks/useOrders';
 import { Customer, Product, PaymentType } from '@/types/database';
+import { InvoicePaymentMethod, INVOICE_PAYMENT_METHODS } from '@/types/stamp';
+import { useActiveStampTiers, calculateStampAmount } from '@/hooks/useStampTiers';
 import ProductQuantityDialog from './ProductQuantityDialog';
 import DeliveryWorkerSelect from './DeliveryWorkerSelect';
 import AddCustomerDialog from '@/components/promo/AddCustomerDialog';
 import EditCustomerDialog from './EditCustomerDialog';
 import CustomerRecentOrders from './CustomerRecentOrders';
+import InvoicePaymentMethodSelect from './InvoicePaymentMethodSelect';
 import { cn } from '@/lib/utils';
 
 interface CreateOrderDialogProps {
@@ -41,13 +44,12 @@ const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({ open, onOpenChang
   const { workerId, activeBranch } = useAuth();
   const createOrder = useCreateOrder();
   const { data: orders } = useMyOrders();
+  const { data: stampTiers } = useActiveStampTiers();
 
   // Data states
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [isLoadingData, setIsLoadingData] = useState(false);
-  const [stampPrice, setStampPrice] = useState<number | null>(null);
-  const [stampType, setStampType] = useState<'value' | 'percentage'>('value');
 
   // Form states
   const [selectedCustomerId, setSelectedCustomerId] = useState('');
@@ -55,6 +57,7 @@ const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({ open, onOpenChang
   const [notes, setNotes] = useState('');
   const [deliveryDate, setDeliveryDate] = useState('');
   const [paymentType, setPaymentType] = useState<PaymentType>('with_invoice');
+  const [invoicePaymentMethod, setInvoicePaymentMethod] = useState<InvoicePaymentMethod | null>(null);
   const [selectedDeliveryWorker, setSelectedDeliveryWorker] = useState('');
   
   // Search and dialogs
@@ -87,11 +90,9 @@ const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({ open, onOpenChang
         customersQuery = customersQuery.eq('branch_id', activeBranch.id);
       }
       
-      const [customersRes, productsRes, stampPriceRes, stampTypeRes] = await Promise.all([
+      const [customersRes, productsRes] = await Promise.all([
         customersQuery,
         supabase.from('products').select('*').eq('is_active', true).order('name'),
-        supabase.from('settings').select('value').eq('key', 'stamp_price').is('branch_id', null).maybeSingle(),
-        supabase.from('settings').select('value').eq('key', 'stamp_type').is('branch_id', null).maybeSingle(),
       ]);
 
       if (customersRes.error) throw customersRes.error;
@@ -99,13 +100,6 @@ const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({ open, onOpenChang
 
       setCustomers(customersRes.data || []);
       setProducts(productsRes.data || []);
-      
-      if (stampPriceRes.data) {
-        setStampPrice(Number(stampPriceRes.data.value));
-      }
-      if (stampTypeRes.data) {
-        setStampType(stampTypeRes.data.value === 1 ? 'percentage' : 'value');
-      }
     } catch (error) {
       console.error('Error fetching data:', error);
       toast.error('تعذر جلب البيانات');
@@ -120,6 +114,7 @@ const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({ open, onOpenChang
     setNotes('');
     setDeliveryDate('');
     setPaymentType('with_invoice');
+    setInvoicePaymentMethod(null);
     setSelectedDeliveryWorker('');
     setCustomerDropdownOpen(false);
   }, []);
@@ -200,24 +195,22 @@ const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({ open, onOpenChang
     }
   }, [paymentType, products]);
 
-  // Calculate totals including stamp price for invoice payments
+  // Calculate totals including stamp price for invoice payments when cash method is selected
   const orderTotals = useMemo(() => {
     const totalItems = orderItems.reduce((sum, item) => sum + item.quantity, 0);
     const subtotal = orderItems.reduce((sum, item) => sum + item.totalPrice, 0);
     
-    // Calculate stamp amount for invoice payments
+    // Calculate stamp amount only for invoice payments with cash method
     let stampAmount = 0;
-    if (paymentType === 'with_invoice' && stampPrice !== null && stampPrice > 0) {
-      if (stampType === 'percentage') {
-        stampAmount = subtotal * stampPrice / 100;
-      } else {
-        stampAmount = stampPrice;
-      }
+    const shouldApplyStamp = paymentType === 'with_invoice' && invoicePaymentMethod === 'cash';
+    
+    if (shouldApplyStamp && stampTiers && stampTiers.length > 0) {
+      stampAmount = calculateStampAmount(subtotal, stampTiers);
     }
     
     const totalAmount = subtotal + stampAmount;
     return { totalItems, subtotal, stampAmount, totalAmount };
-  }, [orderItems, paymentType, stampPrice, stampType]);
+  }, [orderItems, paymentType, invoicePaymentMethod, stampTiers]);
 
   // Customer handlers
   const handleNewCustomerAdded = (newCustomer: Customer) => {
@@ -242,6 +235,10 @@ const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({ open, onOpenChang
       toast.error('يرجى إضافة منتجات للطلبية');
       return;
     }
+    if (paymentType === 'with_invoice' && !invoicePaymentMethod) {
+      toast.error('يرجى اختيار طريقة الدفع للفاتورة');
+      return;
+    }
 
     try {
       await createOrder.mutateAsync({
@@ -250,6 +247,7 @@ const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({ open, onOpenChang
         notes: notes || undefined,
         deliveryDate: deliveryDate || undefined,
         paymentType,
+        invoicePaymentMethod: paymentType === 'with_invoice' ? invoicePaymentMethod : undefined,
         assignedWorkerId: selectedDeliveryWorker && selectedDeliveryWorker !== 'none' ? selectedDeliveryWorker : undefined,
       });
       
@@ -431,27 +429,13 @@ const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({ open, onOpenChang
                     <span className="text-sm">بدون فاتورة</span>
                   </Button>
                 </div>
-                
-                {/* Stamp Price Reminder */}
-                {paymentType === 'with_invoice' && stampPrice !== null && stampPrice > 0 && (
-                  <Alert className="bg-amber-500/10 border-amber-500/30">
-                    <Stamp className="h-4 w-4 text-amber-600" />
-                    <AlertDescription className="text-amber-700 dark:text-amber-400 flex items-center gap-2">
-                      <span>تذكير: الطابع الجبائي</span>
-                      {stampType === 'value' ? (
-                        <span className="font-bold">{stampPrice.toLocaleString('ar-DZ', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} دج</span>
-                      ) : (
-                        <>
-                          <span className="font-bold">{stampPrice}%</span>
-                          {orderTotals.totalAmount > 0 && (
-                            <span className="text-xs">
-                              ({(orderTotals.totalAmount * stampPrice / 100).toLocaleString('ar-DZ', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} دج)
-                            </span>
-                          )}
-                        </>
-                      )}
-                    </AlertDescription>
-                  </Alert>
+
+                {/* Invoice Payment Method Selection */}
+                {paymentType === 'with_invoice' && (
+                  <InvoicePaymentMethodSelect
+                    value={invoicePaymentMethod}
+                    onChange={setInvoicePaymentMethod}
+                  />
                 )}
               </section>
 
@@ -544,23 +528,23 @@ const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({ open, onOpenChang
                       </div>
                       <div className="flex items-center justify-between text-sm">
                         <span className="text-muted-foreground">إجمالي القطع:</span>
-                        <span className="font-medium">{orderTotals.totalItems} قطعة</span>
-                      </div>
-                      {orderTotals.subtotal > 0 && (
-                        <>
-                          <div className="flex items-center justify-between text-sm mt-1">
-                            <span className="text-muted-foreground">المجموع الفرعي:</span>
-                            <span className="font-medium">{orderTotals.subtotal.toLocaleString()} دج</span>
-                          </div>
-                          {orderTotals.stampAmount > 0 && (
-                            <div className="flex items-center justify-between text-sm text-amber-600 dark:text-amber-400">
-                              <span className="flex items-center gap-1">
-                                <Stamp className="w-3 h-3" />
-                                الطابع الجبائي{stampType === 'percentage' ? ` (${stampPrice}%)` : ''}:
-                              </span>
-                              <span className="font-medium">{orderTotals.stampAmount.toLocaleString('ar-DZ', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} دج</span>
+                          <span className="font-medium">{orderTotals.totalItems} قطعة</span>
+                        </div>
+                        {orderTotals.subtotal > 0 && (
+                          <>
+                            <div className="flex items-center justify-between text-sm mt-1">
+                              <span className="text-muted-foreground">المجموع الفرعي:</span>
+                              <span className="font-medium">{orderTotals.subtotal.toLocaleString()} دج</span>
                             </div>
-                          )}
+                            {orderTotals.stampAmount > 0 && (
+                              <div className="flex items-center justify-between text-sm text-amber-600 dark:text-amber-400">
+                                <span className="flex items-center gap-1">
+                                  <Stamp className="w-3 h-3" />
+                                  الطابع الجبائي:
+                                </span>
+                                <span className="font-medium">{orderTotals.stampAmount.toLocaleString('ar-DZ', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} دج</span>
+                              </div>
+                            )}
                           <div className="flex items-center justify-between text-base font-bold mt-2 pt-2 border-t border-border/50">
                             <span>المبلغ الإجمالي:</span>
                             <span className="text-primary">{orderTotals.totalAmount.toLocaleString('ar-DZ', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} دج</span>

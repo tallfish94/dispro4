@@ -12,7 +12,7 @@ import { Switch } from '@/components/ui/switch';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Plus, Package, Loader2, Trash2, Box, Pencil, Stamp, Layers } from 'lucide-react';
 import { toast } from 'sonner';
-import StampPriceDialog from '@/components/products/StampPriceDialog';
+import StampTiersDialog from '@/components/products/StampTiersDialog';
 import PricingGroupsTab from '@/components/products/PricingGroupsTab';
 import GroupPriceUpdateDialog from '@/components/products/GroupPriceUpdateDialog';
 
@@ -376,7 +376,7 @@ const Products: React.FC = () => {
             onClick={() => setShowStampPriceDialog(true)}
           >
             <Stamp className="w-4 h-4 ml-2" />
-            سعر الطابع
+            نطاقات الطابع
           </Button>
           <Dialog open={showAddDialog} onOpenChange={setShowAddDialog}>
             <DialogTrigger asChild>
@@ -793,8 +793,8 @@ const Products: React.FC = () => {
         </AlertDialogContent>
       </AlertDialog>
 
-      {/* Stamp Price Dialog */}
-      <StampPriceDialog 
+      {/* Stamp Tiers Dialog */}
+      <StampTiersDialog 
         open={showStampPriceDialog} 
         onOpenChange={setShowStampPriceDialog} 
       />
