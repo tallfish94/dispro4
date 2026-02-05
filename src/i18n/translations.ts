@@ -685,4 +685,17 @@ export const translations: Translations = {
   'offers.until': { ar: 'حتى', fr: 'jusqu\'au', en: 'until' },
   'offers.ends_today': { ar: 'ينتهي اليوم', fr: 'Se termine aujourd\'hui', en: 'Ends Today' },
   'offers.days_left': { ar: 'أيام متبقية', fr: 'jours restants', en: 'days left' },
+  
+  // Unit types for offers
+  'offers.unit_type': { ar: 'وحدة القياس', fr: 'Unité de mesure', en: 'Unit Type' },
+  'offers.unit_box': { ar: 'صندوق', fr: 'Boîte', en: 'Box' },
+  'offers.unit_piece': { ar: 'قطعة', fr: 'Pièce', en: 'Piece' },
+  'offers.gift_unit_type': { ar: 'وحدة الهدية', fr: 'Unité du cadeau', en: 'Gift Unit' },
+  'offers.per_box': { ar: 'لكل صندوق', fr: 'par boîte', en: 'per box' },
+  'offers.per_piece': { ar: 'لكل قطعة', fr: 'par pièce', en: 'per piece' },
+  
+  // Permissions page translations
+  'permissions.system': { ar: 'نظامي', fr: 'Système', en: 'System' },
+  'permissions.functional': { ar: 'وظيفي', fr: 'Fonctionnel', en: 'Functional' },
+  'permissions.permission_count': { ar: 'صلاحية', fr: 'permission(s)', en: 'permission(s)' },
 };

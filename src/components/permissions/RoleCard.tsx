@@ -6,6 +6,7 @@ import { Badge } from '@/components/ui/badge';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { ChevronDown, ChevronUp, Trash2, Save, Loader2, Briefcase, Shield } from 'lucide-react';
 import { Permission, PERMISSION_CATEGORIES, RESOURCE_NAMES, PermissionCategory, RoleWithPermissions } from '@/types/permissions';
+import { useLanguage } from '@/contexts/LanguageContext';
 
 interface RoleCardProps {
   role: RoleWithPermissions;
@@ -32,6 +33,20 @@ const RoleCard: React.FC<RoleCardProps> = ({
   isSaving,
   isFunctional = false,
 }) => {
+  const { t, language } = useLanguage();
+  
+  // Get role display name based on language
+  const getRoleName = () => {
+    if (language === 'ar') return role.name_ar;
+    // For now, use Arabic name for all languages as we don't have translations in DB
+    return role.name_ar;
+  };
+  
+  const getRoleDescription = () => {
+    if (language === 'ar') return role.description_ar;
+    return role.description_ar;
+  };
+  
   return (
     <Card className={`overflow-hidden ${isFunctional ? 'border-orange-500/30' : ''}`}>
       <Collapsible open={isExpanded} onOpenChange={onToggle}>
@@ -55,22 +70,22 @@ const RoleCard: React.FC<RoleCardProps> = ({
                 )}
                 <div>
                   <div className="flex items-center gap-2">
-                    <CardTitle className="text-lg">{role.name_ar}</CardTitle>
+                    <CardTitle className="text-lg">{getRoleName()}</CardTitle>
                     {role.is_system && (
                       <Badge variant="secondary" className="text-xs">
-                        {isFunctional ? 'وظيفي' : 'نظامي'}
+                        {isFunctional ? t('permissions.functional') : t('permissions.system')}
                       </Badge>
                     )}
                   </div>
-                  {role.description_ar && (
-                    <p className="text-sm text-muted-foreground mt-1">{role.description_ar}</p>
+                  {getRoleDescription() && (
+                    <p className="text-sm text-muted-foreground mt-1">{getRoleDescription()}</p>
                   )}
                 </div>
               </div>
             </div>
             <div className="flex items-center gap-2">
               <Badge variant="outline">
-                {role.permissions.length} صلاحية
+                {role.permissions.length} {t('permissions.permission_count')}
               </Badge>
               {!role.is_system && (
                 <Button
@@ -182,7 +197,7 @@ const RoleCard: React.FC<RoleCardProps> = ({
                   ) : (
                     <Save className="w-4 h-4" />
                   )}
-                  حفظ التغييرات
+                  {t('common.save_changes')}
                 </Button>
               </div>
             </div>
