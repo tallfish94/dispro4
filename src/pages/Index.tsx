@@ -6,8 +6,8 @@ import Stats from './admin/Stats';
 const Index: React.FC = () => {
   const { role } = useAuth();
 
-  // Admin sees stats overview, worker sees product grid
-  if (role === 'admin') {
+  // Admin and branch_admin see stats overview, worker sees product grid
+  if (role === 'admin' || role === 'branch_admin') {
     return <Stats />;
   }
 

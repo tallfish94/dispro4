@@ -17,13 +17,13 @@ export const useNavigation = () => {
   const { t } = useLanguage();
 
   const hasPermission = (code: string) => {
-    // Admin has all permissions
-    if (role === 'admin') return true;
+    // Admin and branch_admin have all permissions
+    if (role === 'admin' || role === 'branch_admin') return true;
     return permissions?.some(p => p.permission_code === code) ?? false;
   };
 
   const navItems = useMemo(() => {
-    // Admin gets full navigation
+    // Admin gets full navigation including worker capabilities
     if (role === 'admin') {
       return {
         main: [
@@ -33,6 +33,8 @@ export const useNavigation = () => {
         ],
         more: [
           { path: '/orders', icon: ShoppingCart, label: t('nav.orders') },
+          { path: '/my-deliveries', icon: Truck, label: t('nav.my_deliveries') },
+          { path: '/my-promos', icon: BarChart3, label: t('nav.my_promos') },
           { path: '/product-offers', icon: Gift, label: t('nav.product_offers') },
           { path: '/customer-accounts', icon: UserCog, label: t('nav.customer_accounts') },
           { path: '/activity-logs', icon: Activity, label: t('nav.activity_logs') },
@@ -64,7 +66,7 @@ export const useNavigation = () => {
       };
     }
 
-    // Branch admin navigation
+    // Branch admin navigation - same as admin with worker capabilities
     if (role === 'branch_admin') {
       return {
         main: [
@@ -74,6 +76,8 @@ export const useNavigation = () => {
         ],
         more: [
           { path: '/orders', icon: ShoppingCart, label: t('nav.orders') },
+          { path: '/my-deliveries', icon: Truck, label: t('nav.my_deliveries') },
+          { path: '/my-promos', icon: BarChart3, label: t('nav.my_promos') },
           { path: '/product-offers', icon: Gift, label: t('nav.product_offers') },
           { path: '/customer-accounts', icon: UserCog, label: t('nav.customer_accounts') },
           { path: '/activity-logs', icon: Activity, label: t('nav.activity_logs') },

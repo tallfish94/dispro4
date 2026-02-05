@@ -109,8 +109,8 @@ export const useHasPermission = (permissionCode: string) => {
   const { data: permissions } = useWorkerPermissions();
   const { role } = useAuth();
 
-  // Admin has all permissions
-  if (role === 'admin') return true;
+  // Admin and branch_admin have all permissions
+  if (role === 'admin' || role === 'branch_admin') return true;
 
   return permissions?.some(p => p.permission_code === permissionCode) ?? false;
 };

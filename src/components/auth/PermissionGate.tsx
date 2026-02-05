@@ -22,8 +22,8 @@ const PermissionGate: React.FC<PermissionGateProps> = ({
   const { role } = useAuth();
   const { data: permissions, isLoading } = useWorkerPermissions();
 
-  // Admin has all permissions
-  if (role === 'admin') {
+  // Admin and branch_admin have all permissions
+  if (role === 'admin' || role === 'branch_admin') {
     return <>{children}</>;
   }
 
