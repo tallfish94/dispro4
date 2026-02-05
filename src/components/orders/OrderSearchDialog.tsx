@@ -9,7 +9,7 @@ import { Separator } from '@/components/ui/separator';
 import { 
   Search, QrCode, Loader2, Package, User, Phone, MapPin, Calendar,
   CheckCircle, Clock, Truck, XCircle, UserCheck, Trash2, CreditCard,
-  Banknote, FileText, Wallet, AlertCircle
+  Banknote, FileText, Wallet, AlertCircle, Flashlight, FlashlightOff
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
@@ -59,12 +59,59 @@ const OrderSearchDialog: React.FC<OrderSearchDialogProps> = ({ open, onOpenChang
   const [orderItems, setOrderItems] = useState<any[]>([]);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [isScanning, setIsScanning] = useState(false);
+  const [torchOn, setTorchOn] = useState(false);
+  const [torchSupported, setTorchSupported] = useState(false);
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
+  const audioContextRef = useRef<AudioContext | null>(null);
   
   const updateStatus = useUpdateOrderStatus();
   const deleteOrder = useDeleteOrder();
   const logActivity = useLogActivity();
+
+  // Play success beep sound
+  const playSuccessBeep = () => {
+    try {
+      if (!audioContextRef.current) {
+        audioContextRef.current = new (window.AudioContext || (window as any).webkitAudioContext)();
+      }
+      const ctx = audioContextRef.current;
+      const oscillator = ctx.createOscillator();
+      const gainNode = ctx.createGain();
+      
+      oscillator.connect(gainNode);
+      gainNode.connect(ctx.destination);
+      
+      oscillator.frequency.value = 1200;
+      oscillator.type = 'sine';
+      gainNode.gain.value = 0.3;
+      
+      oscillator.start(ctx.currentTime);
+      oscillator.stop(ctx.currentTime + 0.15);
+    } catch (e) {
+      console.log('Audio not supported');
+    }
+  };
+
+  // Toggle torch/flashlight
+  const toggleTorch = async () => {
+    if (!streamRef.current) return;
+    
+    const track = streamRef.current.getVideoTracks()[0];
+    if (!track) return;
+    
+    try {
+      const capabilities = track.getCapabilities() as any;
+      if (capabilities.torch) {
+        await track.applyConstraints({
+          advanced: [{ torch: !torchOn } as any]
+        });
+        setTorchOn(!torchOn);
+      }
+    } catch (e) {
+      console.log('Torch toggle failed:', e);
+    }
+  };
 
   // Cleanup camera on unmount or dialog close
   useEffect(() => {
@@ -82,80 +129,122 @@ const OrderSearchDialog: React.FC<OrderSearchDialogProps> = ({ open, onOpenChang
       streamRef.current = null;
     }
     setIsScanning(false);
+    setTorchOn(false);
+    setTorchSupported(false);
   };
 
   const startScanning = async () => {
     try {
-      // Request camera permission with fallback options
-      const stream = await navigator.mediaDevices.getUserMedia({ 
+      // Request camera with mobile-friendly settings
+      const constraints: MediaStreamConstraints = {
         video: { 
           facingMode: { ideal: 'environment' },
-          width: { ideal: 640 },
-          height: { ideal: 480 }
-        } 
-      });
+          width: { ideal: 1280, min: 640 },
+          height: { ideal: 720, min: 480 }
+        },
+        audio: false
+      };
       
+      const stream = await navigator.mediaDevices.getUserMedia(constraints);
       streamRef.current = stream;
       setIsScanning(true);
       
-      // Wait for video element to be ready, then attach stream
-      setTimeout(() => {
-        if (videoRef.current && streamRef.current) {
-          videoRef.current.srcObject = streamRef.current;
-          videoRef.current.play().catch(console.error);
+      // Check torch support
+      const track = stream.getVideoTracks()[0];
+      if (track) {
+        try {
+          const capabilities = track.getCapabilities() as any;
+          if (capabilities.torch) {
+            setTorchSupported(true);
+          }
+        } catch (e) {
+          // Torch not supported
+        }
+      }
+      
+      // Attach stream to video element
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream;
+        videoRef.current.setAttribute('playsinline', 'true');
+        videoRef.current.setAttribute('webkit-playsinline', 'true');
+        
+        videoRef.current.onloadedmetadata = () => {
+          if (videoRef.current) {
+            videoRef.current.play().catch(console.error);
+          }
+        };
+        
+        // Start barcode detection
+        if ('BarcodeDetector' in window) {
+          const barcodeDetector = new (window as any).BarcodeDetector({ 
+            formats: ['qr_code', 'code_128', 'ean_13', 'ean_8'] 
+          });
           
-          // Start barcode detection after video is playing
-          if ('BarcodeDetector' in window) {
-            const barcodeDetector = new (window as any).BarcodeDetector({ formats: ['qr_code'] });
+          const detectCode = async () => {
+            if (!videoRef.current || !streamRef.current) return;
             
-            const detectCode = async () => {
-              if (!videoRef.current || !streamRef.current) return;
-              
-              // Wait for video to have valid dimensions
-              if (videoRef.current.readyState < 2) {
-                requestAnimationFrame(detectCode);
+            if (videoRef.current.readyState < 2 || videoRef.current.videoWidth === 0) {
+              requestAnimationFrame(detectCode);
+              return;
+            }
+            
+            try {
+              const barcodes = await barcodeDetector.detect(videoRef.current);
+              if (barcodes.length > 0) {
+                const code = barcodes[0].rawValue;
+                playSuccessBeep();
+                stopScanning();
+                setSearchCode(code);
+                await searchOrder(code);
                 return;
               }
-              
-              try {
-                const barcodes = await barcodeDetector.detect(videoRef.current);
-                if (barcodes.length > 0) {
-                  const code = barcodes[0].rawValue;
-                  stopScanning();
-                  setSearchCode(code);
-                  await searchOrder(code);
-                  return;
-                }
-              } catch (err) {
-                // Ignore detection errors, continue scanning
-              }
-              
-              if (streamRef.current) {
-                requestAnimationFrame(detectCode);
-              }
-            };
+            } catch (err) {
+              // Continue scanning
+            }
             
-            // Start detection loop
-            videoRef.current.onloadeddata = () => {
+            if (streamRef.current) {
               requestAnimationFrame(detectCode);
-            };
-          } else {
-            toast.error('متصفحك لا يدعم قراءة QR. الرجاء إدخال الكود يدوياً');
-            stopScanning();
-          }
+            }
+          };
+          
+          videoRef.current.onloadeddata = () => {
+            requestAnimationFrame(detectCode);
+          };
+        } else {
+          toast.error('متصفحك لا يدعم قراءة QR. الرجاء إدخال الكود يدوياً');
+          stopScanning();
         }
-      }, 100);
+      }
       
     } catch (error: any) {
       console.error('Camera error:', error);
+      setIsScanning(false);
+      
       if (error.name === 'NotAllowedError') {
-        toast.error('تم رفض إذن الكاميرا. الرجاء السماح بالوصول للكاميرا');
+        toast.error('تم رفض إذن الكاميرا. الرجاء السماح بالوصول للكاميرا من إعدادات المتصفح');
       } else if (error.name === 'NotFoundError') {
         toast.error('لم يتم العثور على كاميرا');
+      } else if (error.name === 'NotReadableError') {
+        toast.error('الكاميرا قيد الاستخدام من تطبيق آخر');
+      } else if (error.name === 'OverconstrainedError') {
+        // Retry with simpler constraints
+        try {
+          const fallbackStream = await navigator.mediaDevices.getUserMedia({ 
+            video: true, 
+            audio: false 
+          });
+          streamRef.current = fallbackStream;
+          setIsScanning(true);
+          if (videoRef.current) {
+            videoRef.current.srcObject = fallbackStream;
+            videoRef.current.play().catch(console.error);
+          }
+        } catch (e) {
+          toast.error('لا يمكن الوصول للكاميرا');
+        }
       } else {
         toast.error('لا يمكن الوصول للكاميرا: ' + error.message);
       }
-      setIsScanning(false);
     }
   };
 
@@ -322,11 +411,36 @@ const OrderSearchDialog: React.FC<OrderSearchDialogProps> = ({ open, onOpenChang
                 <video 
                   ref={videoRef} 
                   autoPlay 
-                  playsInline 
+                  playsInline
+                  muted
                   className="w-full aspect-square object-cover"
+                  style={{ transform: 'scaleX(1)' }}
                 />
-                <div className="absolute inset-0 border-4 border-primary/50 rounded-lg pointer-events-none" />
-                <p className="absolute bottom-2 left-0 right-0 text-center text-white text-sm">
+                <div className="absolute inset-0 border-4 border-primary/50 rounded-lg pointer-events-none">
+                  {/* Scanning corners */}
+                  <div className="absolute top-0 left-0 w-8 h-8 border-t-4 border-l-4 border-primary rounded-tl-lg" />
+                  <div className="absolute top-0 right-0 w-8 h-8 border-t-4 border-r-4 border-primary rounded-tr-lg" />
+                  <div className="absolute bottom-0 left-0 w-8 h-8 border-b-4 border-l-4 border-primary rounded-bl-lg" />
+                  <div className="absolute bottom-0 right-0 w-8 h-8 border-b-4 border-r-4 border-primary rounded-br-lg" />
+                </div>
+                
+                {/* Torch button */}
+                {torchSupported && (
+                  <Button
+                    variant="secondary"
+                    size="icon"
+                    className="absolute top-2 right-2 bg-background/50 hover:bg-background/70"
+                    onClick={toggleTorch}
+                  >
+                    {torchOn ? (
+                      <Flashlight className="w-5 h-5 text-primary" />
+                    ) : (
+                      <FlashlightOff className="w-5 h-5 text-muted-foreground" />
+                    )}
+                  </Button>
+                )}
+                
+                <p className="absolute bottom-2 left-0 right-0 text-center text-foreground text-sm bg-background/30 py-1">
                   وجّه الكاميرا نحو رمز QR
                 </p>
               </div>
