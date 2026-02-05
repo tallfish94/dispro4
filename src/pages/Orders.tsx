@@ -124,7 +124,7 @@ const OrdersContent: React.FC = () => {
   // Handle print with filter options
   const handlePrint = async (filterWorkerId: string | null, printPerWorker: boolean, filteredOrders: OrderWithDetails[]) => {
     if (!filteredOrders || filteredOrders.length === 0) {
-      toast.error('لا توجد طلبات للطباعة');
+      toast.error(t('print.no_orders'));
       return;
     }
 
@@ -168,7 +168,7 @@ const OrdersContent: React.FC = () => {
         let workerName: string | null = null;
 
         if (filterWorkerId === 'unassigned') {
-          workerName = 'طلبات بدون عامل';
+          workerName = t('print.orders_without_worker');
         } else if (filterWorkerId) {
           workerName = workers.find(w => w.id === filterWorkerId)?.full_name || null;
         }
@@ -184,7 +184,7 @@ const OrdersContent: React.FC = () => {
         }, 100);
       }
     } catch (error: any) {
-      toast.error('حدث خطأ أثناء تحضير الطباعة');
+      toast.error(t('print.print_error'));
       console.error(error);
     }
   };
@@ -192,7 +192,7 @@ const OrdersContent: React.FC = () => {
   // Handle CSV export
   const handleExportCSV = async (filteredOrders: OrderWithDetails[]) => {
     if (!filteredOrders || filteredOrders.length === 0) {
-      toast.error('لا توجد طلبات للتصدير');
+      toast.error(t('print.no_orders_export'));
       return;
     }
 
@@ -213,7 +213,7 @@ const OrdersContent: React.FC = () => {
       });
 
       const productNames = products.map(p => p.name);
-      const headers = ['رقم الطلب', 'العميل', 'الهاتف', 'العنوان', 'عامل التوصيل', 'تاريخ التوصيل', 'الحالة', ...productNames];
+      const headers = [t('orders.order_number'), t('orders.customer'), t('common.phone'), t('common.address'), t('orders.delivery_worker'), t('orders.delivery_date'), t('common.status'), ...productNames];
       
       const rows = filteredOrders.map(order => {
         const orderItemsData = itemsMap.get(order.id) || [];
@@ -247,9 +247,9 @@ const OrdersContent: React.FC = () => {
       link.click();
       URL.revokeObjectURL(link.href);
 
-      toast.success('تم تصدير الطلبات بنجاح');
+      toast.success(t('print.export_success'));
     } catch (error: any) {
-      toast.error('حدث خطأ أثناء التصدير');
+      toast.error(t('print.export_error'));
       console.error(error);
     }
   };
@@ -270,7 +270,7 @@ const OrdersContent: React.FC = () => {
         orders={filteredOrdersForPrint.length > 0 ? filteredOrdersForPrint : orders || []}
         orderItems={allOrderItems}
         products={products}
-        title={printWorkerName ? `قائمة طلبات - ${printWorkerName}` : 'قائمة الطلبات'}
+        title={printWorkerName ? `${t('print.orders_for')} - ${printWorkerName}` : t('print.order_list')}
         isVisible={isPrintReady}
       />
 

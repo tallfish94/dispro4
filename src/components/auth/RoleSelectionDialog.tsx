@@ -28,7 +28,7 @@ const RoleSelectionDialog: React.FC<RoleSelectionDialogProps> = ({
   roles,
   onSelectRole,
 }) => {
-  const { t } = useLanguage();
+  const { t, dir } = useLanguage();
 
   const getRoleIcon = (role: AppRole) => {
     switch (role) {
@@ -50,7 +50,7 @@ const RoleSelectionDialog: React.FC<RoleSelectionDialogProps> = ({
       case 'admin':
         return t('workers.role_admin');
       case 'branch_admin':
-        return t('workers.role_branch_admin') || 'مدير فرع';
+        return t('workers.role_branch_admin');
       case 'supervisor':
         return t('workers.role_supervisor');
       case 'worker':
@@ -63,13 +63,13 @@ const RoleSelectionDialog: React.FC<RoleSelectionDialogProps> = ({
   const getRoleDescription = (role: AppRole) => {
     switch (role) {
       case 'admin':
-        return 'صلاحيات كاملة على جميع الفروع والعمال';
+        return t('role_selection.admin_desc');
       case 'branch_admin':
-        return 'إدارة العمال والعملاء ضمن الفرع';
+        return t('role_selection.branch_admin_desc');
       case 'supervisor':
-        return 'مراقبة الإحصائيات والتقارير';
+        return t('role_selection.supervisor_desc');
       case 'worker':
-        return 'تسجيل العمليات والبرومو';
+        return t('role_selection.worker_desc');
       default:
         return '';
     }
@@ -92,11 +92,11 @@ const RoleSelectionDialog: React.FC<RoleSelectionDialogProps> = ({
 
   return (
     <Dialog open={open} onOpenChange={() => {}}>
-      <DialogContent className="sm:max-w-md" onPointerDownOutside={(e) => e.preventDefault()}>
+      <DialogContent className="sm:max-w-md" dir={dir} onPointerDownOutside={(e) => e.preventDefault()}>
         <DialogHeader>
-          <DialogTitle className="text-center text-xl">اختر الصلاحية</DialogTitle>
+          <DialogTitle className="text-center text-xl">{t('role_selection.title')}</DialogTitle>
           <DialogDescription className="text-center">
-            لديك أكثر من صلاحية، اختر كيف تريد الدخول
+            {t('role_selection.description')}
           </DialogDescription>
         </DialogHeader>
         <div className="grid gap-3 py-4">

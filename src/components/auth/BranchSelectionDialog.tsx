@@ -23,7 +23,7 @@ const BranchSelectionDialog: React.FC<BranchSelectionDialogProps> = ({
   onSelectBranch,
   showAllOption = true,
 }) => {
-  const { t } = useLanguage();
+  const { t, dir } = useLanguage();
   const [branches, setBranches] = useState<Branch[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -49,11 +49,11 @@ const BranchSelectionDialog: React.FC<BranchSelectionDialogProps> = ({
 
   return (
     <Dialog open={open} onOpenChange={() => {}}>
-      <DialogContent className="sm:max-w-md" onPointerDownOutside={(e) => e.preventDefault()}>
+      <DialogContent className="sm:max-w-md" dir={dir} onPointerDownOutside={(e) => e.preventDefault()}>
         <DialogHeader>
-          <DialogTitle className="text-center text-xl">اختر الفرع</DialogTitle>
+          <DialogTitle className="text-center text-xl">{t('branch_selection.title')}</DialogTitle>
           <DialogDescription className="text-center">
-            اختر الفرع الذي تريد إدارته
+            {t('branch_selection.description')}
           </DialogDescription>
         </DialogHeader>
         
@@ -71,9 +71,9 @@ const BranchSelectionDialog: React.FC<BranchSelectionDialogProps> = ({
               >
                 <Building2 className="w-6 h-6 text-primary" />
                 <div className="text-start">
-                  <div className="font-bold text-base">جميع الفروع</div>
+                  <div className="font-bold text-base">{t('branch_selection.all_branches')}</div>
                   <div className="text-sm text-muted-foreground">
-                    عرض وإدارة جميع الفروع
+                    {t('branch_selection.all_branches_desc')}
                   </div>
                 </div>
               </Button>
@@ -100,7 +100,7 @@ const BranchSelectionDialog: React.FC<BranchSelectionDialogProps> = ({
             
             {branches.length === 0 && (
               <div className="text-center text-muted-foreground py-4">
-                لا توجد فروع متاحة
+                {t('branch_selection.no_branches')}
               </div>
             )}
           </div>

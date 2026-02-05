@@ -16,6 +16,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
+import { useLanguage } from '@/contexts/LanguageContext';
 import { useCreateOrder, useMyOrders } from '@/hooks/useOrders';
 import { Customer, Product, PaymentType } from '@/types/database';
 import { InvoicePaymentMethod, INVOICE_PAYMENT_METHODS } from '@/types/stamp';
@@ -42,6 +43,7 @@ interface OrderItemWithPrice {
 
 const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({ open, onOpenChange }) => {
   const { workerId, activeBranch } = useAuth();
+  const { t, dir, language } = useLanguage();
   const createOrder = useCreateOrder();
   const { data: orders } = useMyOrders();
   const { data: stampTiers } = useActiveStampTiers();
@@ -102,7 +104,7 @@ const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({ open, onOpenChang
       setProducts(productsRes.data || []);
     } catch (error) {
       console.error('Error fetching data:', error);
-      toast.error('تعذر جلب البيانات');
+      toast.error(t('orders.fetch_error'));
     } finally {
       setIsLoadingData(false);
     }
@@ -228,15 +230,15 @@ const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({ open, onOpenChang
   // Submit handler
   const handleCreateOrder = async () => {
     if (!selectedCustomerId) {
-      toast.error('يرجى اختيار العميل');
+      toast.error(t('orders.select_customer_error'));
       return;
     }
     if (orderItems.length === 0) {
-      toast.error('يرجى إضافة منتجات للطلبية');
+      toast.error(t('orders.add_products_error'));
       return;
     }
     if (paymentType === 'with_invoice' && !invoicePaymentMethod) {
-      toast.error('يرجى اختيار طريقة الدفع للفاتورة');
+      toast.error(t('orders.select_payment_error'));
       return;
     }
 
@@ -251,21 +253,21 @@ const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({ open, onOpenChang
         assignedWorkerId: selectedDeliveryWorker && selectedDeliveryWorker !== 'none' ? selectedDeliveryWorker : undefined,
       });
       
-      toast.success('تم إنشاء الطلبية بنجاح');
+      toast.success(t('orders.created_success'));
       handleClose(false);
     } catch (error: any) {
-      toast.error(error.message || 'حدث خطأ');
+      toast.error(error.message || t('common.error'));
     }
   };
 
   return (
     <>
       <Dialog open={open} onOpenChange={handleClose}>
-        <DialogContent className="max-w-lg max-h-[90vh] p-0 gap-0 overflow-hidden" dir="rtl">
+        <DialogContent className="max-w-lg max-h-[90vh] p-0 gap-0 overflow-hidden" dir={dir}>
           <DialogHeader className="p-4 pb-2 border-b">
             <DialogTitle className="flex items-center gap-2">
               <ShoppingCart className="w-5 h-5" />
-              إنشاء طلبية جديدة
+              {t('orders.create_new')}
             </DialogTitle>
           </DialogHeader>
 
@@ -274,7 +276,7 @@ const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({ open, onOpenChang
               {/* Customer Section */}
               <section className="space-y-3">
                 <div className="flex items-center justify-between">
-                  <Label className="text-base font-semibold">العميل</Label>
+                  <Label className="text-base font-semibold">{t('orders.customer')}</Label>
                   <Button
                     type="button"
                     variant="ghost"
@@ -282,8 +284,8 @@ const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({ open, onOpenChang
                     className="h-8 text-xs text-primary hover:text-primary"
                     onClick={() => setShowAddCustomerDialog(true)}
                   >
-                    <UserPlus className="w-4 h-4 ml-1" />
-                    عميل جديد
+                    <UserPlus className="w-4 h-4 ms-1" />
+                    {t('orders.new_customer')}
                   </Button>
                 </div>
                 
@@ -300,7 +302,7 @@ const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({ open, onOpenChang
                       {isLoadingData ? (
                         <span className="flex items-center gap-2 text-muted-foreground">
                           <Loader2 className="w-4 h-4 animate-spin" />
-                          جاري التحميل...
+                          {t('common.loading')}
                         </span>
                       ) : selectedCustomer ? (
                         <span className="flex items-center gap-2">
@@ -313,19 +315,19 @@ const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({ open, onOpenChang
                           )}
                         </span>
                       ) : (
-                        <span className="text-muted-foreground">اختر عميل...</span>
+                        <span className="text-muted-foreground">{t('orders.select_customer')}</span>
                       )}
-                      <ChevronsUpDown className="mr-2 h-4 w-4 shrink-0 opacity-50" />
+                      <ChevronsUpDown className="ms-2 h-4 w-4 shrink-0 opacity-50" />
                     </Button>
                   </PopoverTrigger>
                   <PopoverContent className="w-[var(--radix-popover-trigger-width)] p-0 z-[10050]" align="start">
                     <Command>
-                      <CommandInput placeholder="ابحث عن عميل..." className="h-10" />
+                      <CommandInput placeholder={t('orders.search_customer')} className="h-10" />
                       <CommandList>
                         <CommandEmpty>
                           <div className="py-4 text-center">
                             <User className="w-8 h-8 mx-auto mb-2 opacity-50" />
-                            <p className="text-sm text-muted-foreground">لا يوجد عملاء</p>
+                            <p className="text-sm text-muted-foreground">{t('orders.no_customers')}</p>
                           </div>
                         </CommandEmpty>
                         <CommandGroup>
@@ -408,7 +410,7 @@ const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({ open, onOpenChang
 
               {/* Payment Type */}
               <section className="space-y-3">
-                <Label className="text-base font-semibold">طريقة الشراء</Label>
+                <Label className="text-base font-semibold">{t('orders.purchase_method')}</Label>
                 <div className="grid grid-cols-2 gap-3">
                   <Button
                     type="button"
@@ -417,7 +419,7 @@ const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({ open, onOpenChang
                     onClick={() => setPaymentType('with_invoice')}
                   >
                     <Receipt className="w-5 h-5" />
-                    <span className="text-sm">بفاتورة</span>
+                    <span className="text-sm">{t('orders.with_invoice')}</span>
                   </Button>
                   <Button
                     type="button"
@@ -426,7 +428,7 @@ const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({ open, onOpenChang
                     onClick={() => setPaymentType('without_invoice')}
                   >
                     <ReceiptText className="w-5 h-5" />
-                    <span className="text-sm">بدون فاتورة</span>
+                    <span className="text-sm">{t('orders.without_invoice')}</span>
                   </Button>
                 </div>
 
@@ -441,7 +443,7 @@ const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({ open, onOpenChang
 
               {/* Products */}
               <section className="space-y-3">
-                <Label className="text-base font-semibold">المنتجات</Label>
+                <Label className="text-base font-semibold">{t('products.title')}</Label>
                 <div className="grid grid-cols-2 gap-2">
                   {products.map((product) => {
                     const inCart = orderItems.find(item => item.productId === product.id);
@@ -453,7 +455,7 @@ const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({ open, onOpenChang
                         onClick={() => handleProductClick(product)}
                         className="text-xs h-auto py-2.5 justify-start"
                       >
-                        <Plus className="w-3.5 h-3.5 ml-1.5 shrink-0" />
+                        <Plus className="w-3.5 h-3.5 ms-1.5 shrink-0" />
                         <span className="truncate">{product.name}</span>
                         {inCart && (
                           <Badge variant="default" className="mr-auto text-[10px] px-1.5">
@@ -470,10 +472,10 @@ const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({ open, onOpenChang
               {orderItems.length > 0 && (
                 <section className="space-y-3">
                   <div className="flex items-center justify-between">
-                    <Label className="text-base font-semibold">سلة الطلبية</Label>
+                    <Label className="text-base font-semibold">{t('orders.cart')}</Label>
                     <Badge variant="secondary" className="text-xs">
-                      <Package className="w-3 h-3 ml-1" />
-                      {orderTotals.totalItems} قطعة
+                      <Package className="w-3 h-3 ms-1" />
+                      {orderTotals.totalItems} {t('common.piece')}
                     </Badge>
                   </div>
                   <div className="space-y-2 bg-muted/50 rounded-lg p-3">
@@ -523,31 +525,31 @@ const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({ open, onOpenChang
                     {/* Order Summary */}
                     <div className="pt-3 mt-3 border-t border-border/50">
                       <div className="flex items-center justify-between text-sm">
-                        <span className="text-muted-foreground">إجمالي المنتجات:</span>
-                        <span className="font-medium">{orderItems.length} منتج</span>
+                        <span className="text-muted-foreground">{t('products.total')}:</span>
+                        <span className="font-medium">{orderItems.length} {t('products.title')}</span>
                       </div>
                       <div className="flex items-center justify-between text-sm">
-                        <span className="text-muted-foreground">إجمالي القطع:</span>
-                          <span className="font-medium">{orderTotals.totalItems} قطعة</span>
+                        <span className="text-muted-foreground">{t('common.quantity')}:</span>
+                          <span className="font-medium">{orderTotals.totalItems} {t('common.piece')}</span>
                         </div>
                         {orderTotals.subtotal > 0 && (
                           <>
                             <div className="flex items-center justify-between text-sm mt-1">
-                              <span className="text-muted-foreground">المجموع الفرعي:</span>
-                              <span className="font-medium">{orderTotals.subtotal.toLocaleString()} دج</span>
+                              <span className="text-muted-foreground">{t('orders.subtotal')}:</span>
+                              <span className="font-medium">{orderTotals.subtotal.toLocaleString()} {t('common.currency')}</span>
                             </div>
                             {orderTotals.stampAmount > 0 && (
                               <div className="flex items-center justify-between text-sm text-amber-600 dark:text-amber-400">
                                 <span className="flex items-center gap-1">
                                   <Stamp className="w-3 h-3" />
-                                  الطابع الجبائي:
+                                  {t('orders.stamp_tax')}:
                                 </span>
-                                <span className="font-medium">{orderTotals.stampAmount.toLocaleString('ar-DZ', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} دج</span>
+                                <span className="font-medium">{orderTotals.stampAmount.toLocaleString('ar-DZ', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} {t('common.currency')}</span>
                               </div>
                             )}
                           <div className="flex items-center justify-between text-base font-bold mt-2 pt-2 border-t border-border/50">
-                            <span>المبلغ الإجمالي:</span>
-                            <span className="text-primary">{orderTotals.totalAmount.toLocaleString('ar-DZ', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} دج</span>
+                            <span>{t('orders.grand_total')}:</span>
+                            <span className="text-primary">{orderTotals.totalAmount.toLocaleString('ar-DZ', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} {t('common.currency')}</span>
                           </div>
                         </>
                       )}
@@ -565,7 +567,7 @@ const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({ open, onOpenChang
 
               {/* Delivery Date */}
               <section className="space-y-2">
-                <Label>تاريخ التوصيل (اختياري)</Label>
+                <Label>{t('orders.delivery_date')} ({t('common.optional')})</Label>
                 <Input
                   type="date"
                   value={deliveryDate}
@@ -575,11 +577,11 @@ const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({ open, onOpenChang
 
               {/* Notes */}
               <section className="space-y-2">
-                <Label>ملاحظات (اختياري)</Label>
+                <Label>{t('common.notes')} ({t('common.optional')})</Label>
                 <Textarea
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
-                  placeholder="أي ملاحظات إضافية..."
+                  placeholder={t('orders.add_notes')}
                   rows={2}
                 />
               </section>
@@ -594,11 +596,11 @@ const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({ open, onOpenChang
               disabled={createOrder.isPending || !selectedCustomerId || orderItems.length === 0}
             >
               {createOrder.isPending ? (
-                <Loader2 className="w-5 h-5 ml-2 animate-spin" />
+                <Loader2 className="w-5 h-5 ms-2 animate-spin" />
               ) : (
-                <ShoppingCart className="w-5 h-5 ml-2" />
+                <ShoppingCart className="w-5 h-5 ms-2" />
               )}
-              إنشاء الطلبية
+              {t('orders.create')}
               {orderTotals.totalAmount > 0 ? (
                 <Badge variant="secondary" className="mr-2 bg-primary-foreground/20">
                   {orderTotals.totalAmount.toLocaleString()} دج
