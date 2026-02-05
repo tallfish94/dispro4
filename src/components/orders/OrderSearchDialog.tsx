@@ -10,8 +10,9 @@ import {
   Search, QrCode, Loader2, Package, User, Phone, MapPin, Calendar,
   CheckCircle, Clock, Truck, XCircle, UserCheck, Trash2, CreditCard,
   Banknote, FileText, Wallet, AlertCircle, Flashlight, FlashlightOff,
-  ZoomIn, ZoomOut, SwitchCamera
+  ZoomIn, ZoomOut, SwitchCamera, ImagePlus
 } from 'lucide-react';
+import jsQR from 'jsqr';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { OrderWithDetails, OrderStatus } from '@/types/database';
@@ -69,9 +70,13 @@ const OrderSearchDialog: React.FC<OrderSearchDialogProps> = ({ open, onOpenChang
   const [zoomSupported, setZoomSupported] = useState(false);
   const [maxZoom, setMaxZoom] = useState(1);
   const [facingMode, setFacingMode] = useState<'environment' | 'user'>('environment');
+  const [useFallbackScanner, setUseFallbackScanner] = useState(false);
   const videoRef = useRef<HTMLVideoElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const audioContextRef = useRef<AudioContext | null>(null);
+  const scanningRef = useRef<boolean>(false);
   
   const updateStatus = useUpdateOrderStatus();
   const deleteOrder = useDeleteOrder();
@@ -174,6 +179,7 @@ const OrderSearchDialog: React.FC<OrderSearchDialogProps> = ({ open, onOpenChang
   }, [open]);
 
   const stopScanning = () => {
+    scanningRef.current = false;
     if (streamRef.current) {
       streamRef.current.getTracks().forEach(track => track.stop());
       streamRef.current = null;
@@ -183,6 +189,65 @@ const OrderSearchDialog: React.FC<OrderSearchDialogProps> = ({ open, onOpenChang
     setTorchSupported(false);
     setZoomSupported(false);
     setMaxZoom(1);
+    setUseFallbackScanner(false);
+  };
+
+  // Handle successful scan
+  const handleScanSuccess = async (code: string) => {
+    playSuccessBeep();
+    vibratePhone();
+    stopScanning();
+    setSearchCode(code);
+    await searchOrder(code);
+  };
+
+  // Handle image upload for QR scanning
+  const handleImageUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    try {
+      const image = new Image();
+      image.src = URL.createObjectURL(file);
+      
+      await new Promise((resolve, reject) => {
+        image.onload = resolve;
+        image.onerror = reject;
+      });
+
+      const canvas = document.createElement('canvas');
+      const ctx = canvas.getContext('2d');
+      if (!ctx) {
+        toast.error('فشل في معالجة الصورة');
+        return;
+      }
+
+      canvas.width = image.width;
+      canvas.height = image.height;
+      ctx.drawImage(image, 0, 0);
+
+      const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      const code = jsQR(imageData.data, imageData.width, imageData.height);
+
+      URL.revokeObjectURL(image.src);
+
+      if (code) {
+        playSuccessBeep();
+        vibratePhone();
+        setSearchCode(code.data);
+        await searchOrder(code.data);
+      } else {
+        toast.error('لم يتم العثور على رمز QR في الصورة');
+      }
+    } catch (error) {
+      console.error('Image processing error:', error);
+      toast.error('فشل في قراءة الصورة');
+    }
+    
+    // Reset file input
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
   };
 
   const startScanning = async () => {
@@ -249,13 +314,17 @@ const OrderSearchDialog: React.FC<OrderSearchDialogProps> = ({ open, onOpenChang
         };
         
         // Start barcode detection
-        if ('BarcodeDetector' in window) {
+        const hasBarcodeDetector = 'BarcodeDetector' in window;
+        setUseFallbackScanner(!hasBarcodeDetector);
+        scanningRef.current = true;
+        
+        if (hasBarcodeDetector) {
           const barcodeDetector = new (window as any).BarcodeDetector({ 
             formats: ['qr_code', 'code_128', 'ean_13', 'ean_8'] 
           });
           
           const detectCode = async () => {
-            if (!videoRef.current || !streamRef.current) return;
+            if (!videoRef.current || !streamRef.current || !scanningRef.current) return;
             
             if (videoRef.current.readyState < 2 || videoRef.current.videoWidth === 0) {
               requestAnimationFrame(detectCode);
@@ -266,18 +335,14 @@ const OrderSearchDialog: React.FC<OrderSearchDialogProps> = ({ open, onOpenChang
               const barcodes = await barcodeDetector.detect(videoRef.current);
               if (barcodes.length > 0) {
                 const code = barcodes[0].rawValue;
-                playSuccessBeep();
-                vibratePhone();
-                stopScanning();
-                setSearchCode(code);
-                await searchOrder(code);
+                handleScanSuccess(code);
                 return;
               }
             } catch (err) {
               // Continue scanning
             }
             
-            if (streamRef.current) {
+            if (streamRef.current && scanningRef.current) {
               requestAnimationFrame(detectCode);
             }
           };
@@ -286,8 +351,42 @@ const OrderSearchDialog: React.FC<OrderSearchDialogProps> = ({ open, onOpenChang
             requestAnimationFrame(detectCode);
           };
         } else {
-          toast.error('متصفحك لا يدعم قراءة QR. الرجاء إدخال الكود يدوياً');
-          stopScanning();
+          // Use jsQR fallback
+          const detectWithJsQR = () => {
+            if (!videoRef.current || !canvasRef.current || !streamRef.current || !scanningRef.current) return;
+            
+            if (videoRef.current.readyState < 2 || videoRef.current.videoWidth === 0) {
+              requestAnimationFrame(detectWithJsQR);
+              return;
+            }
+            
+            const canvas = canvasRef.current;
+            const ctx = canvas.getContext('2d');
+            if (!ctx) {
+              requestAnimationFrame(detectWithJsQR);
+              return;
+            }
+            
+            canvas.width = videoRef.current.videoWidth;
+            canvas.height = videoRef.current.videoHeight;
+            ctx.drawImage(videoRef.current, 0, 0, canvas.width, canvas.height);
+            
+            const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+            const code = jsQR(imageData.data, imageData.width, imageData.height);
+            
+            if (code) {
+              handleScanSuccess(code.data);
+              return;
+            }
+            
+            if (streamRef.current && scanningRef.current) {
+              requestAnimationFrame(detectWithJsQR);
+            }
+          };
+          
+          videoRef.current.onloadeddata = () => {
+            requestAnimationFrame(detectWithJsQR);
+          };
         }
       }
       
@@ -478,7 +577,20 @@ const OrderSearchDialog: React.FC<OrderSearchDialogProps> = ({ open, onOpenChang
               <Button variant="outline" onClick={isScanning ? stopScanning : startScanning}>
                 <QrCode className="w-4 h-4" />
               </Button>
+              <Button variant="outline" onClick={() => fileInputRef.current?.click()}>
+                <ImagePlus className="w-4 h-4" />
+              </Button>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={handleImageUpload}
+              />
             </div>
+            
+            {/* Hidden canvas for jsQR processing */}
+            <canvas ref={canvasRef} className="hidden" />
             
             {/* QR Scanner */}
             {isScanning && (
