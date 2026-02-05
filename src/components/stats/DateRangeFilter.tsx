@@ -5,8 +5,9 @@ import { Calendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Calendar as CalendarIcon } from 'lucide-react';
 import { format, startOfDay, endOfDay, subDays, startOfMonth, endOfMonth, subMonths } from 'date-fns';
-import { ar } from 'date-fns/locale';
+import { ar, fr, enUS } from 'date-fns/locale';
 import { cn } from '@/lib/utils';
+import { useLanguage } from '@/contexts/LanguageContext';
 
 export type DateFilterType = 'today' | 'yesterday' | 'current_week' | 'current' | 'last' | 'custom' | 'all';
 
@@ -72,6 +73,16 @@ const DateRangeFilter: React.FC<DateRangeFilterProps> = ({
   customDateTo,
   setCustomDateTo,
 }) => {
+  const { t, language } = useLanguage();
+  
+  const getLocale = () => {
+    switch (language) {
+      case 'ar': return ar;
+      case 'fr': return fr;
+      default: return enUS;
+    }
+  };
+
   return (
     <div className="flex flex-col gap-2">
       <Select value={selectedPeriod} onValueChange={(v) => setSelectedPeriod(v as DateFilterType)}>
@@ -80,13 +91,13 @@ const DateRangeFilter: React.FC<DateRangeFilterProps> = ({
           <SelectValue />
         </SelectTrigger>
         <SelectContent className="bg-popover z-50">
-          <SelectItem value="today">اليوم</SelectItem>
-          <SelectItem value="yesterday">أمس</SelectItem>
-          <SelectItem value="current_week">الأسبوع الحالي</SelectItem>
-          <SelectItem value="current">الشهر الحالي</SelectItem>
-          <SelectItem value="last">الشهر الماضي</SelectItem>
-          <SelectItem value="custom">فترة مخصصة</SelectItem>
-          <SelectItem value="all">الكل</SelectItem>
+          <SelectItem value="today">{t('date.today')}</SelectItem>
+          <SelectItem value="yesterday">{t('date.yesterday')}</SelectItem>
+          <SelectItem value="current_week">{t('date.this_week')}</SelectItem>
+          <SelectItem value="current">{t('date.this_month')}</SelectItem>
+          <SelectItem value="last">{t('date.last_month')}</SelectItem>
+          <SelectItem value="custom">{t('date.custom')}</SelectItem>
+          <SelectItem value="all">{t('date.all')}</SelectItem>
         </SelectContent>
       </Select>
 
@@ -102,7 +113,7 @@ const DateRangeFilter: React.FC<DateRangeFilterProps> = ({
                 )}
               >
                 <CalendarIcon className="ml-2 h-4 w-4" />
-                {customDateFrom ? format(customDateFrom, 'dd/MM/yyyy', { locale: ar }) : 'من تاريخ'}
+                {customDateFrom ? format(customDateFrom, 'dd/MM/yyyy', { locale: getLocale() }) : t('date.from')}
               </Button>
             </PopoverTrigger>
             <PopoverContent className="w-auto p-0 bg-popover" align="start">
@@ -126,7 +137,7 @@ const DateRangeFilter: React.FC<DateRangeFilterProps> = ({
                 )}
               >
                 <CalendarIcon className="ml-2 h-4 w-4" />
-                {customDateTo ? format(customDateTo, 'dd/MM/yyyy', { locale: ar }) : 'إلى تاريخ'}
+                {customDateTo ? format(customDateTo, 'dd/MM/yyyy', { locale: getLocale() }) : t('date.to')}
               </Button>
             </PopoverTrigger>
             <PopoverContent className="w-auto p-0 bg-popover" align="start">

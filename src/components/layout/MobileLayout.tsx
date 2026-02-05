@@ -39,13 +39,13 @@ const MobileLayout: React.FC<MobileLayoutProps> = ({ children }) => {
     
     // Add system role (صفة)
     if (role === 'admin') {
-      parts.push('مدير النظام');
+      parts.push(t('workers.role_admin'));
     } else if (role === 'branch_admin') {
-      parts.push('مدير فرع');
+      parts.push(t('workers.role_branch_admin'));
     } else if (role === 'supervisor') {
-      parts.push('مشرف');
+      parts.push(t('workers.role_supervisor'));
     } else if (role === 'worker') {
-      parts.push('عامل');
+      parts.push(t('workers.role_worker'));
     }
     
     // Add functional role (دور وظيفي) if available
@@ -172,7 +172,7 @@ const MobileLayout: React.FC<MobileLayoutProps> = ({ children }) => {
                   )}
                 >
                   <MoreHorizontal className="w-5 h-5" />
-                  <span className="text-xs font-medium">المزيد</span>
+                  <span className="text-xs font-medium">{t('nav.more')}</span>
                 </button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" side="top" className="w-48 mb-2">
