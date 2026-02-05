@@ -275,17 +275,38 @@ const OrderSearchDialog: React.FC<OrderSearchDialogProps> = ({ open, onOpenChang
 
   const startScanningWithFacingMode = async (mode: 'environment' | 'user') => {
     try {
+      // Stop any existing stream first
+      if (streamRef.current) {
+        streamRef.current.getTracks().forEach(track => track.stop());
+        streamRef.current = null;
+      }
+      
       // Request camera with mobile-friendly settings
       const constraints: MediaStreamConstraints = {
         video: { 
-          facingMode: { ideal: mode },
+          facingMode: { exact: mode },
           width: { ideal: 1280, min: 640 },
           height: { ideal: 720, min: 480 }
         },
         audio: false
       };
       
-      const stream = await navigator.mediaDevices.getUserMedia(constraints);
+      let stream: MediaStream;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia(constraints);
+      } catch (exactError) {
+        // Fallback to ideal if exact fails
+        const fallbackConstraints: MediaStreamConstraints = {
+          video: { 
+            facingMode: { ideal: mode },
+            width: { ideal: 1280, min: 640 },
+            height: { ideal: 720, min: 480 }
+          },
+          audio: false
+        };
+        stream = await navigator.mediaDevices.getUserMedia(fallbackConstraints);
+      }
+      
       streamRef.current = stream;
       setIsScanning(true);
       
@@ -326,11 +347,37 @@ const OrderSearchDialog: React.FC<OrderSearchDialogProps> = ({ open, onOpenChang
         videoRef.current.setAttribute('playsinline', 'true');
         videoRef.current.setAttribute('webkit-playsinline', 'true');
         
-        videoRef.current.onloadedmetadata = () => {
-          if (videoRef.current) {
-            videoRef.current.play().catch(console.error);
+        // Wait for video to be ready before starting detection
+        await new Promise<void>((resolve) => {
+          if (!videoRef.current) {
+            resolve();
+            return;
           }
-        };
+          
+          const checkReady = () => {
+            if (videoRef.current && videoRef.current.readyState >= 2 && videoRef.current.videoWidth > 0) {
+              resolve();
+            } else {
+              requestAnimationFrame(checkReady);
+            }
+          };
+          
+          videoRef.current.onloadedmetadata = () => {
+            videoRef.current?.play().then(() => {
+              checkReady();
+            }).catch((err) => {
+              console.error('Video play failed:', err);
+              resolve();
+            });
+          };
+          
+          // If already loaded, trigger immediately
+          if (videoRef.current.readyState >= 2) {
+            videoRef.current.play().then(() => {
+              checkReady();
+            }).catch(console.error);
+          }
+        });
         
         // Start barcode detection
         const hasBarcodeDetector = 'BarcodeDetector' in window;
@@ -366,9 +413,7 @@ const OrderSearchDialog: React.FC<OrderSearchDialogProps> = ({ open, onOpenChang
             }
           };
           
-          videoRef.current.onloadeddata = () => {
-            requestAnimationFrame(detectCode);
-          };
+          requestAnimationFrame(detectCode);
         } else {
           // Use jsQR fallback
           const detectWithJsQR = () => {
@@ -403,9 +448,7 @@ const OrderSearchDialog: React.FC<OrderSearchDialogProps> = ({ open, onOpenChang
             }
           };
           
-          videoRef.current.onloadeddata = () => {
-            requestAnimationFrame(detectWithJsQR);
-          };
+          requestAnimationFrame(detectWithJsQR);
         }
       }
       
@@ -430,7 +473,7 @@ const OrderSearchDialog: React.FC<OrderSearchDialogProps> = ({ open, onOpenChang
           setIsScanning(true);
           if (videoRef.current) {
             videoRef.current.srcObject = fallbackStream;
-            videoRef.current.play().catch(console.error);
+            await videoRef.current.play();
           }
         } catch (e) {
           toast.error('لا يمكن الوصول للكاميرا');
@@ -492,6 +535,9 @@ const OrderSearchDialog: React.FC<OrderSearchDialogProps> = ({ open, onOpenChang
       if (!itemsError && items) {
         setOrderItems(items);
       }
+      
+      // Close scanner automatically after finding order
+      stopScanning();
       
       toast.success('تم العثور على الطلبية');
     } catch (error: any) {
