@@ -12,7 +12,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import BranchSelectionDialog from '@/components/auth/BranchSelectionDialog';
-import OffersTicker from '@/components/offers/OffersTicker';
+import OffersNotification from '@/components/offers/OffersNotification';
 import { ALGERIAN_WILAYAS } from '@/data/algerianWilayas';
 import { useNavigation } from '@/hooks/useNavigation';
 
@@ -80,6 +80,9 @@ const MobileLayout: React.FC<MobileLayoutProps> = ({ children }) => {
           </div>
           
           <div className="flex items-center gap-2">
+            {/* Offers Notification */}
+            <OffersNotification />
+            
             {/* Language Selector */}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -132,9 +135,6 @@ const MobileLayout: React.FC<MobileLayoutProps> = ({ children }) => {
           </div>
         </div>
       </header>
-
-      {/* Offers Ticker */}
-      <OffersTicker />
 
       {/* Main Content */}
       <main className="flex-1 overflow-auto pb-20">
