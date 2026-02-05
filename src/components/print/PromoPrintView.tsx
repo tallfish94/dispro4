@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { PromoWithDetails } from '@/types/database';
 import { format } from 'date-fns';
 import logoImage from '@/assets/logo.png';
+import { useLanguage } from '@/contexts/LanguageContext';
 
 interface PromoPrintViewProps {
   promos: PromoWithDetails[];
@@ -14,8 +15,12 @@ interface PromoPrintViewProps {
 }
 
 const PromoPrintView = forwardRef<HTMLDivElement, PromoPrintViewProps>(
-  ({ promos, title = 'سجل البرومو', workerName, dateRange, productName, isVisible = false }, ref) => {
+  ({ promos, title, workerName, dateRange, productName, isVisible = false }, ref) => {
     const [container, setContainer] = useState<HTMLDivElement | null>(null);
+    const { tp, printDir } = useLanguage();
+    
+    // Use translated title if not provided
+    const displayTitle = title || tp('print.promo.title');
     
     const totalVente = promos.reduce((sum, p) => sum + p.vente_quantity, 0);
     const totalGratuite = promos.reduce((sum, p) => sum + p.gratuite_quantity, 0);
@@ -41,14 +46,14 @@ const PromoPrintView = forwardRef<HTMLDivElement, PromoPrintViewProps>(
       const criteria: string[] = [];
       
       // Always show worker filter
-      criteria.push(`العامل: ${workerName || 'جميع العمال'}`);
+      criteria.push(`${tp('print.promo.worker_filter')}: ${workerName || tp('print.promo.all_workers')}`);
       
       // Always show product filter
-      criteria.push(`المنتج: ${productName || 'جميع المنتجات'}`);
+      criteria.push(`${tp('print.promo.product_filter')}: ${productName || tp('print.promo.all_products')}`);
       
       // Always show date range
       if (dateRange) {
-        criteria.push(`الفترة: ${dateRange}`);
+        criteria.push(`${tp('print.header.period')}: ${dateRange}`);
       }
       
       return criteria;
@@ -60,7 +65,7 @@ const PromoPrintView = forwardRef<HTMLDivElement, PromoPrintViewProps>(
       <div 
         ref={ref} 
         className="print-container" 
-        dir="rtl" 
+        dir={printDir} 
         style={{ 
           display: isVisible ? 'block' : 'none',
           position: 'relative',
@@ -86,7 +91,7 @@ const PromoPrintView = forwardRef<HTMLDivElement, PromoPrintViewProps>(
             <img src={logoImage} alt="Laser Food" />
           </div>
           <div className="print-title-section">
-            <h1>{title}</h1>
+            <h1>{displayTitle}</h1>
             {filterCriteria.length > 0 && (
               <p style={{ fontSize: '11pt', fontWeight: 600, marginTop: '5px' }}>
                 {filterCriteria.join('  |  ')}
@@ -102,16 +107,16 @@ const PromoPrintView = forwardRef<HTMLDivElement, PromoPrintViewProps>(
         <table className="word-table" style={{ position: 'relative', zIndex: 1 }}>
           <thead>
             <tr>
-              <th style={{ width: '35px' }}>الرقم</th>
-              <th>الاسم</th>
-              <th>العنوان</th>
-              <th style={{ width: '70px' }}>الولاية</th>
-              <th style={{ width: '100px' }}>الهاتف</th>
-              <th>المنتج</th>
-              <th style={{ width: '50px' }}>مبيعات</th>
-              <th style={{ width: '50px' }}>مجاني</th>
-              <th>العامل</th>
-              <th style={{ width: '75px' }}>التاريخ</th>
+              <th style={{ width: '35px' }}>{tp('print.header.number')}</th>
+              <th>{tp('print.promo.name')}</th>
+              <th>{tp('print.promo.address')}</th>
+              <th style={{ width: '70px' }}>{tp('print.promo.wilaya')}</th>
+              <th style={{ width: '100px' }}>{tp('print.promo.phone')}</th>
+              <th>{tp('print.promo.product')}</th>
+              <th style={{ width: '50px' }}>{tp('print.promo.sales')}</th>
+              <th style={{ width: '50px' }}>{tp('print.promo.free')}</th>
+              <th>{tp('print.promo.worker')}</th>
+              <th style={{ width: '75px' }}>{tp('print.promo.date')}</th>
             </tr>
           </thead>
           <tbody>
@@ -148,7 +153,7 @@ const PromoPrintView = forwardRef<HTMLDivElement, PromoPrintViewProps>(
             
             {/* Totals row */}
             <tr className="totals-row">
-              <td colSpan={6} className="totals-label">المجموع</td>
+              <td colSpan={6} className="totals-label">{tp('print.promo.total')}</td>
               <td className="center bold">{totalVente}</td>
               <td className="center bold">{totalGratuite}</td>
               <td colSpan={2}></td>
@@ -158,7 +163,7 @@ const PromoPrintView = forwardRef<HTMLDivElement, PromoPrintViewProps>(
 
         {/* Footer */}
         <div className="print-footer">
-          <span>تاريخ الطباعة: {format(new Date(), 'dd/MM/yyyy HH:mm')}</span>
+          <span>{tp('print.header.print_date')}: {format(new Date(), 'dd/MM/yyyy HH:mm')}</span>
           <span>Laser Food</span>
         </div>
       </div>

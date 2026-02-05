@@ -6,6 +6,11 @@ interface LanguageContextType {
   setLanguage: (lang: Language) => void;
   t: (key: string) => string;
   dir: 'rtl' | 'ltr';
+  // Print settings
+  printLanguage: Language;
+  setPrintLanguage: (lang: Language) => void;
+  tp: (key: string) => string; // translate for print
+  printDir: 'rtl' | 'ltr';
 }
 
 const LanguageContext = createContext<LanguageContextType | null>(null);
@@ -19,9 +24,11 @@ export const useLanguage = () => {
 };
 
 const LANGUAGE_KEY = 'laser_food_language';
+const PRINT_LANGUAGE_KEY = 'laser_food_print_language';
 
 export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [language, setLanguageState] = useState<Language>('ar');
+  const [printLanguage, setPrintLanguageState] = useState<Language>('ar');
 
   useEffect(() => {
     const stored = localStorage.getItem(LANGUAGE_KEY) as Language | null;
@@ -31,6 +38,12 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     } else {
       // Default to Arabic
       updateDocumentDirection('ar');
+    }
+
+    // Load print language
+    const storedPrint = localStorage.getItem(PRINT_LANGUAGE_KEY) as Language | null;
+    if (storedPrint && (storedPrint === 'ar' || storedPrint === 'fr' || storedPrint === 'en')) {
+      setPrintLanguageState(storedPrint);
     }
   }, []);
 
@@ -46,6 +59,11 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     updateDocumentDirection(lang);
   };
 
+  const setPrintLanguage = (lang: Language) => {
+    setPrintLanguageState(lang);
+    localStorage.setItem(PRINT_LANGUAGE_KEY, lang);
+  };
+
   const t = (key: string): string => {
     const translation = translations[key];
     if (!translation) {
@@ -55,10 +73,30 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     return translation[language];
   };
 
+  // Translate for print - uses print language instead of UI language
+  const tp = (key: string): string => {
+    const translation = translations[key];
+    if (!translation) {
+      console.warn(`Missing translation for key: ${key}`);
+      return key;
+    }
+    return translation[printLanguage];
+  };
+
   const dir = language === 'ar' ? 'rtl' : 'ltr';
+  const printDir = printLanguage === 'ar' ? 'rtl' : 'ltr';
 
   return (
-    <LanguageContext.Provider value={{ language, setLanguage, t, dir }}>
+    <LanguageContext.Provider value={{ 
+      language, 
+      setLanguage, 
+      t, 
+      dir,
+      printLanguage,
+      setPrintLanguage,
+      tp,
+      printDir
+    }}>
       {children}
     </LanguageContext.Provider>
   );
