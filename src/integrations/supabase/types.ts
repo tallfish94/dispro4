@@ -313,6 +313,7 @@ export type Database = {
           created_at: string
           created_by: string | null
           id: string
+          internal_name: string | null
           is_trusted: boolean | null
           latitude: number | null
           location_type: string | null
@@ -328,6 +329,7 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           id?: string
+          internal_name?: string | null
           is_trusted?: boolean | null
           latitude?: number | null
           location_type?: string | null
@@ -343,6 +345,7 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           id?: string
+          internal_name?: string | null
           is_trusted?: boolean | null
           latitude?: number | null
           location_type?: string | null
