@@ -49,11 +49,16 @@ const AvailableOffers: React.FC = () => {
     }
   };
 
+  const getUnitLabel = (unit: string) => {
+    return unit === 'box' ? t('offers.unit_box') : t('offers.unit_piece');
+  };
+
   const getGiftText = (offer: ProductOfferWithDetails) => {
+    const unitLabel = getUnitLabel(offer.gift_quantity_unit || 'piece');
     if (offer.gift_type === 'same_product') {
-      return `${offer.gift_quantity} ${t('offers.free_units')}`;
+      return `${offer.gift_quantity} ${unitLabel} ${t('common.free')}`;
     } else if (offer.gift_type === 'different_product' && offer.gift_product) {
-      return `${offer.gift_quantity} ${offer.gift_product.name}`;
+      return `${offer.gift_quantity} ${unitLabel} ${offer.gift_product.name}`;
     } else if (offer.gift_type === 'discount') {
       return `${offer.discount_percentage}% ${t('offers.discount')}`;
     }
@@ -153,7 +158,7 @@ const AvailableOffers: React.FC = () => {
                           <p className="text-sm text-muted-foreground">{t('offers.condition')}</p>
                           <p className="font-bold text-lg">
                             {t('offers.buy')} {offer.min_quantity}
-                            {offer.max_quantity ? `-${offer.max_quantity}` : '+'} {t('offers.units')}
+                            {offer.max_quantity ? `-${offer.max_quantity}` : '+'} {getUnitLabel(offer.min_quantity_unit || 'piece')}
                           </p>
                         </div>
                         <div className="text-2xl">→</div>

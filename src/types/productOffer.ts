@@ -1,3 +1,5 @@
+export type UnitType = 'box' | 'piece';
+
 export interface ProductOffer {
   id: string;
   product_id: string;
@@ -7,9 +9,11 @@ export interface ProductOffer {
   // Quantity conditions
   min_quantity: number;
   max_quantity: number | null;
+  min_quantity_unit: string; // 'box' | 'piece'
   
   // Customer reward
   gift_quantity: number;
+  gift_quantity_unit: string; // 'box' | 'piece'
   gift_type: string;
   gift_product_id: string | null;
   discount_percentage: number | null;

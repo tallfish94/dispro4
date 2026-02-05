@@ -45,7 +45,9 @@ const CreateOfferDialog: React.FC<CreateOfferDialogProps> = ({
     description: '',
     min_quantity: 1,
     max_quantity: null as number | null,
+    min_quantity_unit: 'piece' as 'box' | 'piece',
     gift_quantity: 1,
+    gift_quantity_unit: 'piece' as 'box' | 'piece',
     gift_type: 'same_product' as string,
     gift_product_id: null as string | null,
     discount_percentage: null as number | null,
@@ -72,7 +74,9 @@ const CreateOfferDialog: React.FC<CreateOfferDialogProps> = ({
           description: editOffer.description || '',
           min_quantity: editOffer.min_quantity,
           max_quantity: editOffer.max_quantity,
+          min_quantity_unit: (editOffer.min_quantity_unit || 'piece') as 'box' | 'piece',
           gift_quantity: editOffer.gift_quantity,
+          gift_quantity_unit: (editOffer.gift_quantity_unit || 'piece') as 'box' | 'piece',
           gift_type: editOffer.gift_type,
           gift_product_id: editOffer.gift_product_id,
           discount_percentage: editOffer.discount_percentage,
@@ -99,7 +103,9 @@ const CreateOfferDialog: React.FC<CreateOfferDialogProps> = ({
       description: '',
       min_quantity: 1,
       max_quantity: null,
+      min_quantity_unit: 'piece',
       gift_quantity: 1,
+      gift_quantity_unit: 'piece',
       gift_type: 'same_product',
       gift_product_id: null,
       discount_percentage: null,
@@ -256,12 +262,27 @@ const CreateOfferDialog: React.FC<CreateOfferDialogProps> = ({
                 <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-2">
                     <Label>{t('offers.min_quantity')} *</Label>
-                    <Input
-                      type="number"
-                      min={1}
-                      value={formData.min_quantity}
-                      onChange={(e) => setFormData({ ...formData, min_quantity: parseInt(e.target.value) || 1 })}
-                    />
+                    <div className="flex gap-2">
+                      <Input
+                        type="number"
+                        min={1}
+                        value={formData.min_quantity}
+                        onChange={(e) => setFormData({ ...formData, min_quantity: parseInt(e.target.value) || 1 })}
+                        className="flex-1"
+                      />
+                      <Select
+                        value={formData.min_quantity_unit}
+                        onValueChange={(value: 'box' | 'piece') => setFormData({ ...formData, min_quantity_unit: value })}
+                      >
+                        <SelectTrigger className="w-28">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="piece">{t('offers.unit_piece')}</SelectItem>
+                          <SelectItem value="box">{t('offers.unit_box')}</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
                   </div>
                   <div className="space-y-2">
                     <Label>{t('offers.max_quantity')}</Label>
@@ -299,13 +320,27 @@ const CreateOfferDialog: React.FC<CreateOfferDialogProps> = ({
                 {formData.gift_type === 'same_product' && (
                   <div className="space-y-2">
                     <Label>{t('offers.gift_quantity')}</Label>
-                    <Input
-                      type="number"
-                      min={0}
-                      value={formData.gift_quantity}
-                      onChange={(e) => setFormData({ ...formData, gift_quantity: parseInt(e.target.value) || 0 })}
-                      className="border-border"
-                    />
+                    <div className="flex gap-2">
+                      <Input
+                        type="number"
+                        min={0}
+                        value={formData.gift_quantity}
+                        onChange={(e) => setFormData({ ...formData, gift_quantity: parseInt(e.target.value) || 0 })}
+                        className="flex-1"
+                      />
+                      <Select
+                        value={formData.gift_quantity_unit}
+                        onValueChange={(value: 'box' | 'piece') => setFormData({ ...formData, gift_quantity_unit: value })}
+                      >
+                        <SelectTrigger className="w-28">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="piece">{t('offers.unit_piece')}</SelectItem>
+                          <SelectItem value="box">{t('offers.unit_box')}</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
                   </div>
                 )}
 
@@ -331,12 +366,27 @@ const CreateOfferDialog: React.FC<CreateOfferDialogProps> = ({
                     </div>
                     <div className="space-y-2">
                       <Label>{t('offers.gift_quantity')}</Label>
-                      <Input
-                        type="number"
-                        min={0}
-                        value={formData.gift_quantity}
-                        onChange={(e) => setFormData({ ...formData, gift_quantity: parseInt(e.target.value) || 0 })}
-                      />
+                      <div className="flex gap-2">
+                        <Input
+                          type="number"
+                          min={0}
+                          value={formData.gift_quantity}
+                          onChange={(e) => setFormData({ ...formData, gift_quantity: parseInt(e.target.value) || 0 })}
+                          className="flex-1"
+                        />
+                        <Select
+                          value={formData.gift_quantity_unit}
+                          onValueChange={(value: 'box' | 'piece') => setFormData({ ...formData, gift_quantity_unit: value })}
+                        >
+                          <SelectTrigger className="w-28">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="piece">{t('offers.unit_piece')}</SelectItem>
+                            <SelectItem value="box">{t('offers.unit_box')}</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
                     </div>
                   </>
                 )}

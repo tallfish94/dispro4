@@ -48,17 +48,24 @@ const OffersTicker: React.FC = () => {
     return null;
   }
 
+  const getUnitLabel = (unit: string) => {
+    return unit === 'box' ? t('offers.unit_box') : t('offers.unit_piece');
+  };
+
   const formatOfferText = (offer: ProductOfferWithDetails) => {
     const productName = offer.product?.name || '';
+    const giftUnitLabel = getUnitLabel(offer.gift_quantity_unit || 'piece');
+    const conditionUnitLabel = getUnitLabel(offer.min_quantity_unit || 'piece');
+    
     const giftText = offer.gift_type === 'same_product' 
-      ? `${offer.gift_quantity} ${t('offers.free_units')}`
+      ? `${offer.gift_quantity} ${giftUnitLabel} ${t('common.free')}`
       : offer.gift_type === 'different_product' && offer.gift_product
-        ? `${offer.gift_quantity} ${offer.gift_product.name}`
+        ? `${offer.gift_quantity} ${giftUnitLabel} ${offer.gift_product.name}`
         : `${offer.discount_percentage}% ${t('offers.discount')}`;
     
     const conditionText = offer.max_quantity 
-      ? `${t('offers.buy')} ${offer.min_quantity}-${offer.max_quantity}`
-      : `${t('offers.buy')} ${offer.min_quantity}+`;
+      ? `${t('offers.buy')} ${offer.min_quantity}-${offer.max_quantity} ${conditionUnitLabel}`
+      : `${t('offers.buy')} ${offer.min_quantity}+ ${conditionUnitLabel}`;
 
     const endDateText = offer.end_date 
       ? ` • ${t('offers.until')} ${format(new Date(offer.end_date), 'dd MMM', { locale: dateLocale })}`
