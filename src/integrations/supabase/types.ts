@@ -607,6 +607,7 @@ export type Database = {
           end_date: string | null
           gift_product_id: string | null
           gift_quantity: number
+          gift_quantity_unit: string | null
           gift_type: string
           id: string
           is_active: boolean
@@ -614,6 +615,7 @@ export type Database = {
           is_stackable: boolean
           max_quantity: number | null
           min_quantity: number
+          min_quantity_unit: string | null
           name: string
           priority: number
           product_id: string
@@ -631,6 +633,7 @@ export type Database = {
           end_date?: string | null
           gift_product_id?: string | null
           gift_quantity?: number
+          gift_quantity_unit?: string | null
           gift_type?: string
           id?: string
           is_active?: boolean
@@ -638,6 +641,7 @@ export type Database = {
           is_stackable?: boolean
           max_quantity?: number | null
           min_quantity?: number
+          min_quantity_unit?: string | null
           name: string
           priority?: number
           product_id: string
@@ -655,6 +659,7 @@ export type Database = {
           end_date?: string | null
           gift_product_id?: string | null
           gift_quantity?: number
+          gift_quantity_unit?: string | null
           gift_type?: string
           id?: string
           is_active?: boolean
@@ -662,6 +667,7 @@ export type Database = {
           is_stackable?: boolean
           max_quantity?: number | null
           min_quantity?: number
+          min_quantity_unit?: string | null
           name?: string
           priority?: number
           product_id?: string
