@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Gift, Package, Calendar, Users, Sparkles } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import { Gift, Calendar, Users, Sparkles, ChevronDown, ChevronUp } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import {
   Dialog,
@@ -8,11 +7,17 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from '@/components/ui/collapsible';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { ProductOfferWithDetails } from '@/types/productOffer';
 import { supabase } from '@/integrations/supabase/client';
-import { format } from 'date-fns';
+import { format, differenceInDays } from 'date-fns';
 import { ar, fr, enUS } from 'date-fns/locale';
+import { cn } from '@/lib/utils';
 
 interface ProductOfferBadgeProps {
   productId: string;
@@ -25,6 +30,7 @@ const ProductOfferBadge: React.FC<ProductOfferBadgeProps> = ({ productId, quanti
   const [isLoading, setIsLoading] = useState(true);
   const [selectedOffer, setSelectedOffer] = useState<ProductOfferWithDetails | null>(null);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [isExpanded, setIsExpanded] = useState(false);
 
   const dateLocale = language === 'ar' ? ar : language === 'fr' ? fr : enUS;
 
@@ -82,6 +88,13 @@ const ProductOfferBadge: React.FC<ProductOfferBadgeProps> = ({ productId, quanti
     return `${offer.worker_reward_amount}%`;
   };
 
+  const getDaysRemaining = (endDate: string | null) => {
+    if (!endDate) return null;
+    const today = new Date();
+    const end = new Date(endDate);
+    return differenceInDays(end, today);
+  };
+
   // Find applicable offers based on quantity
   const applicableOffers = offers.filter(offer => {
     const minQty = offer.min_quantity;
@@ -98,36 +111,119 @@ const ProductOfferBadge: React.FC<ProductOfferBadgeProps> = ({ productId, quanti
     return null;
   }
 
+  // Render a single offer card
+  const renderOfferCard = (offer: ProductOfferWithDetails) => {
+    const isApplicable = applicableOffers.includes(offer);
+    const daysRemaining = getDaysRemaining(offer.end_date);
+    
+    return (
+      <div
+        key={offer.id}
+        onClick={() => handleOfferClick(offer)}
+        className={cn(
+          "relative overflow-hidden rounded-lg p-3 cursor-pointer transition-all duration-300",
+          isApplicable 
+            ? "bg-destructive text-destructive-foreground border-2 border-destructive animate-pulse shadow-lg shadow-destructive/30" 
+            : "bg-secondary/50 border border-dashed border-muted-foreground/30 hover:border-muted-foreground/50"
+        )}
+      >
+        {/* Sparkle icon for applicable offers */}
+        {isApplicable && (
+          <div className="absolute top-1 end-1">
+            <Sparkles className="w-4 h-4 animate-bounce" />
+          </div>
+        )}
+        
+        <div className="flex items-start gap-2">
+          <Gift className={cn(
+            "w-5 h-5 flex-shrink-0 mt-0.5",
+            isApplicable ? "text-destructive-foreground" : "text-muted-foreground"
+          )} />
+          
+          <div className="flex-1 min-w-0">
+            {/* Status Badge */}
+            <div className="flex items-center gap-2 mb-1 flex-wrap">
+              <Badge 
+                variant={isApplicable ? "secondary" : "outline"} 
+                className={cn(
+                  "text-[10px] px-1.5 py-0",
+                  isApplicable ? "bg-white/20 text-white border-white/30" : ""
+                )}
+              >
+                {isApplicable ? t('offers.offer_applied') : t('offers.available_offer')}
+              </Badge>
+              
+              {/* Days remaining badge */}
+              {daysRemaining !== null && (
+                <Badge 
+                  variant="outline" 
+                  className={cn(
+                    "text-[10px] px-1.5 py-0",
+                    isApplicable ? "bg-white/20 text-white border-white/30" : "",
+                    daysRemaining <= 3 ? "bg-amber-500/20 text-amber-700 border-amber-400" : ""
+                  )}
+                >
+                  {daysRemaining === 0 
+                    ? t('offers.ends_today')
+                    : daysRemaining === 1 
+                      ? t('offers.ends_tomorrow')
+                      : `${t('offers.days_remaining')}: ${daysRemaining}`
+                  }
+                </Badge>
+              )}
+            </div>
+            
+            {/* Offer condition and reward */}
+            <p className={cn(
+              "text-sm font-bold",
+              isApplicable ? "text-white" : "text-foreground"
+            )}>
+              {t('offers.buy')} {offer.min_quantity}+ → {getGiftText(offer)}
+            </p>
+            
+            {/* Worker reward if exists */}
+            {getWorkerRewardText(offer) && (
+              <div className={cn(
+                "flex items-center gap-1 mt-1 text-xs",
+                isApplicable ? "text-white/80" : "text-muted-foreground"
+              )}>
+                <Users className="w-3 h-3" />
+                <span>{t('offers.your_reward')}: {getWorkerRewardText(offer)}</span>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  };
+
   return (
     <>
       <div className="space-y-2 mt-3">
-        {offers.map((offer) => {
-          const isApplicable = applicableOffers.includes(offer);
-          
-          return (
-            <Button
-              key={offer.id}
-              variant={isApplicable ? "default" : "outline"}
-              size="sm"
-              className={`w-full justify-start gap-2 h-auto py-2 ${
-                isApplicable 
-                  ? 'bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white border-0' 
-                  : 'border-dashed'
-              }`}
-              onClick={() => handleOfferClick(offer)}
-            >
-              <Sparkles className="w-4 h-4 flex-shrink-0" />
-              <div className="flex-1 text-start">
-                <div className="font-medium text-xs">
-                  {isApplicable ? t('offers.offer_applied') : t('offers.available_offer')}
-                </div>
-                <div className="text-xs opacity-90">
-                  {t('offers.buy')} {offer.min_quantity}+ → {getGiftText(offer)}
-                </div>
-              </div>
-            </Button>
-          );
-        })}
+        {/* Show first offer always */}
+        {offers.length > 0 && renderOfferCard(offers[0])}
+        
+        {/* If more than one offer, show collapsible for the rest */}
+        {offers.length > 1 && (
+          <Collapsible open={isExpanded} onOpenChange={setIsExpanded}>
+            <CollapsibleTrigger className="w-full flex items-center justify-center gap-1 py-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors">
+              {isExpanded ? (
+                <>
+                  <ChevronUp className="w-4 h-4" />
+                  {t('offers.hide_other_tiers')}
+                </>
+              ) : (
+                <>
+                  <ChevronDown className="w-4 h-4" />
+                  {t('offers.show_other_tiers')} ({offers.length - 1})
+                </>
+              )}
+            </CollapsibleTrigger>
+            <CollapsibleContent className="space-y-2 mt-2">
+              {offers.slice(1).map(renderOfferCard)}
+            </CollapsibleContent>
+          </Collapsible>
+        )}
       </div>
 
       {/* Offer Details Dialog */}
@@ -142,19 +238,8 @@ const ProductOfferBadge: React.FC<ProductOfferBadgeProps> = ({ productId, quanti
 
           {selectedOffer && (
             <div className="space-y-4">
-              {/* Product */}
-              <div className="flex items-center gap-3 p-3 bg-muted/50 rounded-lg">
-                <div className="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center">
-                  <Package className="w-5 h-5 text-primary" />
-                </div>
-                <div>
-                  <p className="font-medium">{selectedOffer.product?.name}</p>
-                  <p className="text-xs text-muted-foreground">{t('offers.product')}</p>
-                </div>
-              </div>
-
               {/* Condition and Reward */}
-              <div className="bg-secondary/50 rounded-lg p-4">
+              <div className="bg-gradient-to-r from-destructive/10 to-destructive/5 rounded-lg p-4 border border-destructive/20">
                 <div className="flex items-center justify-between">
                   <div>
                     <p className="text-sm text-muted-foreground">{t('offers.condition')}</p>
@@ -166,7 +251,7 @@ const ProductOfferBadge: React.FC<ProductOfferBadgeProps> = ({ productId, quanti
                   <div className="text-2xl">→</div>
                   <div className="text-end">
                     <p className="text-sm text-muted-foreground">{t('offers.get')}</p>
-                    <p className="font-bold text-lg text-emerald-600">
+                    <p className="font-bold text-lg text-destructive">
                       {getGiftText(selectedOffer)}
                     </p>
                   </div>
@@ -191,9 +276,9 @@ const ProductOfferBadge: React.FC<ProductOfferBadgeProps> = ({ productId, quanti
                 <div className="flex items-center gap-2 text-sm text-muted-foreground">
                   <Calendar className="w-4 h-4" />
                   <span>
-                    {selectedOffer.start_date && format(new Date(selectedOffer.start_date), 'dd MMM yyyy', { locale: dateLocale })}
+                    {selectedOffer.start_date && format(new Date(selectedOffer.start_date), 'EEEE dd MMM yyyy', { locale: dateLocale })}
                     {selectedOffer.start_date && selectedOffer.end_date && ' - '}
-                    {selectedOffer.end_date && format(new Date(selectedOffer.end_date), 'dd MMM yyyy', { locale: dateLocale })}
+                    {selectedOffer.end_date && format(new Date(selectedOffer.end_date), 'EEEE dd MMM yyyy', { locale: dateLocale })}
                   </span>
                 </div>
               )}

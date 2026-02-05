@@ -213,6 +213,7 @@ export const translations: Translations = {
   'products.select': { ar: 'اختر المنتج', fr: 'Choisir le produit', en: 'Select Product' },
   'products.choose': { ar: 'اختر منتج لتسجيل برومو جديد', fr: 'Choisissez un produit pour enregistrer une promo', en: 'Choose a product to record a new promo' },
   'products.loading_failed': { ar: 'فشل تحميل المنتجات', fr: 'Échec du chargement des produits', en: 'Failed to load products' },
+  'products.piece_per_box': { ar: 'قطعة/صندوق', fr: 'pièces/boîte', en: 'pcs/box' },
   
   // ==================== Promos ====================
   'promos.title': { ar: 'العروض الترويجية', fr: 'Promotions', en: 'Promotions' },
@@ -285,6 +286,9 @@ export const translations: Translations = {
   'orders.total_pieces': { ar: 'إجمالي القطع', fr: 'Total pièces', en: 'Total Pieces' },
   'orders.total_amount': { ar: 'إجمالي المبلغ', fr: 'Montant total', en: 'Total Amount' },
   'orders.manage': { ar: 'إدارة الطلبيات', fr: 'Gérer les commandes', en: 'Manage Orders' },
+  'orders.add_product': { ar: 'إضافة منتج', fr: 'Ajouter un produit', en: 'Add Product' },
+  'orders.quantity_boxes': { ar: 'عدد الصناديق', fr: 'Nombre de boîtes', en: 'Number of Boxes' },
+  'orders.add_to_order': { ar: 'إضافة للطلبية', fr: 'Ajouter à la commande', en: 'Add to Order' },
   
   // ==================== Settings ====================
   'settings.title': { ar: 'الإعدادات', fr: 'Paramètres', en: 'Settings' },
@@ -684,7 +688,11 @@ export const translations: Translations = {
   'offers.condition': { ar: 'الشرط', fr: 'Condition', en: 'Condition' },
   'offers.until': { ar: 'حتى', fr: 'jusqu\'au', en: 'until' },
   'offers.ends_today': { ar: 'ينتهي اليوم', fr: 'Se termine aujourd\'hui', en: 'Ends Today' },
+  'offers.ends_tomorrow': { ar: 'ينتهي غداً', fr: 'Se termine demain', en: 'Ends Tomorrow' },
+  'offers.days_remaining': { ar: 'أيام متبقية', fr: 'jours restants', en: 'days remaining' },
   'offers.days_left': { ar: 'أيام متبقية', fr: 'jours restants', en: 'days left' },
+  'offers.show_other_tiers': { ar: 'عرض شرائح أخرى', fr: 'Afficher d\'autres paliers', en: 'Show other tiers' },
+  'offers.hide_other_tiers': { ar: 'إخفاء الشرائح', fr: 'Masquer les paliers', en: 'Hide tiers' },
   
   // Unit types for offers
   'offers.unit_type': { ar: 'وحدة القياس', fr: 'Unité de mesure', en: 'Unit Type' },
