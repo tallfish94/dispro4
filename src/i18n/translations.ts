@@ -569,4 +569,42 @@ export const translations: Translations = {
   'print.orders_without_worker': { ar: 'طلبات بدون عامل', fr: 'Commandes sans livreur', en: 'Orders without worker' },
   'print.order_list': { ar: 'قائمة الطلبات', fr: 'Liste des commandes', en: 'Orders List' },
   'print.orders_for': { ar: 'قائمة طلبات', fr: 'Liste des commandes de', en: 'Orders list for' },
+
+  // ==================== Print Settings ====================
+  'print_settings.title': { ar: 'إعدادات الطباعة', fr: 'Paramètres d\'impression', en: 'Print Settings' },
+  'print_settings.language': { ar: 'لغة الطباعة', fr: 'Langue d\'impression', en: 'Print Language' },
+  'print_settings.language_desc': { ar: 'اللغة المستخدمة في عناوين الأعمدة والتفاصيل عند الطباعة', fr: 'Langue utilisée pour les en-têtes et détails lors de l\'impression', en: 'Language used for column headers and details when printing' },
+  'print_settings.saved': { ar: 'تم حفظ إعدادات الطباعة', fr: 'Paramètres d\'impression enregistrés', en: 'Print settings saved' },
+  'print_settings.stamp_settings': { ar: 'إعدادات الطابع', fr: 'Paramètres du timbre', en: 'Stamp Settings' },
+  'print_settings.stamp_settings_desc': { ar: 'تكوين إعدادات الطابع للفواتير', fr: 'Configurer les paramètres du timbre pour les factures', en: 'Configure stamp settings for invoices' },
+  
+  // Print table headers (for translated prints)
+  'print.header.number': { ar: 'م', fr: 'N°', en: 'No.' },
+  'print.header.order_id': { ar: 'رقم الطلب', fr: 'N° commande', en: 'Order ID' },
+  'print.header.qr': { ar: 'QR', fr: 'QR', en: 'QR' },
+  'print.header.customer': { ar: 'العميل', fr: 'Client', en: 'Customer' },
+  'print.header.phone': { ar: 'الهاتف', fr: 'Téléphone', en: 'Phone' },
+  'print.header.address': { ar: 'العنوان', fr: 'Adresse', en: 'Address' },
+  'print.header.delivery_worker': { ar: 'عامل التوصيل', fr: 'Livreur', en: 'Delivery Worker' },
+  'print.header.total': { ar: 'المجموع', fr: 'Total', en: 'Total' },
+  'print.header.print_date': { ar: 'تاريخ الطباعة', fr: 'Date d\'impression', en: 'Print Date' },
+  'print.header.orders_count': { ar: 'عدد الطلبات', fr: 'Nombre de commandes', en: 'Number of Orders' },
+  'print.header.period': { ar: 'الفترة', fr: 'Période', en: 'Period' },
+  
+  // Promo print headers
+  'print.promo.title': { ar: 'سجل البرومو', fr: 'Registre des promotions', en: 'Promo Register' },
+  'print.promo.name': { ar: 'الاسم', fr: 'Nom', en: 'Name' },
+  'print.promo.address': { ar: 'العنوان', fr: 'Adresse', en: 'Address' },
+  'print.promo.wilaya': { ar: 'الولاية', fr: 'Wilaya', en: 'Wilaya' },
+  'print.promo.phone': { ar: 'الهاتف', fr: 'Téléphone', en: 'Phone' },
+  'print.promo.product': { ar: 'المنتج', fr: 'Produit', en: 'Product' },
+  'print.promo.sales': { ar: 'مبيعات', fr: 'Ventes', en: 'Sales' },
+  'print.promo.free': { ar: 'مجاني', fr: 'Gratuit', en: 'Free' },
+  'print.promo.worker': { ar: 'العامل', fr: 'Employé', en: 'Worker' },
+  'print.promo.date': { ar: 'التاريخ', fr: 'Date', en: 'Date' },
+  'print.promo.total': { ar: 'المجموع', fr: 'Total', en: 'Total' },
+  'print.promo.worker_filter': { ar: 'العامل', fr: 'Employé', en: 'Worker' },
+  'print.promo.all_workers': { ar: 'جميع العمال', fr: 'Tous les employés', en: 'All Workers' },
+  'print.promo.product_filter': { ar: 'المنتج', fr: 'Produit', en: 'Product' },
+  'print.promo.all_products': { ar: 'جميع المنتجات', fr: 'Tous les produits', en: 'All Products' },
 };

@@ -4,6 +4,7 @@ import { OrderWithDetails, Product } from '@/types/database';
 import { format } from 'date-fns';
 import { QRCodeSVG } from 'qrcode.react';
 import logoImage from '@/assets/logo.png';
+import { useLanguage } from '@/contexts/LanguageContext';
 
 interface OrderItemWithProduct {
   order_id: string;
@@ -22,8 +23,12 @@ interface OrdersPrintViewProps {
 }
 
 const OrdersPrintView = forwardRef<HTMLDivElement, OrdersPrintViewProps>(
-  ({ orders, orderItems, products, title = 'قائمة الطلبات', dateRange, isVisible = false }, ref) => {
+  ({ orders, orderItems, products, title, dateRange, isVisible = false }, ref) => {
     const [container, setContainer] = useState<HTMLDivElement | null>(null);
+    const { tp, printDir } = useLanguage();
+    
+    // Use translated title if not provided
+    const displayTitle = title || tp('print.order_list');
 
     useEffect(() => {
       // Create container directly in body for printing
@@ -42,7 +47,7 @@ const OrdersPrintView = forwardRef<HTMLDivElement, OrdersPrintViewProps>(
       const criteria: string[] = [];
       
       if (dateRange) {
-        criteria.push(`الفترة: ${dateRange}`);
+        criteria.push(`${tp('print.header.period')}: ${dateRange}`);
       }
       
       return criteria;
@@ -80,7 +85,7 @@ const OrdersPrintView = forwardRef<HTMLDivElement, OrdersPrintViewProps>(
       <div 
         ref={ref} 
         className="print-container" 
-        dir="rtl" 
+        dir={printDir} 
         style={{ 
           display: isVisible ? 'block' : 'none',
           position: 'relative'
@@ -105,7 +110,7 @@ const OrdersPrintView = forwardRef<HTMLDivElement, OrdersPrintViewProps>(
             <img src={logoImage} alt="Laser Food" />
           </div>
           <div className="print-title-section">
-            <h1>{title}</h1>
+            <h1>{displayTitle}</h1>
             {filterCriteria.length > 0 && (
               <p style={{ fontSize: '11pt', fontWeight: 600, marginTop: '5px' }}>
                 {filterCriteria.join('  |  ')}
@@ -121,13 +126,13 @@ const OrdersPrintView = forwardRef<HTMLDivElement, OrdersPrintViewProps>(
         <table className="word-table" style={{ position: 'relative', zIndex: 1 }}>
           <thead>
             <tr>
-              <th style={{ width: '30px' }}>م</th>
-              <th style={{ width: '55px' }}>رقم الطلب</th>
-              <th style={{ width: '45px' }}>QR</th>
-              <th>العميل</th>
-              <th style={{ width: '90px' }}>الهاتف</th>
-              <th>العنوان</th>
-              <th style={{ width: '80px' }}>عامل التوصيل</th>
+              <th style={{ width: '30px' }}>{tp('print.header.number')}</th>
+              <th style={{ width: '55px' }}>{tp('print.header.order_id')}</th>
+              <th style={{ width: '45px' }}>{tp('print.header.qr')}</th>
+              <th>{tp('print.header.customer')}</th>
+              <th style={{ width: '90px' }}>{tp('print.header.phone')}</th>
+              <th>{tp('print.header.address')}</th>
+              <th style={{ width: '80px' }}>{tp('print.header.delivery_worker')}</th>
               {productsWithOrders.map((product) => (
                 <th key={product.id} style={{ width: '50px' }}>{product.name}</th>
               ))}
@@ -165,7 +170,7 @@ const OrdersPrintView = forwardRef<HTMLDivElement, OrdersPrintViewProps>(
             
             {/* Totals row - no empty rows, direct after orders */}
             <tr className="totals-row">
-              <td colSpan={7} className="totals-label">المجموع</td>
+              <td colSpan={7} className="totals-label">{tp('print.header.total')}</td>
               {productsWithOrders.map((product) => (
                 <td key={product.id} className="center bold">
                   {productTotals[product.id] > 0 ? productTotals[product.id] : ''}
@@ -177,8 +182,8 @@ const OrdersPrintView = forwardRef<HTMLDivElement, OrdersPrintViewProps>(
 
         {/* Footer */}
         <div className="print-footer" style={{ marginTop: '10px' }}>
-          <span>تاريخ الطباعة: {format(new Date(), 'dd/MM/yyyy HH:mm')}</span>
-          <span>عدد الطلبات: {orders.length}</span>
+          <span>{tp('print.header.print_date')}: {format(new Date(), 'dd/MM/yyyy HH:mm')}</span>
+          <span>{tp('print.header.orders_count')}: {orders.length}</span>
           <span>Laser Food</span>
         </div>
       </div>

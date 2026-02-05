@@ -10,6 +10,7 @@ import { Badge } from '@/components/ui/badge';
 import icon from '@/assets/icon.png';
 import RoleSelectionDialog from '@/components/auth/RoleSelectionDialog';
 import BranchSelectionDialog from '@/components/auth/BranchSelectionDialog';
+import PrintSettingsCard from '@/components/settings/PrintSettingsCard';
 
 const Settings: React.FC = () => {
   const { user, logout, role, activeBranch, availableRoles, switchRole, switchBranch, showRoleSelection, showBranchSelection, selectRole, selectBranch } = useAuth();
@@ -162,6 +163,11 @@ const Settings: React.FC = () => {
           </Select>
         </CardContent>
       </Card>
+
+      {/* Print Settings - Only for admin and branch_admin */}
+      {(role === 'admin' || role === 'branch_admin') && (
+        <PrintSettingsCard />
+      )}
 
       {/* User Info */}
       <Card>
