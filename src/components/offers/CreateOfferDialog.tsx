@@ -6,7 +6,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Switch } from '@/components/ui/switch';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Loader2, Gift, Package, Users, Calendar, Layers } from 'lucide-react';
+import { Loader2, Gift, Users, Calendar, Layers, ChevronDown, ChevronUp } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/integrations/supabase/client';
@@ -15,6 +15,7 @@ import { ProductOffer } from '@/types/productOffer';
 import { toast } from 'sonner';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ScrollArea } from '@/components/ui/scroll-area';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 
 interface CreateOfferDialogProps {
   open: boolean;
@@ -36,7 +37,8 @@ const CreateOfferDialog: React.FC<CreateOfferDialogProps> = ({
   const [products, setProducts] = useState<Product[]>([]);
   const [branches, setBranches] = useState<Branch[]>([]);
   const [isLoading, setIsLoading] = useState(false);
-  const [activeTab, setActiveTab] = useState('basic');
+  const [activeTab, setActiveTab] = useState('offer');
+  const [showAdvanced, setShowAdvanced] = useState(false);
 
   // Form state
   const [formData, setFormData] = useState({
@@ -119,7 +121,8 @@ const CreateOfferDialog: React.FC<CreateOfferDialogProps> = ({
       priority: 0,
       branch_id: null,
     });
-    setActiveTab('basic');
+    setActiveTab('offer');
+    setShowAdvanced(false);
   };
 
   const fetchProducts = async () => {
@@ -140,6 +143,20 @@ const CreateOfferDialog: React.FC<CreateOfferDialogProps> = ({
     setBranches(data || []);
   };
 
+  // Get product name for default offer name
+  const getProductName = (productId: string) => {
+    const product = products.find(p => p.id === productId);
+    return product?.name || '';
+  };
+
+  // Get final offer name (custom name or product name)
+  const getFinalOfferName = () => {
+    if (formData.name.trim()) {
+      return formData.name.trim();
+    }
+    return `${t('offers.offer_on')} ${getProductName(formData.product_id)}`;
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
@@ -148,15 +165,11 @@ const CreateOfferDialog: React.FC<CreateOfferDialogProps> = ({
       return;
     }
 
-    if (!formData.name.trim()) {
-      toast.error(t('offers.enter_name'));
-      return;
-    }
-
     setIsLoading(true);
     try {
       const offerData = {
         ...formData,
+        name: getFinalOfferName(),
         description: formData.description.trim() || null,
         start_date: formData.start_date || null,
         end_date: formData.end_date || null,
@@ -200,14 +213,10 @@ const CreateOfferDialog: React.FC<CreateOfferDialogProps> = ({
 
         <form onSubmit={handleSubmit}>
           <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-            <TabsList className="w-full grid grid-cols-4 mx-4 mt-2" style={{ width: 'calc(100% - 2rem)' }}>
-              <TabsTrigger value="basic" className="text-xs">
-                <Package className="w-3 h-3 me-1" />
-                {t('offers.basic')}
-              </TabsTrigger>
-              <TabsTrigger value="reward" className="text-xs">
+            <TabsList className="w-full grid grid-cols-3 mx-4 mt-2" style={{ width: 'calc(100% - 2rem)' }}>
+              <TabsTrigger value="offer" className="text-xs">
                 <Gift className="w-3 h-3 me-1" />
-                {t('offers.reward')}
+                {t('offers.offer_details')}
               </TabsTrigger>
               <TabsTrigger value="worker" className="text-xs">
                 <Users className="w-3 h-3 me-1" />
@@ -220,7 +229,9 @@ const CreateOfferDialog: React.FC<CreateOfferDialogProps> = ({
             </TabsList>
 
             <ScrollArea className="h-[400px] px-4 py-2">
-              <TabsContent value="basic" className="space-y-4 mt-0">
+              {/* Combined Offer Tab: Product, Condition, and Reward */}
+              <TabsContent value="offer" className="space-y-4 mt-0">
+                {/* Product Selection */}
                 <div className="space-y-2">
                   <Label>{t('offers.product')} *</Label>
                   <Select
@@ -240,145 +251,25 @@ const CreateOfferDialog: React.FC<CreateOfferDialogProps> = ({
                   </Select>
                 </div>
 
-                <div className="space-y-2">
-                  <Label>{t('offers.name')} *</Label>
-                  <Input
-                    value={formData.name}
-                    onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                    placeholder={t('offers.name_placeholder')}
-                  />
-                </div>
-
-                <div className="space-y-2">
-                  <Label>{t('offers.description')}</Label>
-                  <Textarea
-                    value={formData.description}
-                    onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                    placeholder={t('offers.description_placeholder')}
-                    rows={2}
-                  />
-                </div>
-
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="space-y-2">
-                    <Label>{t('offers.min_quantity')} *</Label>
-                    <div className="flex gap-2">
-                      <Input
-                        type="number"
-                        min={1}
-                        value={formData.min_quantity}
-                        onChange={(e) => setFormData({ ...formData, min_quantity: parseInt(e.target.value) || 1 })}
-                        className="flex-1"
-                      />
-                      <Select
-                        value={formData.min_quantity_unit}
-                        onValueChange={(value: 'box' | 'piece') => setFormData({ ...formData, min_quantity_unit: value })}
-                      >
-                        <SelectTrigger className="w-28">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="piece">{t('offers.unit_piece')}</SelectItem>
-                          <SelectItem value="box">{t('offers.unit_box')}</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </div>
-                  </div>
-                  <div className="space-y-2">
-                    <Label>{t('offers.max_quantity')}</Label>
-                    <Input
-                      type="number"
-                      min={formData.min_quantity}
-                      value={formData.max_quantity || ''}
-                      onChange={(e) => setFormData({ ...formData, max_quantity: e.target.value ? parseInt(e.target.value) : null })}
-                      placeholder={t('offers.unlimited')}
-                    />
-                  </div>
-                </div>
-              </TabsContent>
-
-              <TabsContent value="reward" className="space-y-4 mt-0">
-                <div className="space-y-2">
-                  <Label>{t('offers.gift_type')}</Label>
-                  <Select
-                    value={formData.gift_type}
-                    onValueChange={(value: 'same_product' | 'different_product' | 'discount') => 
-                      setFormData({ ...formData, gift_type: value })
-                    }
-                  >
-                    <SelectTrigger>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="same_product">{t('offers.same_product')}</SelectItem>
-                      <SelectItem value="different_product">{t('offers.different_product')}</SelectItem>
-                      <SelectItem value="discount">{t('offers.discount_type')}</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-
-                {formData.gift_type === 'same_product' && (
-                  <div className="space-y-2">
-                    <Label>{t('offers.gift_quantity')}</Label>
-                    <div className="flex gap-2">
-                      <Input
-                        type="number"
-                        min={0}
-                        value={formData.gift_quantity}
-                        onChange={(e) => setFormData({ ...formData, gift_quantity: parseInt(e.target.value) || 0 })}
-                        className="flex-1"
-                      />
-                      <Select
-                        value={formData.gift_quantity_unit}
-                        onValueChange={(value: 'box' | 'piece') => setFormData({ ...formData, gift_quantity_unit: value })}
-                      >
-                        <SelectTrigger className="w-28">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="piece">{t('offers.unit_piece')}</SelectItem>
-                          <SelectItem value="box">{t('offers.unit_box')}</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </div>
-                  </div>
-                )}
-
-                {formData.gift_type === 'different_product' && (
-                  <>
-                    <div className="space-y-2">
-                      <Label>{t('offers.gift_product')}</Label>
-                      <Select
-                        value={formData.gift_product_id || ''}
-                        onValueChange={(value) => setFormData({ ...formData, gift_product_id: value })}
-                      >
-                        <SelectTrigger>
-                          <SelectValue placeholder={t('offers.select_product')} />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {products.map((product) => (
-                            <SelectItem key={product.id} value={product.id}>
-                              {product.name}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </div>
-                    <div className="space-y-2">
-                      <Label>{t('offers.gift_quantity')}</Label>
+                {/* Quantity Condition */}
+                <div className="p-3 bg-muted/50 rounded-lg space-y-3">
+                  <Label className="text-sm font-medium">{t('offers.condition')}</Label>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="space-y-1">
+                      <Label className="text-xs text-muted-foreground">{t('offers.min_quantity')}</Label>
                       <div className="flex gap-2">
                         <Input
                           type="number"
-                          min={0}
-                          value={formData.gift_quantity}
-                          onChange={(e) => setFormData({ ...formData, gift_quantity: parseInt(e.target.value) || 0 })}
+                          min={1}
+                          value={formData.min_quantity}
+                          onChange={(e) => setFormData({ ...formData, min_quantity: parseInt(e.target.value) || 1 })}
                           className="flex-1"
                         />
                         <Select
-                          value={formData.gift_quantity_unit}
-                          onValueChange={(value: 'box' | 'piece') => setFormData({ ...formData, gift_quantity_unit: value })}
+                          value={formData.min_quantity_unit}
+                          onValueChange={(value: 'box' | 'piece') => setFormData({ ...formData, min_quantity_unit: value })}
                         >
-                          <SelectTrigger className="w-28">
+                          <SelectTrigger className="w-24">
                             <SelectValue />
                           </SelectTrigger>
                           <SelectContent>
@@ -388,24 +279,155 @@ const CreateOfferDialog: React.FC<CreateOfferDialogProps> = ({
                         </Select>
                       </div>
                     </div>
-                  </>
-                )}
-
-                {formData.gift_type === 'discount' && (
-                  <div className="space-y-2">
-                    <Label>{t('offers.discount_percentage')}</Label>
-                    <Input
-                      type="number"
-                      min={0}
-                      max={100}
-                      value={formData.discount_percentage || ''}
-                      onChange={(e) => setFormData({ ...formData, discount_percentage: e.target.value ? parseFloat(e.target.value) : null })}
-                      placeholder="10%"
-                    />
+                    <div className="space-y-1">
+                      <Label className="text-xs text-muted-foreground">{t('offers.max_quantity')}</Label>
+                      <Input
+                        type="number"
+                        min={formData.min_quantity}
+                        value={formData.max_quantity || ''}
+                        onChange={(e) => setFormData({ ...formData, max_quantity: e.target.value ? parseInt(e.target.value) : null })}
+                        placeholder={t('offers.unlimited')}
+                      />
+                    </div>
                   </div>
-                )}
+                </div>
+
+                {/* Gift/Reward */}
+                <div className="p-3 bg-emerald-50 dark:bg-emerald-950/30 rounded-lg space-y-3">
+                  <Label className="text-sm font-medium text-emerald-700 dark:text-emerald-400">
+                    {t('offers.get')}
+                  </Label>
+                  
+                  <div className="space-y-3">
+                    <Select
+                      value={formData.gift_type}
+                      onValueChange={(value: 'same_product' | 'different_product' | 'discount') => 
+                        setFormData({ ...formData, gift_type: value })
+                      }
+                    >
+                      <SelectTrigger>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="same_product">{t('offers.same_product')}</SelectItem>
+                        <SelectItem value="different_product">{t('offers.different_product')}</SelectItem>
+                        <SelectItem value="discount">{t('offers.discount_type')}</SelectItem>
+                      </SelectContent>
+                    </Select>
+
+                    {formData.gift_type === 'same_product' && (
+                      <div className="flex gap-2">
+                        <Input
+                          type="number"
+                          min={0}
+                          value={formData.gift_quantity}
+                          onChange={(e) => setFormData({ ...formData, gift_quantity: parseInt(e.target.value) || 0 })}
+                          className="flex-1"
+                          placeholder={t('offers.gift_quantity')}
+                        />
+                        <Select
+                          value={formData.gift_quantity_unit}
+                          onValueChange={(value: 'box' | 'piece') => setFormData({ ...formData, gift_quantity_unit: value })}
+                        >
+                          <SelectTrigger className="w-24">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="piece">{t('offers.unit_piece')}</SelectItem>
+                            <SelectItem value="box">{t('offers.unit_box')}</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    )}
+
+                    {formData.gift_type === 'different_product' && (
+                      <>
+                        <Select
+                          value={formData.gift_product_id || ''}
+                          onValueChange={(value) => setFormData({ ...formData, gift_product_id: value })}
+                        >
+                          <SelectTrigger>
+                            <SelectValue placeholder={t('offers.gift_product')} />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {products.map((product) => (
+                              <SelectItem key={product.id} value={product.id}>
+                                {product.name}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        <div className="flex gap-2">
+                          <Input
+                            type="number"
+                            min={0}
+                            value={formData.gift_quantity}
+                            onChange={(e) => setFormData({ ...formData, gift_quantity: parseInt(e.target.value) || 0 })}
+                            className="flex-1"
+                            placeholder={t('offers.gift_quantity')}
+                          />
+                          <Select
+                            value={formData.gift_quantity_unit}
+                            onValueChange={(value: 'box' | 'piece') => setFormData({ ...formData, gift_quantity_unit: value })}
+                          >
+                            <SelectTrigger className="w-24">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="piece">{t('offers.unit_piece')}</SelectItem>
+                              <SelectItem value="box">{t('offers.unit_box')}</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </div>
+                      </>
+                    )}
+
+                    {formData.gift_type === 'discount' && (
+                      <Input
+                        type="number"
+                        min={0}
+                        max={100}
+                        value={formData.discount_percentage || ''}
+                        onChange={(e) => setFormData({ ...formData, discount_percentage: e.target.value ? parseFloat(e.target.value) : null })}
+                        placeholder={t('offers.discount_percentage')}
+                      />
+                    )}
+                  </div>
+                </div>
+
+                {/* Advanced Options (Collapsible) */}
+                <Collapsible open={showAdvanced} onOpenChange={setShowAdvanced}>
+                  <CollapsibleTrigger asChild>
+                    <Button variant="ghost" size="sm" className="w-full justify-between">
+                      <span className="text-xs text-muted-foreground">{t('offers.advanced_options')}</span>
+                      {showAdvanced ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+                    </Button>
+                  </CollapsibleTrigger>
+                  <CollapsibleContent className="space-y-3 pt-2">
+                    <div className="space-y-2">
+                      <Label className="text-xs">{t('offers.custom_name')}</Label>
+                      <Input
+                        value={formData.name}
+                        onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                        placeholder={formData.product_id ? getProductName(formData.product_id) : t('offers.name_placeholder')}
+                      />
+                      <p className="text-xs text-muted-foreground">{t('offers.name_hint')}</p>
+                    </div>
+
+                    <div className="space-y-2">
+                      <Label className="text-xs">{t('offers.description')}</Label>
+                      <Textarea
+                        value={formData.description}
+                        onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+                        placeholder={t('offers.description_placeholder')}
+                        rows={2}
+                      />
+                    </div>
+                  </CollapsibleContent>
+                </Collapsible>
               </TabsContent>
 
+              {/* Worker Reward Tab */}
               <TabsContent value="worker" className="space-y-4 mt-0">
                 <div className="space-y-2">
                   <Label>{t('offers.worker_reward_type')}</Label>
@@ -444,6 +466,7 @@ const CreateOfferDialog: React.FC<CreateOfferDialogProps> = ({
                 )}
               </TabsContent>
 
+              {/* Settings Tab */}
               <TabsContent value="settings" className="space-y-4 mt-0">
                 <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-2">
