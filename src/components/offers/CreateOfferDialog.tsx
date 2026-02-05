@@ -61,6 +61,7 @@ const CreateOfferDialog: React.FC<CreateOfferDialogProps> = ({
     product_id: '',
     name: '',
     description: '',
+    condition_type: 'range' as 'range' | 'multiplier',
     is_stackable: false,
     is_auto_apply: true,
     start_date: '',
@@ -83,6 +84,7 @@ const CreateOfferDialog: React.FC<CreateOfferDialogProps> = ({
           product_id: editOffer.product_id,
           name: editOffer.name,
           description: editOffer.description || '',
+          condition_type: (editOffer.condition_type as 'range' | 'multiplier') || 'range',
           is_stackable: editOffer.is_stackable,
           is_auto_apply: editOffer.is_auto_apply,
           start_date: editOffer.start_date || '',
@@ -125,6 +127,7 @@ const CreateOfferDialog: React.FC<CreateOfferDialogProps> = ({
       product_id: '',
       name: '',
       description: '',
+      condition_type: 'range',
       is_stackable: false,
       is_auto_apply: true,
       start_date: '',
@@ -216,6 +219,7 @@ const CreateOfferDialog: React.FC<CreateOfferDialogProps> = ({
         product_id: formData.product_id,
         name: getFinalOfferName(),
         description: formData.description.trim() || null,
+        condition_type: formData.condition_type,
         start_date: formData.start_date || null,
         end_date: formData.end_date || null,
         is_stackable: formData.is_stackable,
@@ -347,6 +351,31 @@ const CreateOfferDialog: React.FC<CreateOfferDialogProps> = ({
                   </Select>
                 </div>
 
+                {/* Condition Type Selection */}
+                <div className="space-y-2">
+                  <Label>{t('offers.condition_type')}</Label>
+                  <div className="grid grid-cols-2 gap-2">
+                    <Button
+                      type="button"
+                      variant={formData.condition_type === 'range' ? 'default' : 'outline'}
+                      className="h-auto py-3 flex flex-col items-center gap-1"
+                      onClick={() => setFormData({ ...formData, condition_type: 'range' })}
+                    >
+                      <span className="font-medium">{t('offers.range')}</span>
+                      <span className="text-xs opacity-70">{t('offers.range_hint')}</span>
+                    </Button>
+                    <Button
+                      type="button"
+                      variant={formData.condition_type === 'multiplier' ? 'default' : 'outline'}
+                      className="h-auto py-3 flex flex-col items-center gap-1"
+                      onClick={() => setFormData({ ...formData, condition_type: 'multiplier' })}
+                    >
+                      <span className="font-medium">{t('offers.multiplier')}</span>
+                      <span className="text-xs opacity-70">{t('offers.multiplier_hint')}</span>
+                    </Button>
+                  </div>
+                </div>
+
                 {/* Tiers List */}
                 <div className="space-y-3">
                   <div className="flex items-center justify-between">
@@ -363,6 +392,7 @@ const CreateOfferDialog: React.FC<CreateOfferDialogProps> = ({
                       onUpdate={updateTier}
                       onDelete={deleteTier}
                       canDelete={tiers.length > 1}
+                      conditionType={formData.condition_type}
                     />
                   ))}
 

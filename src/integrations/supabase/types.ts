@@ -666,6 +666,7 @@ export type Database = {
       product_offers: {
         Row: {
           branch_id: string | null
+          condition_type: string
           created_at: string
           created_by: string | null
           description: string | null
@@ -692,6 +693,7 @@ export type Database = {
         }
         Insert: {
           branch_id?: string | null
+          condition_type?: string
           created_at?: string
           created_by?: string | null
           description?: string | null
@@ -718,6 +720,7 @@ export type Database = {
         }
         Update: {
           branch_id?: string | null
+          condition_type?: string
           created_at?: string
           created_by?: string | null
           description?: string | null

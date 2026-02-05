@@ -730,4 +730,11 @@ export const translations: Translations = {
   'offers.qty': { ar: 'الكمية', fr: 'Qté', en: 'Qty' },
   'offers.unit_piece_short': { ar: 'قط', fr: 'pcs', en: 'pcs' },
   'offers.unit_box_short': { ar: 'صن', fr: 'bte', en: 'box' },
+  'offers.condition_type': { ar: 'نوع الشرط', fr: 'Type de condition', en: 'Condition Type' },
+  'offers.range': { ar: 'النطاق', fr: 'Plage', en: 'Range' },
+  'offers.multiplier': { ar: 'المضاعف', fr: 'Multiplicateur', en: 'Multiplier' },
+  'offers.range_hint': { ar: 'من كمية X إلى Y', fr: 'De quantité X à Y', en: 'From quantity X to Y' },
+  'offers.multiplier_hint': { ar: 'كل X = هدية', fr: 'Chaque X = cadeau', en: 'Every X = gift' },
+  'offers.every': { ar: 'كل', fr: 'Chaque', en: 'Every' },
+  'offers.quantity': { ar: 'الكمية', fr: 'Quantité', en: 'Quantity' },
 };

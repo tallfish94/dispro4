@@ -17,6 +17,7 @@ interface OfferTierCardProps {
   onUpdate: (index: number, updates: Partial<ProductOfferTier>) => void;
   onDelete: (index: number) => void;
   canDelete: boolean;
+  conditionType: 'range' | 'multiplier';
 }
 
 const OfferTierCard: React.FC<OfferTierCardProps> = ({
@@ -26,6 +27,7 @@ const OfferTierCard: React.FC<OfferTierCardProps> = ({
   onUpdate,
   onDelete,
   canDelete,
+  conditionType,
 }) => {
   const { t } = useLanguage();
 
@@ -58,15 +60,53 @@ const OfferTierCard: React.FC<OfferTierCardProps> = ({
         </div>
 
         {/* Quantity Condition */}
-        <div className="grid grid-cols-2 gap-2">
+        {conditionType === 'range' ? (
+          <div className="grid grid-cols-2 gap-2">
+            <div className="space-y-1">
+              <Label className="text-xs text-muted-foreground">{t('offers.min_quantity')}</Label>
+              <div className="flex gap-1">
+                <Input
+                  type="number"
+                  min={1}
+                  value={tier.min_quantity}
+                  onChange={(e) => onUpdate(tierIndex, { min_quantity: parseInt(e.target.value) || 1 })}
+                  className="flex-1 h-8 text-sm"
+                />
+                <Select
+                  value={tier.min_quantity_unit}
+                  onValueChange={(value: 'box' | 'piece') => onUpdate(tierIndex, { min_quantity_unit: value })}
+                >
+                  <SelectTrigger className="w-16 h-8 text-xs">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="piece">{t('offers.unit_piece_short')}</SelectItem>
+                    <SelectItem value="box">{t('offers.unit_box_short')}</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            <div className="space-y-1">
+              <Label className="text-xs text-muted-foreground">{t('offers.max_quantity')}</Label>
+              <Input
+                type="number"
+                min={tier.min_quantity}
+                value={tier.max_quantity || ''}
+                onChange={(e) => onUpdate(tierIndex, { max_quantity: e.target.value ? parseInt(e.target.value) : null })}
+                placeholder="∞"
+                className="h-8 text-sm"
+              />
+            </div>
+          </div>
+        ) : (
           <div className="space-y-1">
-            <Label className="text-xs text-muted-foreground">{t('offers.min_quantity')}</Label>
-            <div className="flex gap-1">
+            <Label className="text-xs text-muted-foreground">{t('offers.every')}</Label>
+            <div className="flex gap-1 items-center">
               <Input
                 type="number"
                 min={1}
                 value={tier.min_quantity}
-                onChange={(e) => onUpdate(tierIndex, { min_quantity: parseInt(e.target.value) || 1 })}
+                onChange={(e) => onUpdate(tierIndex, { min_quantity: parseInt(e.target.value) || 1, max_quantity: null })}
                 className="flex-1 h-8 text-sm"
               />
               <Select
@@ -81,20 +121,10 @@ const OfferTierCard: React.FC<OfferTierCardProps> = ({
                   <SelectItem value="box">{t('offers.unit_box_short')}</SelectItem>
                 </SelectContent>
               </Select>
+              <span className="text-xs text-muted-foreground whitespace-nowrap">= {t('offers.gift')}</span>
             </div>
           </div>
-          <div className="space-y-1">
-            <Label className="text-xs text-muted-foreground">{t('offers.max_quantity')}</Label>
-            <Input
-              type="number"
-              min={tier.min_quantity}
-              value={tier.max_quantity || ''}
-              onChange={(e) => onUpdate(tierIndex, { max_quantity: e.target.value ? parseInt(e.target.value) : null })}
-              placeholder="∞"
-              className="h-8 text-sm"
-            />
-          </div>
-        </div>
+        )}
 
         {/* Gift */}
         <div className="p-2 bg-emerald-50 dark:bg-emerald-950/30 rounded space-y-2">

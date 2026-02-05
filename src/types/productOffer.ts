@@ -17,11 +17,14 @@ export interface ProductOfferTier {
   created_at?: string;
 }
 
+export type ConditionType = 'range' | 'multiplier';
+
 export interface ProductOffer {
   id: string;
   product_id: string;
   name: string;
   description: string | null;
+  condition_type: string; // 'range' | 'multiplier'
   
   // Quantity conditions (for legacy/single tier offers)
   min_quantity: number;
