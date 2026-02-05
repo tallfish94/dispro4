@@ -56,22 +56,32 @@ export const useMyOrders = () => {
 };
 
 export const useAssignedOrders = () => {
-  const { workerId } = useAuth();
+  const { workerId, role, activeBranch } = useAuth();
 
   return useQuery({
-    queryKey: ['assigned-orders', workerId],
+    queryKey: ['assigned-orders', workerId, role, activeBranch?.id],
     queryFn: async () => {
-      const { data, error } = await supabase
+      let query = supabase
         .from('orders')
         .select(`
           *,
           customer:customers(*),
           created_by_worker:workers!orders_created_by_fkey(id, full_name, username)
         `)
-        .eq('assigned_worker_id', workerId!)
         .neq('status', 'cancelled')
         .order('created_at', { ascending: false });
 
+      // Admin and branch_admin can see all orders (optionally filtered by branch)
+      if (role === 'admin' || role === 'branch_admin') {
+        if (activeBranch) {
+          query = query.eq('branch_id', activeBranch.id);
+        }
+      } else {
+        // Regular workers see only their assigned orders
+        query = query.eq('assigned_worker_id', workerId!);
+      }
+
+      const { data, error } = await query;
       if (error) throw error;
       return data as OrderWithDetails[];
     },
