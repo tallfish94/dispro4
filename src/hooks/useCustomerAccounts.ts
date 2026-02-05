@@ -31,14 +31,53 @@ export const useApproveCustomerAccount = () => {
   const { workerId } = useAuth();
 
   return useMutation({
-    mutationFn: async ({ accountId, customerId }: { accountId: string; customerId?: string }) => {
+    mutationFn: async ({ accountId }: { accountId: string }) => {
+      // First get the account details
+      const { data: account, error: accountError } = await supabase
+        .from('customer_accounts')
+        .select('*')
+        .eq('id', accountId)
+        .single();
+      
+      if (accountError || !account) throw new Error('فشل في جلب بيانات الحساب');
+
+      // Find the branch that matches the account's wilaya
+      let branchId: string | null = null;
+      if (account.wilaya) {
+        const { data: branch } = await supabase
+          .from('branches')
+          .select('id')
+          .eq('wilaya', account.wilaya)
+          .eq('is_active', true)
+          .maybeSingle();
+        
+        branchId = branch?.id || null;
+      }
+
+      // Create a new customer linked to this account
+      const { data: newCustomer, error: customerError } = await supabase
+        .from('customers')
+        .insert({
+          name: account.store_name,
+          phone: account.phone,
+          address: account.address,
+          wilaya: account.wilaya,
+          branch_id: branchId,
+          created_by: workerId,
+        })
+        .select()
+        .single();
+      
+      if (customerError) throw customerError;
+
+      // Update the customer account with approval info and link to customer
       const { error } = await supabase
         .from('customer_accounts')
         .update({
           status: 'approved',
           approved_by: workerId,
           approved_at: new Date().toISOString(),
-          customer_id: customerId || null,
+          customer_id: newCustomer.id,
         })
         .eq('id', accountId);
       
@@ -46,15 +85,16 @@ export const useApproveCustomerAccount = () => {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['customer-accounts'] });
+      queryClient.invalidateQueries({ queryKey: ['customers'] });
       toast({
         title: 'تم التفعيل',
-        description: 'تم تفعيل حساب التاجر بنجاح',
+        description: 'تم تفعيل حساب التاجر وإضافته كعميل في الفرع المناسب',
       });
     },
-    onError: () => {
+    onError: (error: any) => {
       toast({
         title: 'خطأ',
-        description: 'فشل تفعيل الحساب',
+        description: error.message || 'فشل تفعيل الحساب',
         variant: 'destructive',
       });
     },

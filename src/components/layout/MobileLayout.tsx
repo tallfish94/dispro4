@@ -126,8 +126,8 @@ const MobileLayout: React.FC<MobileLayoutProps> = ({ children }) => {
             );
           })}
           
-          {/* More Menu for Admin */}
-          {role === 'admin' && moreNavItems.length > 0 && (
+          {/* More Menu for Admin and Branch Admin */}
+          {(role === 'admin' || role === 'branch_admin') && moreNavItems.length > 0 && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <button
