@@ -12,6 +12,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import BranchSelectionDialog from '@/components/auth/BranchSelectionDialog';
+import OffersTicker from '@/components/offers/OffersTicker';
 import { ALGERIAN_WILAYAS } from '@/data/algerianWilayas';
 import { useNavigation } from '@/hooks/useNavigation';
 
@@ -131,6 +132,9 @@ const MobileLayout: React.FC<MobileLayoutProps> = ({ children }) => {
           </div>
         </div>
       </header>
+
+      {/* Offers Ticker */}
+      <OffersTicker />
 
       {/* Main Content */}
       <main className="flex-1 overflow-auto pb-20">

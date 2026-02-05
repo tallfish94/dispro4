@@ -597,6 +597,117 @@ export type Database = {
           },
         ]
       }
+      product_offers: {
+        Row: {
+          branch_id: string | null
+          created_at: string
+          created_by: string | null
+          description: string | null
+          discount_percentage: number | null
+          end_date: string | null
+          gift_product_id: string | null
+          gift_quantity: number
+          gift_type: string
+          id: string
+          is_active: boolean
+          is_auto_apply: boolean
+          is_stackable: boolean
+          max_quantity: number | null
+          min_quantity: number
+          name: string
+          priority: number
+          product_id: string
+          start_date: string | null
+          updated_at: string
+          worker_reward_amount: number | null
+          worker_reward_type: string | null
+        }
+        Insert: {
+          branch_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          discount_percentage?: number | null
+          end_date?: string | null
+          gift_product_id?: string | null
+          gift_quantity?: number
+          gift_type?: string
+          id?: string
+          is_active?: boolean
+          is_auto_apply?: boolean
+          is_stackable?: boolean
+          max_quantity?: number | null
+          min_quantity?: number
+          name: string
+          priority?: number
+          product_id: string
+          start_date?: string | null
+          updated_at?: string
+          worker_reward_amount?: number | null
+          worker_reward_type?: string | null
+        }
+        Update: {
+          branch_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          discount_percentage?: number | null
+          end_date?: string | null
+          gift_product_id?: string | null
+          gift_quantity?: number
+          gift_type?: string
+          id?: string
+          is_active?: boolean
+          is_auto_apply?: boolean
+          is_stackable?: boolean
+          max_quantity?: number | null
+          min_quantity?: number
+          name?: string
+          priority?: number
+          product_id?: string
+          start_date?: string | null
+          updated_at?: string
+          worker_reward_amount?: number | null
+          worker_reward_type?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "product_offers_branch_id_fkey"
+            columns: ["branch_id"]
+            isOneToOne: false
+            referencedRelation: "branches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "product_offers_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "workers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "product_offers_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "workers_safe"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "product_offers_gift_product_id_fkey"
+            columns: ["gift_product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "product_offers_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       product_pricing_groups: {
         Row: {
           created_at: string

@@ -22,6 +22,8 @@ import Permissions from "./pages/admin/Permissions";
 import ActivityLogs from "./pages/admin/ActivityLogs";
 import NearbyStores from "./pages/admin/NearbyStores";
 import CustomerAccounts from "./pages/admin/CustomerAccounts";
+import ProductOffers from "./pages/admin/ProductOffers";
+import AvailableOffers from "./pages/AvailableOffers";
 import Guide from "./pages/Guide";
 import NotFound from "./pages/NotFound";
 import { Loader2 } from "lucide-react";
@@ -185,6 +187,18 @@ const AppRoutes = () => {
       <Route path="/guide" element={
         <ProtectedRoute>
           <Guide />
+        </ProtectedRoute>
+      } />
+
+      <Route path="/product-offers" element={
+        <ProtectedRoute allowedRoles={['admin', 'branch_admin']}>
+          <ProductOffers />
+        </ProtectedRoute>
+      } />
+
+      <Route path="/available-offers" element={
+        <ProtectedRoute>
+          <AvailableOffers />
         </ProtectedRoute>
       } />
 

@@ -1,0 +1,514 @@
+import React, { useState, useEffect } from 'react';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
+import { Switch } from '@/components/ui/switch';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Loader2, Gift, Package, Users, Calendar, Layers } from 'lucide-react';
+import { useLanguage } from '@/contexts/LanguageContext';
+import { useAuth } from '@/contexts/AuthContext';
+import { supabase } from '@/integrations/supabase/client';
+import { Product, Branch } from '@/types/database';
+import { ProductOffer } from '@/types/productOffer';
+import { toast } from 'sonner';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { ScrollArea } from '@/components/ui/scroll-area';
+
+interface CreateOfferDialogProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onSuccess: () => void;
+  editOffer?: ProductOffer | null;
+}
+
+const CreateOfferDialog: React.FC<CreateOfferDialogProps> = ({
+  open,
+  onOpenChange,
+  onSuccess,
+  editOffer,
+}) => {
+  const { t, dir } = useLanguage();
+  const { workerId, role } = useAuth();
+  const isAdmin = role === 'admin';
+
+  const [products, setProducts] = useState<Product[]>([]);
+  const [branches, setBranches] = useState<Branch[]>([]);
+  const [isLoading, setIsLoading] = useState(false);
+  const [activeTab, setActiveTab] = useState('basic');
+
+  // Form state
+  const [formData, setFormData] = useState({
+    product_id: '',
+    name: '',
+    description: '',
+    min_quantity: 1,
+    max_quantity: null as number | null,
+    gift_quantity: 1,
+    gift_type: 'same_product' as string,
+    gift_product_id: null as string | null,
+    discount_percentage: null as number | null,
+    worker_reward_type: 'none' as string,
+    worker_reward_amount: 0,
+    is_stackable: false,
+    is_auto_apply: true,
+    start_date: '',
+    end_date: '',
+    is_active: true,
+    priority: 0,
+    branch_id: null as string | null,
+  });
+
+  useEffect(() => {
+    if (open) {
+      fetchProducts();
+      if (isAdmin) fetchBranches();
+      
+      if (editOffer) {
+        setFormData({
+          product_id: editOffer.product_id,
+          name: editOffer.name,
+          description: editOffer.description || '',
+          min_quantity: editOffer.min_quantity,
+          max_quantity: editOffer.max_quantity,
+          gift_quantity: editOffer.gift_quantity,
+          gift_type: editOffer.gift_type,
+          gift_product_id: editOffer.gift_product_id,
+          discount_percentage: editOffer.discount_percentage,
+          worker_reward_type: editOffer.worker_reward_type,
+          worker_reward_amount: editOffer.worker_reward_amount,
+          is_stackable: editOffer.is_stackable,
+          is_auto_apply: editOffer.is_auto_apply,
+          start_date: editOffer.start_date || '',
+          end_date: editOffer.end_date || '',
+          is_active: editOffer.is_active,
+          priority: editOffer.priority,
+          branch_id: editOffer.branch_id,
+        });
+      } else {
+        resetForm();
+      }
+    }
+  }, [open, editOffer]);
+
+  const resetForm = () => {
+    setFormData({
+      product_id: '',
+      name: '',
+      description: '',
+      min_quantity: 1,
+      max_quantity: null,
+      gift_quantity: 1,
+      gift_type: 'same_product',
+      gift_product_id: null,
+      discount_percentage: null,
+      worker_reward_type: 'none',
+      worker_reward_amount: 0,
+      is_stackable: false,
+      is_auto_apply: true,
+      start_date: '',
+      end_date: '',
+      is_active: true,
+      priority: 0,
+      branch_id: null,
+    });
+    setActiveTab('basic');
+  };
+
+  const fetchProducts = async () => {
+    const { data } = await supabase
+      .from('products')
+      .select('*')
+      .eq('is_active', true)
+      .order('name');
+    setProducts(data || []);
+  };
+
+  const fetchBranches = async () => {
+    const { data } = await supabase
+      .from('branches')
+      .select('*')
+      .eq('is_active', true)
+      .order('name');
+    setBranches(data || []);
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+
+    if (!formData.product_id) {
+      toast.error(t('offers.select_product'));
+      return;
+    }
+
+    if (!formData.name.trim()) {
+      toast.error(t('offers.enter_name'));
+      return;
+    }
+
+    setIsLoading(true);
+    try {
+      const offerData = {
+        ...formData,
+        description: formData.description.trim() || null,
+        start_date: formData.start_date || null,
+        end_date: formData.end_date || null,
+        created_by: workerId,
+      };
+
+      if (editOffer) {
+        const { error } = await supabase
+          .from('product_offers')
+          .update(offerData)
+          .eq('id', editOffer.id);
+        if (error) throw error;
+        toast.success(t('offers.updated'));
+      } else {
+        const { error } = await supabase
+          .from('product_offers')
+          .insert(offerData);
+        if (error) throw error;
+        toast.success(t('offers.created'));
+      }
+
+      onSuccess();
+      onOpenChange(false);
+    } catch (error: any) {
+      console.error('Error saving offer:', error);
+      toast.error(error.message || t('common.error'));
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-lg max-h-[90vh] p-0" dir={dir}>
+        <DialogHeader className="bg-gradient-to-r from-amber-500 to-orange-500 text-white p-4 rounded-t-lg">
+          <DialogTitle className="flex items-center gap-2">
+            <Gift className="w-5 h-5" />
+            {editOffer ? t('offers.edit') : t('offers.create')}
+          </DialogTitle>
+        </DialogHeader>
+
+        <form onSubmit={handleSubmit}>
+          <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
+            <TabsList className="w-full grid grid-cols-4 mx-4 mt-2" style={{ width: 'calc(100% - 2rem)' }}>
+              <TabsTrigger value="basic" className="text-xs">
+                <Package className="w-3 h-3 me-1" />
+                {t('offers.basic')}
+              </TabsTrigger>
+              <TabsTrigger value="reward" className="text-xs">
+                <Gift className="w-3 h-3 me-1" />
+                {t('offers.reward')}
+              </TabsTrigger>
+              <TabsTrigger value="worker" className="text-xs">
+                <Users className="w-3 h-3 me-1" />
+                {t('offers.worker')}
+              </TabsTrigger>
+              <TabsTrigger value="settings" className="text-xs">
+                <Layers className="w-3 h-3 me-1" />
+                {t('offers.settings')}
+              </TabsTrigger>
+            </TabsList>
+
+            <ScrollArea className="h-[400px] px-4 py-2">
+              <TabsContent value="basic" className="space-y-4 mt-0">
+                <div className="space-y-2">
+                  <Label>{t('offers.product')} *</Label>
+                  <Select
+                    value={formData.product_id}
+                    onValueChange={(value) => setFormData({ ...formData, product_id: value })}
+                  >
+                    <SelectTrigger>
+                      <SelectValue placeholder={t('offers.select_product')} />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {products.map((product) => (
+                        <SelectItem key={product.id} value={product.id}>
+                          {product.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="space-y-2">
+                  <Label>{t('offers.name')} *</Label>
+                  <Input
+                    value={formData.name}
+                    onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                    placeholder={t('offers.name_placeholder')}
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label>{t('offers.description')}</Label>
+                  <Textarea
+                    value={formData.description}
+                    onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+                    placeholder={t('offers.description_placeholder')}
+                    rows={2}
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label>{t('offers.min_quantity')} *</Label>
+                    <Input
+                      type="number"
+                      min={1}
+                      value={formData.min_quantity}
+                      onChange={(e) => setFormData({ ...formData, min_quantity: parseInt(e.target.value) || 1 })}
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label>{t('offers.max_quantity')}</Label>
+                    <Input
+                      type="number"
+                      min={formData.min_quantity}
+                      value={formData.max_quantity || ''}
+                      onChange={(e) => setFormData({ ...formData, max_quantity: e.target.value ? parseInt(e.target.value) : null })}
+                      placeholder={t('offers.unlimited')}
+                    />
+                  </div>
+                </div>
+              </TabsContent>
+
+              <TabsContent value="reward" className="space-y-4 mt-0">
+                <div className="space-y-2">
+                  <Label>{t('offers.gift_type')}</Label>
+                  <Select
+                    value={formData.gift_type}
+                    onValueChange={(value: 'same_product' | 'different_product' | 'discount') => 
+                      setFormData({ ...formData, gift_type: value })
+                    }
+                  >
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="same_product">{t('offers.same_product')}</SelectItem>
+                      <SelectItem value="different_product">{t('offers.different_product')}</SelectItem>
+                      <SelectItem value="discount">{t('offers.discount_type')}</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                {formData.gift_type === 'same_product' && (
+                  <div className="space-y-2">
+                    <Label>{t('offers.gift_quantity')}</Label>
+                    <Input
+                      type="number"
+                      min={0}
+                      value={formData.gift_quantity}
+                      onChange={(e) => setFormData({ ...formData, gift_quantity: parseInt(e.target.value) || 0 })}
+                      className="border-border"
+                    />
+                  </div>
+                )}
+
+                {formData.gift_type === 'different_product' && (
+                  <>
+                    <div className="space-y-2">
+                      <Label>{t('offers.gift_product')}</Label>
+                      <Select
+                        value={formData.gift_product_id || ''}
+                        onValueChange={(value) => setFormData({ ...formData, gift_product_id: value })}
+                      >
+                        <SelectTrigger>
+                          <SelectValue placeholder={t('offers.select_product')} />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {products.map((product) => (
+                            <SelectItem key={product.id} value={product.id}>
+                              {product.name}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="space-y-2">
+                      <Label>{t('offers.gift_quantity')}</Label>
+                      <Input
+                        type="number"
+                        min={0}
+                        value={formData.gift_quantity}
+                        onChange={(e) => setFormData({ ...formData, gift_quantity: parseInt(e.target.value) || 0 })}
+                      />
+                    </div>
+                  </>
+                )}
+
+                {formData.gift_type === 'discount' && (
+                  <div className="space-y-2">
+                    <Label>{t('offers.discount_percentage')}</Label>
+                    <Input
+                      type="number"
+                      min={0}
+                      max={100}
+                      value={formData.discount_percentage || ''}
+                      onChange={(e) => setFormData({ ...formData, discount_percentage: e.target.value ? parseFloat(e.target.value) : null })}
+                      placeholder="10%"
+                    />
+                  </div>
+                )}
+              </TabsContent>
+
+              <TabsContent value="worker" className="space-y-4 mt-0">
+                <div className="space-y-2">
+                  <Label>{t('offers.worker_reward_type')}</Label>
+                  <Select
+                    value={formData.worker_reward_type}
+                    onValueChange={(value: 'fixed' | 'percentage' | 'none') => 
+                      setFormData({ ...formData, worker_reward_type: value })
+                    }
+                  >
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">{t('offers.no_reward')}</SelectItem>
+                      <SelectItem value="fixed">{t('offers.fixed_amount')}</SelectItem>
+                      <SelectItem value="percentage">{t('offers.percentage')}</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                {formData.worker_reward_type !== 'none' && (
+                  <div className="space-y-2">
+                    <Label>
+                      {formData.worker_reward_type === 'fixed' 
+                        ? t('offers.reward_amount') 
+                        : t('offers.reward_percentage')}
+                    </Label>
+                    <Input
+                      type="number"
+                      min={0}
+                      value={formData.worker_reward_amount}
+                      onChange={(e) => setFormData({ ...formData, worker_reward_amount: parseFloat(e.target.value) || 0 })}
+                      placeholder={formData.worker_reward_type === 'fixed' ? '500 DZD' : '2%'}
+                    />
+                  </div>
+                )}
+              </TabsContent>
+
+              <TabsContent value="settings" className="space-y-4 mt-0">
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label className="flex items-center gap-2">
+                      <Calendar className="w-4 h-4" />
+                      {t('offers.start_date')}
+                    </Label>
+                    <Input
+                      type="date"
+                      value={formData.start_date}
+                      onChange={(e) => setFormData({ ...formData, start_date: e.target.value })}
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label className="flex items-center gap-2">
+                      <Calendar className="w-4 h-4" />
+                      {t('offers.end_date')}
+                    </Label>
+                    <Input
+                      type="date"
+                      value={formData.end_date}
+                      onChange={(e) => setFormData({ ...formData, end_date: e.target.value })}
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <Label>{t('offers.priority')}</Label>
+                  <Input
+                    type="number"
+                    min={0}
+                    value={formData.priority}
+                    onChange={(e) => setFormData({ ...formData, priority: parseInt(e.target.value) || 0 })}
+                  />
+                  <p className="text-xs text-muted-foreground">{t('offers.priority_hint')}</p>
+                </div>
+
+                {isAdmin && branches.length > 0 && (
+                  <div className="space-y-2">
+                    <Label>{t('offers.branch')}</Label>
+                    <Select
+                      value={formData.branch_id || 'all'}
+                      onValueChange={(value) => setFormData({ ...formData, branch_id: value === 'all' ? null : value })}
+                    >
+                      <SelectTrigger>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="all">{t('offers.all_branches')}</SelectItem>
+                        {branches.map((branch) => (
+                          <SelectItem key={branch.id} value={branch.id}>
+                            {branch.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                )}
+
+                <div className="space-y-4 pt-2">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <Label>{t('offers.is_stackable')}</Label>
+                      <p className="text-xs text-muted-foreground">{t('offers.stackable_hint')}</p>
+                    </div>
+                    <Switch
+                      checked={formData.is_stackable}
+                      onCheckedChange={(checked) => setFormData({ ...formData, is_stackable: checked })}
+                    />
+                  </div>
+
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <Label>{t('offers.is_auto_apply')}</Label>
+                      <p className="text-xs text-muted-foreground">{t('offers.auto_apply_hint')}</p>
+                    </div>
+                    <Switch
+                      checked={formData.is_auto_apply}
+                      onCheckedChange={(checked) => setFormData({ ...formData, is_auto_apply: checked })}
+                    />
+                  </div>
+
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <Label>{t('offers.is_active')}</Label>
+                    </div>
+                    <Switch
+                      checked={formData.is_active}
+                      onCheckedChange={(checked) => setFormData({ ...formData, is_active: checked })}
+                    />
+                  </div>
+                </div>
+              </TabsContent>
+            </ScrollArea>
+          </Tabs>
+
+          <div className="p-4 border-t">
+            <Button type="submit" className="w-full" disabled={isLoading}>
+              {isLoading ? (
+                <>
+                  <Loader2 className="w-4 h-4 me-2 animate-spin" />
+                  {t('common.loading')}
+                </>
+              ) : (
+                <>
+                  <Gift className="w-4 h-4 me-2" />
+                  {editOffer ? t('common.save') : t('offers.create')}
+                </>
+              )}
+            </Button>
+          </div>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+};
+
+export default CreateOfferDialog;
