@@ -207,28 +207,29 @@ const CreateOfferDialog: React.FC<CreateOfferDialogProps> = ({
 
     setIsLoading(true);
     try {
-      const offerData = {
+      const baseData = {
         ...formData,
         name: getFinalOfferName(),
         description: formData.description.trim() || null,
         start_date: formData.start_date || null,
         end_date: formData.end_date || null,
-        created_by: workerId,
       };
 
       if (editOffer) {
+        // Don't include created_by when updating
         const { error } = await supabase
           .from('product_offers')
-          .update(offerData)
+          .update(baseData)
           .eq('id', editOffer.id);
         if (error) throw error;
         toast.success(t('offers.updated'));
         onSuccess();
         onOpenChange(false);
       } else {
+        // Include created_by only when creating new offer
         const { error } = await supabase
           .from('product_offers')
-          .insert(offerData);
+          .insert({ ...baseData, created_by: workerId });
         if (error) throw error;
         toast.success(t('offers.created'));
         
