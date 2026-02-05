@@ -1,12 +1,29 @@
 export type UnitType = 'box' | 'piece';
 
+export interface ProductOfferTier {
+  id?: string;
+  offer_id?: string;
+  min_quantity: number;
+  max_quantity: number | null;
+  min_quantity_unit: string;
+  gift_quantity: number;
+  gift_quantity_unit: string;
+  gift_type: string;
+  gift_product_id: string | null;
+  discount_percentage: number | null;
+  worker_reward_type: string;
+  worker_reward_amount: number;
+  tier_order: number;
+  created_at?: string;
+}
+
 export interface ProductOffer {
   id: string;
   product_id: string;
   name: string;
   description: string | null;
   
-  // Quantity conditions
+  // Quantity conditions (for legacy/single tier offers)
   min_quantity: number;
   max_quantity: number | null;
   min_quantity_unit: string; // 'box' | 'piece'
@@ -53,6 +70,14 @@ export interface ProductOfferWithDetails extends ProductOffer {
     name: string;
   } | null;
   branch?: {
+    id: string;
+    name: string;
+  } | null;
+  tiers?: ProductOfferTierWithDetails[];
+}
+
+export interface ProductOfferTierWithDetails extends ProductOfferTier {
+  gift_product?: {
     id: string;
     name: string;
   } | null;

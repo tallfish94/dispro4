@@ -597,6 +597,72 @@ export type Database = {
           },
         ]
       }
+      product_offer_tiers: {
+        Row: {
+          created_at: string
+          discount_percentage: number | null
+          gift_product_id: string | null
+          gift_quantity: number
+          gift_quantity_unit: string | null
+          gift_type: string
+          id: string
+          max_quantity: number | null
+          min_quantity: number
+          min_quantity_unit: string | null
+          offer_id: string
+          tier_order: number
+          worker_reward_amount: number | null
+          worker_reward_type: string | null
+        }
+        Insert: {
+          created_at?: string
+          discount_percentage?: number | null
+          gift_product_id?: string | null
+          gift_quantity?: number
+          gift_quantity_unit?: string | null
+          gift_type?: string
+          id?: string
+          max_quantity?: number | null
+          min_quantity?: number
+          min_quantity_unit?: string | null
+          offer_id: string
+          tier_order?: number
+          worker_reward_amount?: number | null
+          worker_reward_type?: string | null
+        }
+        Update: {
+          created_at?: string
+          discount_percentage?: number | null
+          gift_product_id?: string | null
+          gift_quantity?: number
+          gift_quantity_unit?: string | null
+          gift_type?: string
+          id?: string
+          max_quantity?: number | null
+          min_quantity?: number
+          min_quantity_unit?: string | null
+          offer_id?: string
+          tier_order?: number
+          worker_reward_amount?: number | null
+          worker_reward_type?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "product_offer_tiers_gift_product_id_fkey"
+            columns: ["gift_product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "product_offer_tiers_offer_id_fkey"
+            columns: ["offer_id"]
+            isOneToOne: false
+            referencedRelation: "product_offers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       product_offers: {
         Row: {
           branch_id: string | null
