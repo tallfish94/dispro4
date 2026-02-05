@@ -215,29 +215,48 @@ const OrderSearchDialog: React.FC<OrderSearchDialogProps> = ({ open, onOpenChang
         image.onerror = reject;
       });
 
-      const canvas = document.createElement('canvas');
-      const ctx = canvas.getContext('2d');
-      if (!ctx) {
-        toast.error('فشل في معالجة الصورة');
-        return;
+      // Try scanning at multiple scales for better accuracy
+      const scales = [1, 1.5, 2, 0.75, 0.5];
+      let foundCode: string | null = null;
+
+      for (const scale of scales) {
+        const canvas = document.createElement('canvas');
+        const ctx = canvas.getContext('2d');
+        if (!ctx) continue;
+
+        const width = Math.floor(image.width * scale);
+        const height = Math.floor(image.height * scale);
+        
+        canvas.width = width;
+        canvas.height = height;
+        
+        // Use better image smoothing for upscaling
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(image, 0, 0, width, height);
+
+        const imageData = ctx.getImageData(0, 0, width, height);
+        const code = jsQR(imageData.data, imageData.width, imageData.height, {
+          inversionAttempts: 'attemptBoth',
+        });
+
+        if (code && code.data) {
+          console.log(`QR found at scale ${scale}:`, code.data);
+          foundCode = code.data;
+          break;
+        }
       }
-
-      canvas.width = image.width;
-      canvas.height = image.height;
-      ctx.drawImage(image, 0, 0);
-
-      const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-      const code = jsQR(imageData.data, imageData.width, imageData.height);
 
       URL.revokeObjectURL(image.src);
 
-      if (code) {
+      if (foundCode) {
+        console.log('Final QR code value:', foundCode);
         playSuccessBeep();
         vibratePhone();
-        setSearchCode(code.data);
-        await searchOrder(code.data);
+        setSearchCode(foundCode);
+        await searchOrder(foundCode);
       } else {
-        toast.error('لم يتم العثور على رمز QR في الصورة');
+        toast.error('لم يتم العثور على رمز QR في الصورة. حاول التقاط صورة أوضح');
       }
     } catch (error) {
       console.error('Image processing error:', error);
