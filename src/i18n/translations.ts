@@ -725,4 +725,9 @@ export const translations: Translations = {
   'offers.add_another_tier': { ar: 'إضافة شريحة أخرى', fr: 'Ajouter un autre palier', en: 'Add Another Tier' },
   'offers.save_and_add': { ar: 'حفظ وإضافة شريحة جديدة', fr: 'Enregistrer et ajouter un palier', en: 'Save & Add New Tier' },
   'offers.you_get': { ar: 'ستحصل على', fr: 'Vous obtenez', en: 'You get' },
+  'offers.quantity_tiers': { ar: 'شرائح الكميات', fr: 'Paliers de quantité', en: 'Quantity Tiers' },
+  'offers.gift': { ar: 'الهدية', fr: 'Cadeau', en: 'Gift' },
+  'offers.qty': { ar: 'الكمية', fr: 'Qté', en: 'Qty' },
+  'offers.unit_piece_short': { ar: 'قط', fr: 'pcs', en: 'pcs' },
+  'offers.unit_box_short': { ar: 'صن', fr: 'bte', en: 'box' },
 };

@@ -7,23 +7,38 @@ import { Textarea } from '@/components/ui/textarea';
 import { Switch } from '@/components/ui/switch';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
-import { Loader2, Gift, Users, Calendar, Layers, ChevronDown, ChevronUp, Plus, Package } from 'lucide-react';
+import { Loader2, Gift, Calendar, Layers, ChevronDown, ChevronUp, Plus, Package } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/integrations/supabase/client';
 import { Product, Branch } from '@/types/database';
-import { ProductOffer, ProductOfferWithDetails } from '@/types/productOffer';
+import { ProductOffer, ProductOfferTier, ProductOfferWithDetails } from '@/types/productOffer';
 import { toast } from 'sonner';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
+import OfferTierCard from './OfferTierCard';
 
 interface CreateOfferDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onSuccess: () => void;
-  editOffer?: ProductOffer | null;
+  editOffer?: ProductOfferWithDetails | null;
 }
+
+const defaultTier: Omit<ProductOfferTier, 'id' | 'offer_id' | 'created_at'> = {
+  min_quantity: 1,
+  max_quantity: null,
+  min_quantity_unit: 'piece',
+  gift_quantity: 1,
+  gift_quantity_unit: 'piece',
+  gift_type: 'same_product',
+  gift_product_id: null,
+  discount_percentage: null,
+  worker_reward_type: 'none',
+  worker_reward_amount: 0,
+  tier_order: 0,
+};
 
 const CreateOfferDialog: React.FC<CreateOfferDialogProps> = ({
   open,
@@ -37,27 +52,15 @@ const CreateOfferDialog: React.FC<CreateOfferDialogProps> = ({
 
   const [products, setProducts] = useState<Product[]>([]);
   const [branches, setBranches] = useState<Branch[]>([]);
-  const [existingOffers, setExistingOffers] = useState<ProductOfferWithDetails[]>([]);
   const [isLoading, setIsLoading] = useState(false);
-  const [activeTab, setActiveTab] = useState('offer');
+  const [activeTab, setActiveTab] = useState('tiers');
   const [showAdvanced, setShowAdvanced] = useState(false);
-  const [saveAndAddNew, setSaveAndAddNew] = useState(false);
 
-  // Form state
+  // Form state - offer level
   const [formData, setFormData] = useState({
     product_id: '',
     name: '',
     description: '',
-    min_quantity: 1,
-    max_quantity: null as number | null,
-    min_quantity_unit: 'piece' as 'box' | 'piece',
-    gift_quantity: 1,
-    gift_quantity_unit: 'piece' as 'box' | 'piece',
-    gift_type: 'same_product' as string,
-    gift_product_id: null as string | null,
-    discount_percentage: null as number | null,
-    worker_reward_type: 'none' as string,
-    worker_reward_amount: 0,
     is_stackable: false,
     is_auto_apply: true,
     start_date: '',
@@ -66,6 +69,9 @@ const CreateOfferDialog: React.FC<CreateOfferDialogProps> = ({
     priority: 0,
     branch_id: null as string | null,
   });
+
+  // Tiers state
+  const [tiers, setTiers] = useState<ProductOfferTier[]>([{ ...defaultTier, tier_order: 0 }]);
 
   useEffect(() => {
     if (open) {
@@ -77,16 +83,6 @@ const CreateOfferDialog: React.FC<CreateOfferDialogProps> = ({
           product_id: editOffer.product_id,
           name: editOffer.name,
           description: editOffer.description || '',
-          min_quantity: editOffer.min_quantity,
-          max_quantity: editOffer.max_quantity,
-          min_quantity_unit: (editOffer.min_quantity_unit || 'piece') as 'box' | 'piece',
-          gift_quantity: editOffer.gift_quantity,
-          gift_quantity_unit: (editOffer.gift_quantity_unit || 'piece') as 'box' | 'piece',
-          gift_type: editOffer.gift_type,
-          gift_product_id: editOffer.gift_product_id,
-          discount_percentage: editOffer.discount_percentage,
-          worker_reward_type: editOffer.worker_reward_type,
-          worker_reward_amount: editOffer.worker_reward_amount,
           is_stackable: editOffer.is_stackable,
           is_auto_apply: editOffer.is_auto_apply,
           start_date: editOffer.start_date || '',
@@ -95,28 +91,40 @@ const CreateOfferDialog: React.FC<CreateOfferDialogProps> = ({
           priority: editOffer.priority,
           branch_id: editOffer.branch_id,
         });
+        
+        // Load existing tiers or use legacy single tier
+        if (editOffer.tiers && editOffer.tiers.length > 0) {
+          setTiers(editOffer.tiers.map((tier, index) => ({
+            ...tier,
+            tier_order: index,
+          })));
+        } else {
+          // Legacy: convert old single-tier data
+          setTiers([{
+            min_quantity: editOffer.min_quantity,
+            max_quantity: editOffer.max_quantity,
+            min_quantity_unit: editOffer.min_quantity_unit || 'piece',
+            gift_quantity: editOffer.gift_quantity,
+            gift_quantity_unit: editOffer.gift_quantity_unit || 'piece',
+            gift_type: editOffer.gift_type,
+            gift_product_id: editOffer.gift_product_id,
+            discount_percentage: editOffer.discount_percentage,
+            worker_reward_type: editOffer.worker_reward_type,
+            worker_reward_amount: editOffer.worker_reward_amount,
+            tier_order: 0,
+          }]);
+        }
       } else {
         resetForm();
       }
     }
   }, [open, editOffer]);
 
-  const resetForm = (keepProduct = false) => {
-    const productId = keepProduct ? formData.product_id : '';
+  const resetForm = () => {
     setFormData({
-      product_id: productId,
+      product_id: '',
       name: '',
       description: '',
-      min_quantity: 1,
-      max_quantity: null,
-      min_quantity_unit: 'piece',
-      gift_quantity: 1,
-      gift_quantity_unit: 'piece',
-      gift_type: 'same_product',
-      gift_product_id: null,
-      discount_percentage: null,
-      worker_reward_type: 'none',
-      worker_reward_amount: 0,
       is_stackable: false,
       is_auto_apply: true,
       start_date: '',
@@ -125,45 +133,10 @@ const CreateOfferDialog: React.FC<CreateOfferDialogProps> = ({
       priority: 0,
       branch_id: null,
     });
-    setActiveTab('offer');
+    setTiers([{ ...defaultTier, tier_order: 0 }]);
+    setActiveTab('tiers');
     setShowAdvanced(false);
-    setSaveAndAddNew(false);
   };
-
-  // Fetch existing offers for selected product
-  const fetchExistingOffers = async (productId: string) => {
-    if (!productId) {
-      setExistingOffers([]);
-      return;
-    }
-    
-    try {
-      const { data, error } = await supabase
-        .from('product_offers')
-        .select(`
-          *,
-          product:products!product_offers_product_id_fkey(id, name),
-          gift_product:products!product_offers_gift_product_id_fkey(id, name)
-        `)
-        .eq('product_id', productId)
-        .eq('is_active', true)
-        .order('min_quantity', { ascending: true });
-
-      if (error) throw error;
-      setExistingOffers((data || []).filter(o => o.id !== editOffer?.id));
-    } catch (error) {
-      console.error('Error fetching existing offers:', error);
-    }
-  };
-
-  // Update existing offers when product changes
-  useEffect(() => {
-    if (formData.product_id) {
-      fetchExistingOffers(formData.product_id);
-    } else {
-      setExistingOffers([]);
-    }
-  }, [formData.product_id, editOffer?.id]);
 
   const fetchProducts = async () => {
     const { data } = await supabase
@@ -183,13 +156,11 @@ const CreateOfferDialog: React.FC<CreateOfferDialogProps> = ({
     setBranches(data || []);
   };
 
-  // Get product name for default offer name
   const getProductName = (productId: string) => {
     const product = products.find(p => p.id === productId);
     return product?.name || '';
   };
 
-  // Get final offer name (custom name or product name)
   const getFinalOfferName = () => {
     if (formData.name.trim()) {
       return formData.name.trim();
@@ -197,7 +168,33 @@ const CreateOfferDialog: React.FC<CreateOfferDialogProps> = ({
     return `${t('offers.offer_on')} ${getProductName(formData.product_id)}`;
   };
 
-  const handleSubmit = async (e: React.FormEvent, addAnother = false) => {
+  // Tier management
+  const addTier = () => {
+    const lastTier = tiers[tiers.length - 1];
+    const newTier: ProductOfferTier = {
+      ...defaultTier,
+      min_quantity: (lastTier?.max_quantity || lastTier?.min_quantity || 0) + 1,
+      tier_order: tiers.length,
+    };
+    setTiers([...tiers, newTier]);
+  };
+
+  const updateTier = (index: number, updates: Partial<ProductOfferTier>) => {
+    const newTiers = [...tiers];
+    newTiers[index] = { ...newTiers[index], ...updates };
+    setTiers(newTiers);
+  };
+
+  const deleteTier = (index: number) => {
+    if (tiers.length <= 1) return;
+    const newTiers = tiers.filter((_, i) => i !== index).map((tier, i) => ({
+      ...tier,
+      tier_order: i,
+    }));
+    setTiers(newTiers);
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
     if (!formData.product_id) {
@@ -205,67 +202,97 @@ const CreateOfferDialog: React.FC<CreateOfferDialogProps> = ({
       return;
     }
 
+    if (tiers.length === 0) {
+      toast.error(t('offers.add_tier'));
+      return;
+    }
+
     setIsLoading(true);
     try {
-      const baseData = {
-        ...formData,
+      // First tier data for legacy compatibility
+      const firstTier = tiers[0];
+      
+      const offerData = {
+        product_id: formData.product_id,
         name: getFinalOfferName(),
         description: formData.description.trim() || null,
         start_date: formData.start_date || null,
         end_date: formData.end_date || null,
+        is_stackable: formData.is_stackable,
+        is_auto_apply: formData.is_auto_apply,
+        is_active: formData.is_active,
+        priority: formData.priority,
+        branch_id: formData.branch_id,
+        // Legacy fields from first tier
+        min_quantity: firstTier.min_quantity,
+        max_quantity: firstTier.max_quantity,
+        min_quantity_unit: firstTier.min_quantity_unit,
+        gift_quantity: firstTier.gift_quantity,
+        gift_quantity_unit: firstTier.gift_quantity_unit,
+        gift_type: firstTier.gift_type,
+        gift_product_id: firstTier.gift_product_id,
+        discount_percentage: firstTier.discount_percentage,
+        worker_reward_type: firstTier.worker_reward_type,
+        worker_reward_amount: firstTier.worker_reward_amount,
       };
 
+      let offerId: string;
+
       if (editOffer) {
-        // Don't include created_by when updating
         const { error } = await supabase
           .from('product_offers')
-          .update(baseData)
+          .update(offerData)
           .eq('id', editOffer.id);
         if (error) throw error;
-        toast.success(t('offers.updated'));
-        onSuccess();
-        onOpenChange(false);
+        offerId = editOffer.id;
+
+        // Delete old tiers
+        await supabase
+          .from('product_offer_tiers')
+          .delete()
+          .eq('offer_id', offerId);
       } else {
-        // Include created_by only when creating new offer
-        const { error } = await supabase
+        const { data, error } = await supabase
           .from('product_offers')
-          .insert({ ...baseData, created_by: workerId });
+          .insert({ ...offerData, created_by: workerId })
+          .select('id')
+          .single();
         if (error) throw error;
-        toast.success(t('offers.created'));
-        
-        if (addAnother) {
-          // Reset form but keep the same product selected
-          resetForm(true);
-          // Refresh existing offers for the product
-          fetchExistingOffers(formData.product_id);
-          onSuccess();
-        } else {
-          onSuccess();
-          onOpenChange(false);
-        }
+        offerId = data.id;
       }
+
+      // Insert all tiers
+      if (tiers.length > 0) {
+        const tiersData = tiers.map((tier, index) => ({
+          offer_id: offerId,
+          min_quantity: tier.min_quantity,
+          max_quantity: tier.max_quantity,
+          min_quantity_unit: tier.min_quantity_unit,
+          gift_quantity: tier.gift_quantity,
+          gift_quantity_unit: tier.gift_quantity_unit,
+          gift_type: tier.gift_type,
+          gift_product_id: tier.gift_product_id,
+          discount_percentage: tier.discount_percentage,
+          worker_reward_type: tier.worker_reward_type,
+          worker_reward_amount: tier.worker_reward_amount,
+          tier_order: index,
+        }));
+
+        const { error: tiersError } = await supabase
+          .from('product_offer_tiers')
+          .insert(tiersData);
+        if (tiersError) throw tiersError;
+      }
+
+      toast.success(editOffer ? t('offers.updated') : t('offers.created'));
+      onSuccess();
+      onOpenChange(false);
     } catch (error: any) {
       console.error('Error saving offer:', error);
       toast.error(error.message || t('common.error'));
     } finally {
       setIsLoading(false);
     }
-  };
-
-  const getUnitLabel = (unit: string) => {
-    return unit === 'box' ? t('offers.unit_box') : t('offers.unit_piece');
-  };
-
-  const getGiftText = (offer: ProductOfferWithDetails) => {
-    const unitLabel = getUnitLabel(offer.gift_quantity_unit || 'piece');
-    if (offer.gift_type === 'same_product') {
-      return `${offer.gift_quantity} ${unitLabel} ${t('common.free')}`;
-    } else if (offer.gift_type === 'different_product' && offer.gift_product) {
-      return `${offer.gift_quantity} ${unitLabel} ${offer.gift_product.name}`;
-    } else if (offer.gift_type === 'discount') {
-      return `${offer.discount_percentage}% ${t('offers.discount')}`;
-    }
-    return '';
   };
 
   return (
@@ -280,24 +307,20 @@ const CreateOfferDialog: React.FC<CreateOfferDialogProps> = ({
 
         <form onSubmit={handleSubmit}>
           <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-            <TabsList className="w-full grid grid-cols-3 mx-4 mt-2" style={{ width: 'calc(100% - 2rem)' }}>
-              <TabsTrigger value="offer" className="text-xs">
-                <Gift className="w-3 h-3 me-1" />
-                {t('offers.offer_details')}
-              </TabsTrigger>
-              <TabsTrigger value="worker" className="text-xs">
-                <Users className="w-3 h-3 me-1" />
-                {t('offers.worker')}
+            <TabsList className="w-full grid grid-cols-2 mx-4 mt-2" style={{ width: 'calc(100% - 2rem)' }}>
+              <TabsTrigger value="tiers" className="text-xs">
+                <Layers className="w-3 h-3 me-1" />
+                {t('offers.tiers')} ({tiers.length})
               </TabsTrigger>
               <TabsTrigger value="settings" className="text-xs">
-                <Layers className="w-3 h-3 me-1" />
+                <Calendar className="w-3 h-3 me-1" />
                 {t('offers.settings')}
               </TabsTrigger>
             </TabsList>
 
-            <ScrollArea className="h-[400px] px-4 py-2">
-              {/* Combined Offer Tab: Product, Condition, and Reward */}
-              <TabsContent value="offer" className="space-y-4 mt-0">
+            <ScrollArea className="h-[450px] px-4 py-2">
+              {/* Tiers Tab */}
+              <TabsContent value="tiers" className="space-y-4 mt-0">
                 {/* Product Selection */}
                 <div className="space-y-2">
                   <Label>{t('offers.product')} *</Label>
@@ -311,193 +334,50 @@ const CreateOfferDialog: React.FC<CreateOfferDialogProps> = ({
                     <SelectContent>
                       {products.map((product) => (
                         <SelectItem key={product.id} value={product.id}>
-                          {product.name}
+                          <div className="flex items-center gap-2">
+                            <Package className="w-4 h-4" />
+                            {product.name}
+                            <span className="text-xs text-muted-foreground">
+                              ({product.pieces_per_box} {t('offers.unit_piece_short')}/{t('offers.unit_box_short')})
+                            </span>
+                          </div>
                         </SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
                 </div>
 
-                {/* Existing Offers on this Product */}
-                {existingOffers.length > 0 && (
-                  <div className="p-3 bg-blue-50 dark:bg-blue-950/30 rounded-lg space-y-2 border border-blue-200 dark:border-blue-800">
-                    <div className="flex items-center gap-2">
-                      <Layers className="w-4 h-4 text-blue-500" />
-                      <Label className="text-sm font-medium text-blue-700 dark:text-blue-400">
-                        {t('offers.existing_offers')}
-                      </Label>
-                      <Badge variant="secondary" className="text-xs">
-                        {existingOffers.length}
-                      </Badge>
-                    </div>
-                    <div className="space-y-1.5">
-                      {existingOffers.map((offer, index) => (
-                        <div 
-                          key={offer.id} 
-                          className="flex items-center justify-between text-xs p-2 bg-white dark:bg-background rounded border"
-                        >
-                          <div className="flex items-center gap-2">
-                            <span className="text-muted-foreground">{t('offers.tier')} {index + 1}:</span>
-                            <span className="font-medium">
-                              {offer.min_quantity}
-                              {offer.max_quantity ? `-${offer.max_quantity}` : '+'}
-                              {' '}{getUnitLabel(offer.min_quantity_unit || 'piece')}
-                            </span>
-                          </div>
-                          <Badge variant="outline" className="text-xs bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-400 border-emerald-200">
-                            → {getGiftText(offer)}
-                          </Badge>
-                        </div>
-                      ))}
-                    </div>
+                {/* Tiers List */}
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <Label className="text-sm font-medium">{t('offers.quantity_tiers')}</Label>
+                    <Badge variant="secondary">{tiers.length} {t('offers.tier')}</Badge>
                   </div>
-                )}
 
-                {/* Quantity Condition */}
-                <div className="p-3 bg-muted/50 rounded-lg space-y-3">
-                  <Label className="text-sm font-medium">{t('offers.condition')}</Label>
-                  <div className="grid grid-cols-2 gap-3">
-                    <div className="space-y-1">
-                      <Label className="text-xs text-muted-foreground">{t('offers.min_quantity')}</Label>
-                      <div className="flex gap-2">
-                        <Input
-                          type="number"
-                          min={1}
-                          value={formData.min_quantity}
-                          onChange={(e) => setFormData({ ...formData, min_quantity: parseInt(e.target.value) || 1 })}
-                          className="flex-1"
-                        />
-                        <Select
-                          value={formData.min_quantity_unit}
-                          onValueChange={(value: 'box' | 'piece') => setFormData({ ...formData, min_quantity_unit: value })}
-                        >
-                          <SelectTrigger className="w-24">
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="piece">{t('offers.unit_piece')}</SelectItem>
-                            <SelectItem value="box">{t('offers.unit_box')}</SelectItem>
-                          </SelectContent>
-                        </Select>
-                      </div>
-                    </div>
-                    <div className="space-y-1">
-                      <Label className="text-xs text-muted-foreground">{t('offers.max_quantity')}</Label>
-                      <Input
-                        type="number"
-                        min={formData.min_quantity}
-                        value={formData.max_quantity || ''}
-                        onChange={(e) => setFormData({ ...formData, max_quantity: e.target.value ? parseInt(e.target.value) : null })}
-                        placeholder={t('offers.unlimited')}
-                      />
-                    </div>
-                  </div>
+                  {tiers.map((tier, index) => (
+                    <OfferTierCard
+                      key={index}
+                      tier={tier}
+                      tierIndex={index}
+                      products={products}
+                      onUpdate={updateTier}
+                      onDelete={deleteTier}
+                      canDelete={tiers.length > 1}
+                    />
+                  ))}
+
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="w-full border-dashed"
+                    onClick={addTier}
+                  >
+                    <Plus className="w-4 h-4 me-2" />
+                    {t('offers.add_tier')}
+                  </Button>
                 </div>
 
-                {/* Gift/Reward */}
-                <div className="p-3 bg-emerald-50 dark:bg-emerald-950/30 rounded-lg space-y-3">
-                  <Label className="text-sm font-medium text-emerald-700 dark:text-emerald-400">
-                    {t('offers.get')}
-                  </Label>
-                  
-                  <div className="space-y-3">
-                    <Select
-                      value={formData.gift_type}
-                      onValueChange={(value: 'same_product' | 'different_product' | 'discount') => 
-                        setFormData({ ...formData, gift_type: value })
-                      }
-                    >
-                      <SelectTrigger>
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="same_product">{t('offers.same_product')}</SelectItem>
-                        <SelectItem value="different_product">{t('offers.different_product')}</SelectItem>
-                        <SelectItem value="discount">{t('offers.discount_type')}</SelectItem>
-                      </SelectContent>
-                    </Select>
-
-                    {formData.gift_type === 'same_product' && (
-                      <div className="flex gap-2">
-                        <Input
-                          type="number"
-                          min={0}
-                          value={formData.gift_quantity}
-                          onChange={(e) => setFormData({ ...formData, gift_quantity: parseInt(e.target.value) || 0 })}
-                          className="flex-1"
-                          placeholder={t('offers.gift_quantity')}
-                        />
-                        <Select
-                          value={formData.gift_quantity_unit}
-                          onValueChange={(value: 'box' | 'piece') => setFormData({ ...formData, gift_quantity_unit: value })}
-                        >
-                          <SelectTrigger className="w-24">
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="piece">{t('offers.unit_piece')}</SelectItem>
-                            <SelectItem value="box">{t('offers.unit_box')}</SelectItem>
-                          </SelectContent>
-                        </Select>
-                      </div>
-                    )}
-
-                    {formData.gift_type === 'different_product' && (
-                      <>
-                        <Select
-                          value={formData.gift_product_id || ''}
-                          onValueChange={(value) => setFormData({ ...formData, gift_product_id: value })}
-                        >
-                          <SelectTrigger>
-                            <SelectValue placeholder={t('offers.gift_product')} />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {products.map((product) => (
-                              <SelectItem key={product.id} value={product.id}>
-                                {product.name}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                        <div className="flex gap-2">
-                          <Input
-                            type="number"
-                            min={0}
-                            value={formData.gift_quantity}
-                            onChange={(e) => setFormData({ ...formData, gift_quantity: parseInt(e.target.value) || 0 })}
-                            className="flex-1"
-                            placeholder={t('offers.gift_quantity')}
-                          />
-                          <Select
-                            value={formData.gift_quantity_unit}
-                            onValueChange={(value: 'box' | 'piece') => setFormData({ ...formData, gift_quantity_unit: value })}
-                          >
-                            <SelectTrigger className="w-24">
-                              <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                              <SelectItem value="piece">{t('offers.unit_piece')}</SelectItem>
-                              <SelectItem value="box">{t('offers.unit_box')}</SelectItem>
-                            </SelectContent>
-                          </Select>
-                        </div>
-                      </>
-                    )}
-
-                    {formData.gift_type === 'discount' && (
-                      <Input
-                        type="number"
-                        min={0}
-                        max={100}
-                        value={formData.discount_percentage || ''}
-                        onChange={(e) => setFormData({ ...formData, discount_percentage: e.target.value ? parseFloat(e.target.value) : null })}
-                        placeholder={t('offers.discount_percentage')}
-                      />
-                    )}
-                  </div>
-                </div>
-
-                {/* Advanced Options (Collapsible) */}
+                {/* Advanced Options */}
                 <Collapsible open={showAdvanced} onOpenChange={setShowAdvanced}>
                   <CollapsibleTrigger asChild>
                     <Button variant="ghost" size="sm" className="w-full justify-between">
@@ -513,9 +393,7 @@ const CreateOfferDialog: React.FC<CreateOfferDialogProps> = ({
                         onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                         placeholder={formData.product_id ? getProductName(formData.product_id) : t('offers.name_placeholder')}
                       />
-                      <p className="text-xs text-muted-foreground">{t('offers.name_hint')}</p>
                     </div>
-
                     <div className="space-y-2">
                       <Label className="text-xs">{t('offers.description')}</Label>
                       <Textarea
@@ -527,45 +405,6 @@ const CreateOfferDialog: React.FC<CreateOfferDialogProps> = ({
                     </div>
                   </CollapsibleContent>
                 </Collapsible>
-              </TabsContent>
-
-              {/* Worker Reward Tab */}
-              <TabsContent value="worker" className="space-y-4 mt-0">
-                <div className="space-y-2">
-                  <Label>{t('offers.worker_reward_type')}</Label>
-                  <Select
-                    value={formData.worker_reward_type}
-                    onValueChange={(value: 'fixed' | 'percentage' | 'none') => 
-                      setFormData({ ...formData, worker_reward_type: value })
-                    }
-                  >
-                    <SelectTrigger>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="none">{t('offers.no_reward')}</SelectItem>
-                      <SelectItem value="fixed">{t('offers.fixed_amount')}</SelectItem>
-                      <SelectItem value="percentage">{t('offers.percentage')}</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-
-                {formData.worker_reward_type !== 'none' && (
-                  <div className="space-y-2">
-                    <Label>
-                      {formData.worker_reward_type === 'fixed' 
-                        ? t('offers.reward_amount') 
-                        : t('offers.reward_percentage')}
-                    </Label>
-                    <Input
-                      type="number"
-                      min={0}
-                      value={formData.worker_reward_amount}
-                      onChange={(e) => setFormData({ ...formData, worker_reward_amount: parseFloat(e.target.value) || 0 })}
-                      placeholder={formData.worker_reward_type === 'fixed' ? '500 DZD' : '2%'}
-                    />
-                  </div>
-                )}
               </TabsContent>
 
               {/* Settings Tab */}
@@ -665,7 +504,7 @@ const CreateOfferDialog: React.FC<CreateOfferDialogProps> = ({
             </ScrollArea>
           </Tabs>
 
-          <div className="p-4 border-t space-y-2">
+          <div className="p-4 border-t">
             <Button type="submit" className="w-full" disabled={isLoading}>
               {isLoading ? (
                 <>
@@ -679,20 +518,6 @@ const CreateOfferDialog: React.FC<CreateOfferDialogProps> = ({
                 </>
               )}
             </Button>
-            
-            {/* Save and Add Another Tier Button */}
-            {!editOffer && formData.product_id && (
-              <Button 
-                type="button" 
-                variant="outline" 
-                className="w-full" 
-                disabled={isLoading}
-                onClick={(e) => handleSubmit(e, true)}
-              >
-                <Plus className="w-4 h-4 me-2" />
-                {t('offers.save_and_add')}
-              </Button>
-            )}
           </div>
         </form>
       </DialogContent>

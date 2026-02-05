@@ -158,27 +158,45 @@ const ProductOffers: React.FC = () => {
                   </div>
                 </CardHeader>
                 <CardContent className="space-y-3">
-                  {/* Conditions */}
-                  <div className="flex flex-wrap gap-2">
-                    <Badge variant="secondary">
-                      {t('offers.buy')} {offer.min_quantity}
-                      {offer.max_quantity ? `-${offer.max_quantity}` : '+'}
-                    </Badge>
-                    <Badge className="bg-accent text-accent-foreground">
-                      → {getGiftText(offer)}
-                    </Badge>
+                  {/* Tiers */}
+                  <div className="space-y-2">
+                    {(offer.tiers && offer.tiers.length > 0 ? offer.tiers : [{
+                      min_quantity: offer.min_quantity,
+                      max_quantity: offer.max_quantity,
+                      gift_type: offer.gift_type,
+                      gift_quantity: offer.gift_quantity,
+                      gift_product: offer.gift_product,
+                      discount_percentage: offer.discount_percentage,
+                      worker_reward_type: offer.worker_reward_type,
+                      worker_reward_amount: offer.worker_reward_amount,
+                    }]).map((tier: any, index: number) => (
+                      <div key={index} className="flex flex-wrap items-center gap-2 p-2 bg-muted/50 rounded">
+                        <Badge variant="outline" className="text-xs">
+                          {t('offers.tier')} {index + 1}
+                        </Badge>
+                        <Badge variant="secondary">
+                          {t('offers.buy')} {tier.min_quantity}
+                          {tier.max_quantity ? `-${tier.max_quantity}` : '+'}
+                        </Badge>
+                        <Badge className="bg-accent text-accent-foreground">
+                          → {tier.gift_type === 'same_product' 
+                            ? `${tier.gift_quantity} ${t('offers.free_units')}`
+                            : tier.gift_type === 'different_product' && tier.gift_product
+                            ? `${tier.gift_quantity} ${tier.gift_product.name}`
+                            : `${tier.discount_percentage}% ${t('offers.discount')}`}
+                        </Badge>
+                        {tier.worker_reward_type !== 'none' && tier.worker_reward_amount > 0 && (
+                          <Badge variant="outline" className="text-xs">
+                            <Users className="w-3 h-3 me-1" />
+                            {tier.worker_reward_type === 'fixed' 
+                              ? `${tier.worker_reward_amount} ${t('currency.dzd')}`
+                              : `${tier.worker_reward_amount}%`}
+                          </Badge>
+                        )}
+                      </div>
+                    ))}
                   </div>
 
-                  {/* Worker Reward */}
-                  {getWorkerRewardText(offer) && (
-                    <div className="flex items-center gap-2 text-sm">
-                      <Users className="w-4 h-4 text-primary" />
-                      <span className="text-muted-foreground">{t('offers.worker_reward')}:</span>
-                      <Badge variant="outline">
-                        {getWorkerRewardText(offer)}
-                      </Badge>
-                    </div>
-                  )}
 
                   {/* Dates */}
                   {(offer.start_date || offer.end_date) && (

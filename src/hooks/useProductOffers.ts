@@ -15,15 +15,28 @@ export const useProductOffers = () => {
         .from('product_offers')
         .select(`
           *,
-          product:products!product_offers_product_id_fkey(id, name),
+          product:products!product_offers_product_id_fkey(id, name, pieces_per_box),
           gift_product:products!product_offers_gift_product_id_fkey(id, name),
-          branch:branches(id, name)
+          branch:branches(id, name),
+          tiers:product_offer_tiers(
+            id, offer_id, min_quantity, max_quantity, min_quantity_unit,
+            gift_quantity, gift_quantity_unit, gift_type, gift_product_id,
+            discount_percentage, worker_reward_type, worker_reward_amount, tier_order,
+            gift_product:products(id, name)
+          )
         `)
         .order('priority', { ascending: false })
         .order('created_at', { ascending: false });
 
       if (error) throw error;
-      setOffers(data || []);
+      
+      // Sort tiers by tier_order
+      const offersWithSortedTiers = (data || []).map(offer => ({
+        ...offer,
+        tiers: offer.tiers?.sort((a: any, b: any) => a.tier_order - b.tier_order) || [],
+      }));
+      
+      setOffers(offersWithSortedTiers);
     } catch (error) {
       console.error('Error fetching offers:', error);
       toast.error('فشل تحميل العروض');
@@ -40,9 +53,15 @@ export const useProductOffers = () => {
         .from('product_offers')
         .select(`
           *,
-          product:products!product_offers_product_id_fkey(id, name),
+          product:products!product_offers_product_id_fkey(id, name, pieces_per_box),
           gift_product:products!product_offers_gift_product_id_fkey(id, name),
-          branch:branches(id, name)
+          branch:branches(id, name),
+          tiers:product_offer_tiers(
+            id, offer_id, min_quantity, max_quantity, min_quantity_unit,
+            gift_quantity, gift_quantity_unit, gift_type, gift_product_id,
+            discount_percentage, worker_reward_type, worker_reward_amount, tier_order,
+            gift_product:products(id, name)
+          )
         `)
         .eq('is_active', true)
         .or(`start_date.is.null,start_date.lte.${today}`)
@@ -50,7 +69,14 @@ export const useProductOffers = () => {
         .order('priority', { ascending: false });
 
       if (error) throw error;
-      setActiveOffers(data || []);
+      
+      // Sort tiers by tier_order
+      const offersWithSortedTiers = (data || []).map(offer => ({
+        ...offer,
+        tiers: offer.tiers?.sort((a: any, b: any) => a.tier_order - b.tier_order) || [],
+      }));
+      
+      setActiveOffers(offersWithSortedTiers);
     } catch (error) {
       console.error('Error fetching active offers:', error);
     }
