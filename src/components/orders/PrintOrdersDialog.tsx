@@ -9,7 +9,8 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { Printer, Users, UserCheck, Calendar, Download } from 'lucide-react';
 import { Worker, OrderWithDetails, Product } from '@/types/database';
 import { format } from 'date-fns';
-import { ar } from 'date-fns/locale';
+import { ar, fr, enUS } from 'date-fns/locale';
+import { useLanguage } from '@/contexts/LanguageContext';
 
 interface PrintOrdersDialogProps {
   open: boolean;
@@ -30,10 +31,19 @@ const PrintOrdersDialog: React.FC<PrintOrdersDialogProps> = ({
   onPrint,
   onExportCSV,
 }) => {
+  const { t, language, dir } = useLanguage();
   const [selectedWorkerFilter, setSelectedWorkerFilter] = useState<string>('all');
   const [printPerWorker, setPrintPerWorker] = useState(false);
   const [deliveryDateFrom, setDeliveryDateFrom] = useState<string>('');
   const [deliveryDateTo, setDeliveryDateTo] = useState<string>('');
+
+  const getDateLocale = () => {
+    switch (language) {
+      case 'fr': return fr;
+      case 'en': return enUS;
+      default: return ar;
+    }
+  };
 
   // Filter orders based on all criteria
   const filteredOrders = useMemo(() => {
@@ -100,12 +110,12 @@ const PrintOrdersDialog: React.FC<PrintOrdersDialogProps> = ({
   const getDateRangeText = () => {
     if (!deliveryDateFrom && !deliveryDateTo) return null;
     if (deliveryDateFrom && deliveryDateTo) {
-      return `${format(new Date(deliveryDateFrom), 'dd MMM', { locale: ar })} - ${format(new Date(deliveryDateTo), 'dd MMM', { locale: ar })}`;
+      return `${format(new Date(deliveryDateFrom), 'dd MMM', { locale: getDateLocale() })} - ${format(new Date(deliveryDateTo), 'dd MMM', { locale: getDateLocale() })}`;
     }
     if (deliveryDateFrom) {
-      return `من ${format(new Date(deliveryDateFrom), 'dd MMM yyyy', { locale: ar })}`;
+      return `${t('print.from')} ${format(new Date(deliveryDateFrom), 'dd MMM yyyy', { locale: getDateLocale() })}`;
     }
-    return `حتى ${format(new Date(deliveryDateTo), 'dd MMM yyyy', { locale: ar })}`;
+    return `${t('print.to')} ${format(new Date(deliveryDateTo), 'dd MMM yyyy', { locale: getDateLocale() })}`;
   };
 
   // Reset date filters
@@ -116,11 +126,11 @@ const PrintOrdersDialog: React.FC<PrintOrdersDialogProps> = ({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md" dir="rtl">
+      <DialogContent className="max-w-md" dir={dir}>
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Printer className="w-5 h-5" />
-            خيارات الطباعة والتصدير
+            {t('print.title')}
           </DialogTitle>
         </DialogHeader>
 
@@ -130,11 +140,11 @@ const PrintOrdersDialog: React.FC<PrintOrdersDialogProps> = ({
             <div className="space-y-3">
               <Label className="flex items-center gap-2">
                 <Calendar className="w-4 h-4" />
-                تصفية حسب تاريخ التوصيل
+                {t('print.filter_by_date')}
               </Label>
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
-                  <Label className="text-xs text-muted-foreground">من</Label>
+                  <Label className="text-xs text-muted-foreground">{t('print.from')}</Label>
                   <Input
                     type="date"
                     value={deliveryDateFrom}
@@ -143,7 +153,7 @@ const PrintOrdersDialog: React.FC<PrintOrdersDialogProps> = ({
                   />
                 </div>
                 <div className="space-y-1">
-                  <Label className="text-xs text-muted-foreground">إلى</Label>
+                  <Label className="text-xs text-muted-foreground">{t('print.to')}</Label>
                   <Input
                     type="date"
                     value={deliveryDateTo}
@@ -156,7 +166,7 @@ const PrintOrdersDialog: React.FC<PrintOrdersDialogProps> = ({
                 <div className="flex items-center justify-between text-sm">
                   <span className="text-muted-foreground">{getDateRangeText()}</span>
                   <Button variant="ghost" size="sm" onClick={resetDateFilters}>
-                    إلغاء الفلتر
+                    {t('print.clear_filter')}
                   </Button>
                 </div>
               )}
@@ -166,7 +176,7 @@ const PrintOrdersDialog: React.FC<PrintOrdersDialogProps> = ({
             <div className="space-y-3">
               <Label className="flex items-center gap-2">
                 <UserCheck className="w-4 h-4" />
-                تصفية حسب عامل التوصيل
+                {t('print.filter_by_worker')}
               </Label>
               <Select 
                 value={selectedWorkerFilter} 
@@ -174,18 +184,18 @@ const PrintOrdersDialog: React.FC<PrintOrdersDialogProps> = ({
                 disabled={printPerWorker}
               >
                 <SelectTrigger>
-                  <SelectValue placeholder="اختر العامل" />
+                  <SelectValue placeholder={t('print.select_worker')} />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">
                     <span className="flex items-center gap-2">
                       <Users className="w-4 h-4" />
-                      جميع الطلبات ({filteredOrders.length})
+                      {t('print.all_orders')} ({filteredOrders.length})
                     </span>
                   </SelectItem>
                   <SelectItem value="unassigned">
                     <span className="flex items-center gap-2 text-orange-600">
-                      بدون عامل ({unassignedOrdersCount})
+                      {t('print.without_worker')} ({unassignedOrdersCount})
                     </span>
                   </SelectItem>
                   {workersWithOrders.map((worker) => (
@@ -212,9 +222,9 @@ const PrintOrdersDialog: React.FC<PrintOrdersDialogProps> = ({
                 }}
               />
               <Label htmlFor="printPerWorker" className="flex-1 cursor-pointer">
-                <div className="font-medium">طباعة قائمة منفصلة لكل عامل</div>
+                <div className="font-medium">{t('print.per_worker')}</div>
                 <p className="text-sm text-muted-foreground mt-1">
-                  سيتم طباعة صفحة منفصلة لكل عامل توصيل تحتوي على طلباته فقط
+                  {t('print.per_worker_desc')}
                 </p>
               </Label>
             </div>
@@ -222,13 +232,15 @@ const PrintOrdersDialog: React.FC<PrintOrdersDialogProps> = ({
             {/* Workers with orders summary */}
             {printPerWorker && workersWithOrders.length > 0 && (
               <div className="bg-accent/50 p-4 rounded-lg">
-                <p className="text-sm font-medium mb-2">سيتم طباعة {workersWithOrders.length} صفحات:</p>
+                <p className="text-sm font-medium mb-2">
+                  {t('print.pages_count').replace('{count}', String(workersWithOrders.length))}:
+                </p>
                 <ScrollArea className="max-h-32">
                   <ul className="text-sm space-y-1">
                     {workersWithOrders.map((worker) => (
                       <li key={worker.id} className="flex items-center justify-between">
                         <span>{worker.full_name}</span>
-                        <span className="text-muted-foreground">{getWorkerOrderCount(worker.id)} طلبات</span>
+                        <span className="text-muted-foreground">{getWorkerOrderCount(worker.id)} {t('print.orders_count')}</span>
                       </li>
                     ))}
                   </ul>
@@ -239,7 +251,7 @@ const PrintOrdersDialog: React.FC<PrintOrdersDialogProps> = ({
             {/* Summary */}
             <div className="bg-primary/10 p-4 rounded-lg text-center">
               <p className="text-lg font-bold">{getDisplayOrdersCount()}</p>
-              <p className="text-sm text-muted-foreground">طلبات سيتم طباعتها/تصديرها</p>
+              <p className="text-sm text-muted-foreground">{t('print.orders_to_print')}</p>
             </div>
 
             {/* Action Buttons */}
@@ -248,16 +260,16 @@ const PrintOrdersDialog: React.FC<PrintOrdersDialogProps> = ({
                 onClick={handlePrint} 
                 disabled={getDisplayOrdersCount() === 0}
               >
-                <Printer className="w-4 h-4 ml-2" />
-                طباعة
+                <Printer className="w-4 h-4 ms-2" />
+                {t('common.print')}
               </Button>
               <Button 
                 variant="outline"
                 onClick={handleExportCSV}
                 disabled={filteredOrders.length === 0}
               >
-                <Download className="w-4 h-4 ml-2" />
-                تصدير CSV
+                <Download className="w-4 h-4 ms-2" />
+                {t('common.export_csv')}
               </Button>
             </div>
           </div>

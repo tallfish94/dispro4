@@ -16,19 +16,19 @@ const Settings: React.FC = () => {
   const { language, setLanguage, t } = useLanguage();
   const { data: myPermissions, isLoading: permissionsLoading } = useWorkerPermissions();
 
-  const getRoleLabel = (role: string) => {
-    switch (role) {
+  const getRoleLabel = (roleValue: string) => {
+    switch (roleValue) {
       case 'admin': return t('workers.role_admin');
-      case 'branch_admin': return 'مدير فرع';
+      case 'branch_admin': return t('workers.role_branch_admin');
       case 'supervisor': return t('workers.role_supervisor');
       case 'worker': return t('workers.role_worker');
-      default: return role;
+      default: return roleValue;
     }
   };
 
   // Group permissions by category
   const groupedPermissions = myPermissions?.reduce((acc, p) => {
-    const category = p.category || 'أخرى';
+    const category = p.category || t('settings.other');
     if (!acc[category]) acc[category] = [];
     acc[category].push(p);
     return acc;
@@ -43,12 +43,12 @@ const Settings: React.FC = () => {
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-lg">
             <Shield className="w-5 h-5" />
-            الصلاحية الحالية
+            {t('settings.current_role')}
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-3">
           <div className="flex justify-between items-center">
-            <span className="text-muted-foreground">الصلاحية</span>
+            <span className="text-muted-foreground">{t('settings.role')}</span>
             <span className="bg-primary/10 text-primary px-3 py-1 rounded-full text-sm font-medium">
               {getRoleLabel(role || '')}
             </span>
@@ -56,9 +56,9 @@ const Settings: React.FC = () => {
           
           {role === 'admin' && (
             <div className="flex justify-between items-center">
-              <span className="text-muted-foreground">الفرع</span>
+              <span className="text-muted-foreground">{t('settings.branch')}</span>
               <span className="bg-secondary px-3 py-1 rounded-full text-sm font-medium">
-                {activeBranch ? activeBranch.name : 'جميع الفروع'}
+                {activeBranch ? activeBranch.name : t('settings.all_branches')}
               </span>
             </div>
           )}
@@ -72,7 +72,7 @@ const Settings: React.FC = () => {
                 onClick={switchRole}
               >
                 <RefreshCw className="w-4 h-4 ms-2" />
-                تبديل الصلاحية
+                {t('settings.switch_role')}
               </Button>
             )}
             
@@ -84,7 +84,7 @@ const Settings: React.FC = () => {
                 onClick={switchBranch}
               >
                 <Building2 className="w-4 h-4 ms-2" />
-                تغيير الفرع
+                {t('settings.switch_branch')}
               </Button>
             )}
           </div>
@@ -97,7 +97,7 @@ const Settings: React.FC = () => {
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-lg">
               <Key className="w-5 h-5" />
-              صلاحياتي الفعّالة
+              {t('settings.my_permissions')}
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -122,7 +122,7 @@ const Settings: React.FC = () => {
               </div>
             ) : (
               <p className="text-sm text-muted-foreground text-center py-4">
-                لا توجد صلاحيات مخصصة - تواصل مع المدير
+                {t('settings.no_permissions')}
               </p>
             )}
           </CardContent>
@@ -182,7 +182,7 @@ const Settings: React.FC = () => {
           </div>
           {availableRoles.length > 0 && (
             <div className="flex justify-between items-start">
-              <span className="text-muted-foreground">الصلاحيات المتاحة</span>
+              <span className="text-muted-foreground">{t('settings.available_roles')}</span>
               <div className="flex flex-wrap gap-1 justify-end">
                 {availableRoles.map((r, i) => (
                   <span key={i} className="bg-secondary px-2 py-0.5 rounded text-xs">
