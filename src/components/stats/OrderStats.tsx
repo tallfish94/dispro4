@@ -1,19 +1,12 @@
 import React, { useMemo } from 'react';
 import { OrderWithDetails, Worker } from '@/types/database';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { ShoppingCart, Clock, Truck, CheckCircle, XCircle, UserCheck } from 'lucide-react';
+import { ShoppingCart, Clock, CheckCircle, XCircle } from 'lucide-react';
 import { 
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer
 } from 'recharts';
 import { Badge } from '@/components/ui/badge';
-
-const STATUS_CONFIG: Record<string, { label: string; color: string; icon: any }> = {
-  pending: { label: 'قيد الانتظار', color: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400', icon: Clock },
-  assigned: { label: 'تم التعيين', color: 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400', icon: UserCheck },
-  in_progress: { label: 'قيد التوصيل', color: 'bg-purple-100 text-purple-800 dark:bg-purple-900/30 dark:text-purple-400', icon: Truck },
-  delivered: { label: 'تم التوصيل', color: 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400', icon: CheckCircle },
-  cancelled: { label: 'ملغي', color: 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400', icon: XCircle },
-};
+import { useLanguage } from '@/contexts/LanguageContext';
 
 interface OrderStatsProps {
   orders: OrderWithDetails[];
@@ -24,11 +17,25 @@ const OrderStats: React.FC<OrderStatsProps> = ({
   orders,
   workers,
 }) => {
+  const { t } = useLanguage();
+
   // Calculate order stats
   const totalOrders = orders.length;
   const deliveredOrders = orders.filter(o => o.status === 'delivered').length;
   const pendingOrders = orders.filter(o => o.status === 'pending' || o.status === 'assigned' || o.status === 'in_progress').length;
   const cancelledOrders = orders.filter(o => o.status === 'cancelled').length;
+
+  // Status labels
+  const getStatusLabel = (status: string) => {
+    switch (status) {
+      case 'pending': return t('orders.pending');
+      case 'assigned': return t('orders.assigned');
+      case 'in_progress': return t('orders.in_progress');
+      case 'delivered': return t('orders.delivered');
+      case 'cancelled': return t('orders.cancelled');
+      default: return status;
+    }
+  };
 
   // Status distribution for bar chart
   const statusStats = useMemo(() => {
@@ -37,11 +44,11 @@ const OrderStats: React.FC<OrderStatsProps> = ({
       stats[order.status] = (stats[order.status] || 0) + 1;
     });
     return Object.entries(stats).map(([status, count]) => ({
-      name: STATUS_CONFIG[status]?.label || status,
+      name: getStatusLabel(status),
       value: count,
       status,
     }));
-  }, [orders]);
+  }, [orders, t]);
 
   // Sales rep stats (created_by)
   const salesRepStats = useMemo(() => {
@@ -96,30 +103,30 @@ const OrderStats: React.FC<OrderStatsProps> = ({
   // Chart data for sales reps - vertical bar chart
   const salesRepChartData = useMemo(() => {
     return salesRepStats.slice(0, 6).map(stat => ({
-      name: stat.worker?.full_name?.split(' ')[0] || 'غير معروف',
-      'تم التوصيل': stat.delivered,
-      'قيد التنفيذ': stat.orders - stat.delivered - stat.cancelled,
-      'ملغي': stat.cancelled,
+      name: stat.worker?.full_name?.split(' ')[0] || t('common.unknown'),
+      [t('orders.delivered')]: stat.delivered,
+      [t('stats.in_progress')]: stat.orders - stat.delivered - stat.cancelled,
+      [t('orders.cancelled')]: stat.cancelled,
     }));
-  }, [salesRepStats]);
+  }, [salesRepStats, t]);
 
   // Chart data for delivery workers - vertical bar chart
   const deliveryChartData = useMemo(() => {
     return deliveryWorkerStats.slice(0, 6).map(stat => ({
-      name: stat.worker?.full_name?.split(' ')[0] || 'غير معروف',
-      'تم التوصيل': stat.delivered,
-      'قيد التوصيل': stat.inProgress,
-      'معين': stat.assigned - stat.delivered - stat.inProgress,
+      name: stat.worker?.full_name?.split(' ')[0] || t('common.unknown'),
+      [t('orders.delivered')]: stat.delivered,
+      [t('orders.in_progress')]: stat.inProgress,
+      [t('orders.assigned')]: stat.assigned - stat.delivered - stat.inProgress,
     }));
-  }, [deliveryWorkerStats]);
+  }, [deliveryWorkerStats, t]);
 
   // Status chart data for bar chart
   const statusChartData = useMemo(() => {
     return statusStats.map(stat => ({
       name: stat.name,
-      عدد: stat.value,
+      [t('stats.count')]: stat.value,
     }));
-  }, [statusStats]);
+  }, [statusStats, t]);
 
   return (
     <div className="space-y-4">
@@ -129,28 +136,28 @@ const OrderStats: React.FC<OrderStatsProps> = ({
           <CardContent className="p-3 text-center">
             <ShoppingCart className="w-6 h-6 mx-auto mb-1" />
             <p className="text-2xl font-bold">{totalOrders}</p>
-            <p className="text-xs opacity-80">إجمالي الطلبات</p>
+            <p className="text-xs opacity-80">{t('stats.total_orders')}</p>
           </CardContent>
         </Card>
         <Card className="bg-[hsl(142,76%,36%)] text-primary-foreground">
           <CardContent className="p-3 text-center">
             <CheckCircle className="w-6 h-6 mx-auto mb-1" />
             <p className="text-2xl font-bold">{deliveredOrders}</p>
-            <p className="text-xs opacity-80">تم التوصيل</p>
+            <p className="text-xs opacity-80">{t('orders.delivered')}</p>
           </CardContent>
         </Card>
         <Card className="bg-[hsl(47,96%,53%)] text-primary-foreground">
           <CardContent className="p-3 text-center">
             <Clock className="w-6 h-6 mx-auto mb-1" />
             <p className="text-2xl font-bold">{pendingOrders}</p>
-            <p className="text-xs opacity-80">قيد التنفيذ</p>
+            <p className="text-xs opacity-80">{t('stats.in_progress')}</p>
           </CardContent>
         </Card>
         <Card className="bg-destructive text-destructive-foreground">
           <CardContent className="p-3 text-center">
             <XCircle className="w-6 h-6 mx-auto mb-1" />
             <p className="text-2xl font-bold">{cancelledOrders}</p>
-            <p className="text-xs opacity-80">ملغي</p>
+            <p className="text-xs opacity-80">{t('orders.cancelled')}</p>
           </CardContent>
         </Card>
       </div>
@@ -159,7 +166,7 @@ const OrderStats: React.FC<OrderStatsProps> = ({
       {statusChartData.length > 0 && (
         <Card>
           <CardHeader className="pb-2">
-            <CardTitle className="text-lg">📊 توزيع حالات الطلبات</CardTitle>
+            <CardTitle className="text-lg">📊 {t('stats.status_distribution')}</CardTitle>
           </CardHeader>
           <CardContent>
             <div className="h-64">
@@ -177,10 +184,9 @@ const OrderStats: React.FC<OrderStatsProps> = ({
                       backgroundColor: 'hsl(var(--popover))', 
                       border: '1px solid hsl(var(--border))',
                       borderRadius: '8px',
-                      direction: 'rtl'
                     }}
                   />
-                  <Bar dataKey="عدد" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey={t('stats.count')} fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -192,7 +198,7 @@ const OrderStats: React.FC<OrderStatsProps> = ({
       {salesRepChartData.length > 0 && (
         <Card>
           <CardHeader className="pb-2">
-            <CardTitle className="text-lg">📈 أداء مندوبي المبيعات</CardTitle>
+            <CardTitle className="text-lg">📈 {t('stats.sales_rep_performance')}</CardTitle>
           </CardHeader>
           <CardContent>
             <div className="h-72">
@@ -213,13 +219,12 @@ const OrderStats: React.FC<OrderStatsProps> = ({
                       backgroundColor: 'hsl(var(--popover))', 
                       border: '1px solid hsl(var(--border))',
                       borderRadius: '8px',
-                      direction: 'rtl'
                     }} 
                   />
-                  <Legend wrapperStyle={{ direction: 'rtl' }} />
-                  <Bar dataKey="تم التوصيل" stackId="a" fill="hsl(142, 76%, 36%)" />
-                  <Bar dataKey="قيد التنفيذ" stackId="a" fill="hsl(47, 96%, 53%)" />
-                  <Bar dataKey="ملغي" stackId="a" fill="hsl(var(--destructive))" />
+                  <Legend />
+                  <Bar dataKey={t('orders.delivered')} stackId="a" fill="hsl(142, 76%, 36%)" />
+                  <Bar dataKey={t('stats.in_progress')} stackId="a" fill="hsl(47, 96%, 53%)" />
+                  <Bar dataKey={t('orders.cancelled')} stackId="a" fill="hsl(var(--destructive))" />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -231,7 +236,7 @@ const OrderStats: React.FC<OrderStatsProps> = ({
       {deliveryChartData.length > 0 && (
         <Card>
           <CardHeader className="pb-2">
-            <CardTitle className="text-lg">🚚 أداء مندوبي التوصيل</CardTitle>
+            <CardTitle className="text-lg">🚚 {t('stats.delivery_performance')}</CardTitle>
           </CardHeader>
           <CardContent>
             <div className="h-72">
@@ -252,13 +257,12 @@ const OrderStats: React.FC<OrderStatsProps> = ({
                       backgroundColor: 'hsl(var(--popover))', 
                       border: '1px solid hsl(var(--border))',
                       borderRadius: '8px',
-                      direction: 'rtl'
                     }} 
                   />
-                  <Legend wrapperStyle={{ direction: 'rtl' }} />
-                  <Bar dataKey="تم التوصيل" stackId="a" fill="hsl(142, 76%, 36%)" />
-                  <Bar dataKey="قيد التوصيل" stackId="a" fill="hsl(280, 87%, 65%)" />
-                  <Bar dataKey="معين" stackId="a" fill="hsl(var(--primary))" />
+                  <Legend />
+                  <Bar dataKey={t('orders.delivered')} stackId="a" fill="hsl(142, 76%, 36%)" />
+                  <Bar dataKey={t('orders.in_progress')} stackId="a" fill="hsl(280, 87%, 65%)" />
+                  <Bar dataKey={t('orders.assigned')} stackId="a" fill="hsl(var(--primary))" />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -269,7 +273,7 @@ const OrderStats: React.FC<OrderStatsProps> = ({
       {/* Sales Rep Stats List */}
       <Card>
         <CardHeader className="pb-2">
-          <CardTitle className="text-lg">👤 مندوبي المبيعات</CardTitle>
+          <CardTitle className="text-lg">👤 {t('stats.sales_reps')}</CardTitle>
         </CardHeader>
         <CardContent className="space-y-3">
           {salesRepStats.map(({ worker, orders, delivered, cancelled }) => (
@@ -279,8 +283,8 @@ const OrderStats: React.FC<OrderStatsProps> = ({
                   {worker?.full_name?.charAt(0) || '?'}
                 </div>
                 <div>
-                  <p className="font-bold">{worker?.full_name || 'غير معروف'}</p>
-                  <p className="text-xs text-muted-foreground">{orders} طلبية</p>
+                  <p className="font-bold">{worker?.full_name || t('common.unknown')}</p>
+                  <p className="text-xs text-muted-foreground">{orders} {t('stats.orders_count')}</p>
                 </div>
               </div>
               <div className="text-left flex gap-2">
@@ -297,7 +301,7 @@ const OrderStats: React.FC<OrderStatsProps> = ({
           ))}
 
           {salesRepStats.length === 0 && (
-            <p className="text-center py-4 text-muted-foreground">لا توجد بيانات</p>
+            <p className="text-center py-4 text-muted-foreground">{t('common.no_data')}</p>
           )}
         </CardContent>
       </Card>
@@ -305,7 +309,7 @@ const OrderStats: React.FC<OrderStatsProps> = ({
       {/* Delivery Worker Stats List */}
       <Card>
         <CardHeader className="pb-2">
-          <CardTitle className="text-lg">🚚 مندوبي التوصيل</CardTitle>
+          <CardTitle className="text-lg">🚚 {t('stats.delivery_workers')}</CardTitle>
         </CardHeader>
         <CardContent className="space-y-3">
           {deliveryWorkerStats.map(({ worker, assigned, delivered, inProgress }) => (
@@ -315,8 +319,8 @@ const OrderStats: React.FC<OrderStatsProps> = ({
                   {worker?.full_name?.charAt(0) || '?'}
                 </div>
                 <div>
-                  <p className="font-bold">{worker?.full_name || 'غير معروف'}</p>
-                  <p className="text-xs text-muted-foreground">{assigned} مهمة</p>
+                  <p className="font-bold">{worker?.full_name || t('common.unknown')}</p>
+                  <p className="text-xs text-muted-foreground">{assigned} {t('stats.tasks_count')}</p>
                 </div>
               </div>
               <div className="text-left flex gap-2">
@@ -333,7 +337,7 @@ const OrderStats: React.FC<OrderStatsProps> = ({
           ))}
 
           {deliveryWorkerStats.length === 0 && (
-            <p className="text-center py-4 text-muted-foreground">لا توجد بيانات</p>
+            <p className="text-center py-4 text-muted-foreground">{t('common.no_data')}</p>
           )}
         </CardContent>
       </Card>

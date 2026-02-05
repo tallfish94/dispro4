@@ -32,17 +32,17 @@ export const useNavigation = () => {
           { path: '/stats', icon: BarChart3, label: t('nav.stats') },
         ],
         more: [
-          { path: '/orders', icon: ShoppingCart, label: 'الطلبيات' },
-          { path: '/customer-accounts', icon: UserCog, label: 'حسابات التجار' },
-          { path: '/activity-logs', icon: Activity, label: 'سجل الأحداث' },
-          { path: '/nearby-stores', icon: Store, label: 'البحث عن المحلات' },
+          { path: '/orders', icon: ShoppingCart, label: t('nav.orders') },
+          { path: '/customer-accounts', icon: UserCog, label: t('nav.customer_accounts') },
+          { path: '/activity-logs', icon: Activity, label: t('nav.activity_logs') },
+          { path: '/nearby-stores', icon: Store, label: t('nav.nearby_stores') },
           { path: '/branches', icon: Building2, label: t('nav.branches') },
           { path: '/customers', icon: UserCheck, label: t('nav.customers') },
           { path: '/workers', icon: Users, label: t('nav.workers') },
           { path: '/products', icon: Package, label: t('nav.products') },
-          { path: '/permissions', icon: Shield, label: 'الصلاحيات' },
+          { path: '/permissions', icon: Shield, label: t('nav.permissions') },
           { path: '/settings', icon: Settings, label: t('nav.settings') },
-          { path: '/guide', icon: BookOpen, label: 'دليل الاستخدام' },
+          { path: '/guide', icon: BookOpen, label: t('nav.guide') },
         ],
       };
     }
@@ -54,11 +54,11 @@ export const useNavigation = () => {
           { path: '/', icon: Home, label: t('nav.home') },
           { path: '/promo-table', icon: FileSpreadsheet, label: t('nav.table') },
           { path: '/stats', icon: BarChart3, label: t('nav.stats') },
-          { path: '/orders', icon: ShoppingCart, label: 'الطلبيات' },
+          { path: '/orders', icon: ShoppingCart, label: t('nav.orders') },
         ],
         more: [
-          { path: '/nearby-stores', icon: Store, label: 'البحث عن المحلات' },
-          { path: '/guide', icon: BookOpen, label: 'دليل الاستخدام' },
+          { path: '/nearby-stores', icon: Store, label: t('nav.nearby_stores') },
+          { path: '/guide', icon: BookOpen, label: t('nav.guide') },
         ],
       };
     }
@@ -72,16 +72,16 @@ export const useNavigation = () => {
           { path: '/stats', icon: BarChart3, label: t('nav.stats') },
         ],
         more: [
-          { path: '/orders', icon: ShoppingCart, label: 'الطلبيات' },
-          { path: '/customer-accounts', icon: UserCog, label: 'حسابات التجار' },
-          { path: '/activity-logs', icon: Activity, label: 'سجل الأحداث' },
-          { path: '/nearby-stores', icon: Store, label: 'البحث عن المحلات' },
+          { path: '/orders', icon: ShoppingCart, label: t('nav.orders') },
+          { path: '/customer-accounts', icon: UserCog, label: t('nav.customer_accounts') },
+          { path: '/activity-logs', icon: Activity, label: t('nav.activity_logs') },
+          { path: '/nearby-stores', icon: Store, label: t('nav.nearby_stores') },
           { path: '/branches', icon: Building2, label: t('nav.branches') },
           { path: '/customers', icon: UserCheck, label: t('nav.customers') },
           { path: '/workers', icon: Users, label: t('nav.workers') },
           { path: '/products', icon: Package, label: t('nav.products') },
           { path: '/settings', icon: Settings, label: t('nav.settings') },
-          { path: '/guide', icon: BookOpen, label: 'دليل الاستخدام' },
+          { path: '/guide', icon: BookOpen, label: t('nav.guide') },
         ],
       };
     }
@@ -95,7 +95,7 @@ export const useNavigation = () => {
 
     // Orders page - for sales reps
     if (hasPermission('view_orders') || hasPermission('create_orders') || hasPermission('page_orders')) {
-      mainItems.push({ path: '/orders', icon: ShoppingCart, label: 'الطلبيات' });
+      mainItems.push({ path: '/orders', icon: ShoppingCart, label: t('nav.orders') });
     }
 
     // My Promos page - for workers with promo access
@@ -105,7 +105,7 @@ export const useNavigation = () => {
 
     // My Deliveries page - for delivery workers
     if (hasPermission('view_assigned_orders') || hasPermission('update_order_status')) {
-      mainItems.push({ path: '/my-deliveries', icon: Truck, label: 'طلبياتي' });
+      mainItems.push({ path: '/my-deliveries', icon: Truck, label: t('nav.my_deliveries') });
     }
 
     // Customers page
@@ -119,7 +119,7 @@ export const useNavigation = () => {
     }
 
     // Guide page - always available for workers
-    moreItems.push({ path: '/guide', icon: BookOpen, label: 'دليل الاستخدام' });
+    moreItems.push({ path: '/guide', icon: BookOpen, label: t('nav.guide') });
 
     return { main: mainItems, more: moreItems };
   }, [role, permissions, t]);

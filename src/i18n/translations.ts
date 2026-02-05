@@ -320,6 +320,16 @@ export const translations: Translations = {
   'stats.product_list': { ar: 'قائمة المنتجات', fr: 'Liste des produits', en: 'Product List' },
   'stats.operations': { ar: 'عملية', fr: 'opération', en: 'operation' },
   'stats.load_failed': { ar: 'فشل تحميل البيانات', fr: 'Échec du chargement des données', en: 'Failed to load data' },
+  'stats.total_orders': { ar: 'إجمالي الطلبات', fr: 'Total commandes', en: 'Total Orders' },
+  'stats.in_progress': { ar: 'قيد التنفيذ', fr: 'En cours', en: 'In Progress' },
+  'stats.status_distribution': { ar: 'توزيع حالات الطلبات', fr: 'Distribution des statuts', en: 'Status Distribution' },
+  'stats.sales_rep_performance': { ar: 'أداء مندوبي المبيعات', fr: 'Performance des commerciaux', en: 'Sales Rep Performance' },
+  'stats.delivery_performance': { ar: 'أداء مندوبي التوصيل', fr: 'Performance des livreurs', en: 'Delivery Performance' },
+  'stats.sales_reps': { ar: 'مندوبي المبيعات', fr: 'Commerciaux', en: 'Sales Reps' },
+  'stats.delivery_workers': { ar: 'مندوبي التوصيل', fr: 'Livreurs', en: 'Delivery Workers' },
+  'stats.orders_count': { ar: 'طلبية', fr: 'commande', en: 'order' },
+  'stats.tasks_count': { ar: 'مهمة', fr: 'tâche', en: 'task' },
+  'stats.count': { ar: 'عدد', fr: 'Nombre', en: 'Count' },
   
   // ==================== Currency ====================
   'currency.dzd': { ar: 'دج', fr: 'DA', en: 'DZD' },
