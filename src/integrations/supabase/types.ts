@@ -1012,6 +1012,8 @@ export type Database = {
           order_id: string
         }[]
       }
+      show_limit: { Args: never; Returns: number }
+      show_trgm: { Args: { "": string }; Returns: string[] }
       verify_worker_password: {
         Args: { p_password_hash: string; p_username: string }
         Returns: {
