@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useCallback } from 'react';
 import {
   Dialog,
   DialogContent,
@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
-import { Plus, Minus, Package } from 'lucide-react';
+import { Plus, Minus, Package, Gift } from 'lucide-react';
 import { Product } from '@/types/database';
 import { useLanguage } from '@/contexts/LanguageContext';
 import ProductOfferBadge from '@/components/offers/ProductOfferBadge';
@@ -30,11 +30,13 @@ const ProductQuantityDialog: React.FC<ProductQuantityDialogProps> = ({
 }) => {
   const { t, dir } = useLanguage();
   const [quantity, setQuantity] = useState(1);
+  const [giftPieces, setGiftPieces] = useState(0);
 
   const handleConfirm = () => {
     if (product && quantity > 0) {
       onConfirm(product.id, quantity);
       setQuantity(1);
+      setGiftPieces(0);
       onOpenChange(false);
     }
   };
@@ -43,10 +45,26 @@ const ProductQuantityDialog: React.FC<ProductQuantityDialogProps> = ({
     setQuantity(Math.max(1, quantity + delta));
   };
 
+  const handleGiftCalculated = useCallback((pieces: number) => {
+    setGiftPieces(pieces);
+  }, []);
+
+  // Reset gift pieces when dialog closes
+  const handleOpenChange = (isOpen: boolean) => {
+    if (!isOpen) {
+      setGiftPieces(0);
+      setQuantity(1);
+    }
+    onOpenChange(isOpen);
+  };
+
   if (!product) return null;
 
+  const basePieces = quantity * product.pieces_per_box;
+  const totalPieces = basePieces + giftPieces;
+
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent className="max-w-sm" dir={dir}>
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
@@ -98,18 +116,45 @@ const ProductQuantityDialog: React.FC<ProductQuantityDialogProps> = ({
               </Button>
             </div>
             
-            {/* Total pieces info */}
-            <p className="text-center text-sm text-muted-foreground">
-              {t('orders.total')}: <span className="font-bold text-foreground">{quantity * product.pieces_per_box}</span> {t('offers.unit_piece')}
-            </p>
+            {/* Total pieces info with gift highlight */}
+            <div className="text-center space-y-2">
+              <p className="text-sm text-muted-foreground">
+                {t('orders.total')}: <span className="font-bold text-foreground">{basePieces}</span> {t('offers.unit_piece')}
+              </p>
+              
+              {/* Gift pieces highlight */}
+              {giftPieces > 0 && (
+                <div className="bg-green-100 dark:bg-green-900/30 border border-green-500 rounded-lg p-3 animate-pulse">
+                  <div className="flex items-center justify-center gap-2">
+                    <Gift className="w-5 h-5 text-green-600 dark:text-green-400" />
+                    <span className="font-bold text-green-700 dark:text-green-300">
+                      +{giftPieces} {t('offers.unit_piece')} {t('common.free')}
+                    </span>
+                  </div>
+                  <div className="mt-2 pt-2 border-t border-green-300 dark:border-green-700">
+                    <p className="text-sm font-bold text-green-800 dark:text-green-200">
+                      {t('orders.customer_gets')}: {totalPieces} {t('offers.unit_piece')}
+                    </p>
+                    <p className="text-xs text-green-600 dark:text-green-400">
+                      ({t('orders.pays_for')} {basePieces} {t('offers.unit_piece')})
+                    </p>
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
 
           {/* Product Offers */}
-          <ProductOfferBadge productId={product.id} quantity={quantity} />
+          <ProductOfferBadge 
+            productId={product.id} 
+            quantity={quantity} 
+            piecesPerBox={product.pieces_per_box}
+            onGiftCalculated={handleGiftCalculated}
+          />
         </div>
 
         <DialogFooter className="gap-2">
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
+          <Button variant="outline" onClick={() => handleOpenChange(false)}>
             {t('common.cancel')}
           </Button>
           <Button onClick={handleConfirm}>

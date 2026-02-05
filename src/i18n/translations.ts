@@ -289,6 +289,8 @@ export const translations: Translations = {
   'orders.add_product': { ar: 'إضافة منتج', fr: 'Ajouter un produit', en: 'Add Product' },
   'orders.quantity_boxes': { ar: 'عدد الصناديق', fr: 'Nombre de boîtes', en: 'Number of Boxes' },
   'orders.add_to_order': { ar: 'إضافة للطلبية', fr: 'Ajouter à la commande', en: 'Add to Order' },
+  'orders.customer_gets': { ar: 'سيحصل العميل على', fr: 'Le client reçoit', en: 'Customer gets' },
+  'orders.pays_for': { ar: 'يدفع ثمن', fr: 'Paie pour', en: 'Pays for' },
   
   // ==================== Settings ====================
   'settings.title': { ar: 'الإعدادات', fr: 'Paramètres', en: 'Settings' },
@@ -722,4 +724,5 @@ export const translations: Translations = {
   'offers.no_existing_offers': { ar: 'لا توجد عروض أخرى على هذا المنتج', fr: 'Aucune autre offre sur ce produit', en: 'No other offers on this product' },
   'offers.add_another_tier': { ar: 'إضافة شريحة أخرى', fr: 'Ajouter un autre palier', en: 'Add Another Tier' },
   'offers.save_and_add': { ar: 'حفظ وإضافة شريحة جديدة', fr: 'Enregistrer et ajouter un palier', en: 'Save & Add New Tier' },
+  'offers.you_get': { ar: 'ستحصل على', fr: 'Vous obtenez', en: 'You get' },
 };
