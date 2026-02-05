@@ -8,7 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Badge } from '@/components/ui/badge';
 import { 
   ShoppingCart, Loader2, Package, User, Calendar, 
-  CheckCircle, Clock, Truck, XCircle, UserCheck, Receipt, ReceiptText, Printer
+  CheckCircle, Clock, Truck, XCircle, UserCheck, Receipt, ReceiptText, Printer, Search
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '@/contexts/AuthContext';
@@ -19,6 +19,7 @@ import PermissionGate from '@/components/auth/PermissionGate';
 import OrdersPrintView from '@/components/print/OrdersPrintView';
 import PrintOrdersDialog from '@/components/orders/PrintOrdersDialog';
 import CreateOrderDialog from '@/components/orders/CreateOrderDialog';
+import OrderSearchDialog from '@/components/orders/OrderSearchDialog';
 
 const STATUS_CONFIG = {
   pending: { label: 'قيد الانتظار', color: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400', icon: Clock },
@@ -39,6 +40,7 @@ const OrdersContent: React.FC = () => {
   const [showCreateDialog, setShowCreateDialog] = useState(false);
   const [showDetailsDialog, setShowDetailsDialog] = useState(false);
   const [showAssignDialog, setShowAssignDialog] = useState(false);
+  const [showSearchDialog, setShowSearchDialog] = useState(false);
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
   
   const [products, setProducts] = useState<Product[]>([]);
@@ -279,10 +281,23 @@ const OrdersContent: React.FC = () => {
         onOpenChange={setShowCreateDialog}
       />
 
+      {/* Order Search Dialog */}
+      <OrderSearchDialog
+        open={showSearchDialog}
+        onOpenChange={setShowSearchDialog}
+      />
+
       {/* Header */}
       <div className="flex items-center justify-between">
         <h2 className="text-xl font-bold">الطلبيات</h2>
         <div className="flex items-center gap-2">
+          <Button 
+            variant="outline" 
+            size="sm" 
+            onClick={() => setShowSearchDialog(true)}
+          >
+            <Search className="w-4 h-4" />
+          </Button>
           <Button 
             variant="outline" 
             size="sm" 

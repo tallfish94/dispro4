@@ -83,6 +83,7 @@ export interface PromoWithDetails extends Promo {
 }
 
 export type PaymentType = 'with_invoice' | 'without_invoice';
+export type PaymentStatus = 'pending' | 'cash' | 'check' | 'credit' | 'partial';
 
 export interface Order {
   id: string;
@@ -92,6 +93,8 @@ export interface Order {
   branch_id: string | null;
   status: OrderStatus;
   payment_type: PaymentType;
+  payment_status: PaymentStatus;
+  partial_amount: number | null;
   notes: string | null;
   delivery_date: string | null;
   total_amount: number | null;
