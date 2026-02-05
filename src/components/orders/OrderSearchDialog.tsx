@@ -270,7 +270,7 @@ const OrderSearchDialog: React.FC<OrderSearchDialogProps> = ({ open, onOpenChang
             {/* Search Input */}
             <div className="flex gap-2">
               <Input
-                placeholder="أدخل كود الطلبية..."
+                placeholder="كود الطلبية، اسم العميل، أو رقم الهاتف..."
                 value={searchCode}
                 onChange={(e) => setSearchCode(e.target.value)}
                 onKeyDown={(e) => e.key === 'Enter' && searchOrder(searchCode)}
@@ -446,7 +446,9 @@ const OrderSearchDialog: React.FC<OrderSearchDialogProps> = ({ open, onOpenChang
             {!order && !isSearching && !isScanning && (
               <div className="text-center py-8 text-muted-foreground">
                 <Search className="w-12 h-12 mx-auto mb-3 opacity-50" />
-                <p>أدخل كود الطلبية أو امسح رمز QR للبحث</p>
+                <p className="mb-2">ابحث بـ:</p>
+                <p className="text-sm">كود الطلبية • اسم العميل • رقم الهاتف</p>
+                <p className="text-xs mt-2">أو امسح رمز QR</p>
               </div>
             )}
           </div>
