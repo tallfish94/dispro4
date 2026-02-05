@@ -74,51 +74,61 @@ const CreateOfferDialog: React.FC<CreateOfferDialogProps> = ({
   // Tiers state
   const [tiers, setTiers] = useState<ProductOfferTier[]>([{ ...defaultTier, tier_order: 0 }]);
 
+  // Load edit offer data after products are loaded
+  const loadEditOfferData = () => {
+    if (editOffer) {
+      setFormData({
+        product_id: editOffer.product_id,
+        name: editOffer.name,
+        description: editOffer.description || '',
+        condition_type: (editOffer.condition_type as 'range' | 'multiplier') || 'range',
+        is_stackable: editOffer.is_stackable,
+        is_auto_apply: editOffer.is_auto_apply,
+        start_date: editOffer.start_date || '',
+        end_date: editOffer.end_date || '',
+        is_active: editOffer.is_active,
+        priority: editOffer.priority,
+        branch_id: editOffer.branch_id,
+      });
+      
+      // Load existing tiers or use legacy single tier
+      if (editOffer.tiers && editOffer.tiers.length > 0) {
+        setTiers(editOffer.tiers.map((tier, index) => ({
+          ...tier,
+          tier_order: index,
+        })));
+      } else {
+        // Legacy: convert old single-tier data
+        setTiers([{
+          min_quantity: editOffer.min_quantity,
+          max_quantity: editOffer.max_quantity,
+          min_quantity_unit: editOffer.min_quantity_unit || 'piece',
+          gift_quantity: editOffer.gift_quantity,
+          gift_quantity_unit: editOffer.gift_quantity_unit || 'piece',
+          gift_type: editOffer.gift_type,
+          gift_product_id: editOffer.gift_product_id,
+          discount_percentage: editOffer.discount_percentage,
+          worker_reward_type: editOffer.worker_reward_type,
+          worker_reward_amount: editOffer.worker_reward_amount,
+          tier_order: 0,
+        }]);
+      }
+    }
+  };
+
   useEffect(() => {
     if (open) {
-      fetchProducts();
-      if (isAdmin) fetchBranches();
-      
-      if (editOffer) {
-        setFormData({
-          product_id: editOffer.product_id,
-          name: editOffer.name,
-          description: editOffer.description || '',
-          condition_type: (editOffer.condition_type as 'range' | 'multiplier') || 'range',
-          is_stackable: editOffer.is_stackable,
-          is_auto_apply: editOffer.is_auto_apply,
-          start_date: editOffer.start_date || '',
-          end_date: editOffer.end_date || '',
-          is_active: editOffer.is_active,
-          priority: editOffer.priority,
-          branch_id: editOffer.branch_id,
-        });
+      const loadData = async () => {
+        await fetchProducts();
+        if (isAdmin) await fetchBranches();
         
-        // Load existing tiers or use legacy single tier
-        if (editOffer.tiers && editOffer.tiers.length > 0) {
-          setTiers(editOffer.tiers.map((tier, index) => ({
-            ...tier,
-            tier_order: index,
-          })));
+        if (editOffer) {
+          loadEditOfferData();
         } else {
-          // Legacy: convert old single-tier data
-          setTiers([{
-            min_quantity: editOffer.min_quantity,
-            max_quantity: editOffer.max_quantity,
-            min_quantity_unit: editOffer.min_quantity_unit || 'piece',
-            gift_quantity: editOffer.gift_quantity,
-            gift_quantity_unit: editOffer.gift_quantity_unit || 'piece',
-            gift_type: editOffer.gift_type,
-            gift_product_id: editOffer.gift_product_id,
-            discount_percentage: editOffer.discount_percentage,
-            worker_reward_type: editOffer.worker_reward_type,
-            worker_reward_amount: editOffer.worker_reward_amount,
-            tier_order: 0,
-          }]);
+          resetForm();
         }
-      } else {
-        resetForm();
-      }
+      };
+      loadData();
     }
   }, [open, editOffer]);
 
