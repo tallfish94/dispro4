@@ -111,6 +111,7 @@ export const useCreateOrder = () => {
       notes, 
       deliveryDate,
       paymentType = 'with_invoice',
+      invoicePaymentMethod,
       assignedWorkerId
     }: { 
       customerId: string; 
@@ -118,6 +119,7 @@ export const useCreateOrder = () => {
       notes?: string;
       deliveryDate?: string;
       paymentType?: 'with_invoice' | 'without_invoice';
+      invoicePaymentMethod?: 'receipt' | 'check' | 'cash' | 'transfer' | null;
       assignedWorkerId?: string;
     }) => {
       // Create order
@@ -130,6 +132,7 @@ export const useCreateOrder = () => {
           notes: notes || null,
           delivery_date: deliveryDate || null,
           payment_type: paymentType,
+          invoice_payment_method: invoicePaymentMethod || null,
           status: assignedWorkerId ? 'assigned' : 'pending',
           assigned_worker_id: assignedWorkerId || null,
         })

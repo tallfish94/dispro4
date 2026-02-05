@@ -351,6 +351,7 @@ export type Database = {
           customer_id: string
           delivery_date: string | null
           id: string
+          invoice_payment_method: string | null
           notes: string | null
           partial_amount: number | null
           payment_status: string | null
@@ -367,6 +368,7 @@ export type Database = {
           customer_id: string
           delivery_date?: string | null
           id?: string
+          invoice_payment_method?: string | null
           notes?: string | null
           partial_amount?: number | null
           payment_status?: string | null
@@ -383,6 +385,7 @@ export type Database = {
           customer_id?: string
           delivery_date?: string | null
           id?: string
+          invoice_payment_method?: string | null
           notes?: string | null
           partial_amount?: number | null
           payment_status?: string | null
@@ -791,6 +794,54 @@ export type Database = {
             columns: ["branch_id"]
             isOneToOne: false
             referencedRelation: "branches"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      stamp_price_tiers: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          id: string
+          is_active: boolean
+          max_amount: number | null
+          min_amount: number
+          notes: string | null
+          percentage: number
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          is_active?: boolean
+          max_amount?: number | null
+          min_amount: number
+          notes?: string | null
+          percentage?: number
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          is_active?: boolean
+          max_amount?: number | null
+          min_amount?: number
+          notes?: string | null
+          percentage?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "stamp_price_tiers_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "workers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stamp_price_tiers_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "workers_safe"
             referencedColumns: ["id"]
           },
         ]
