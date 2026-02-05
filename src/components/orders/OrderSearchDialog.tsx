@@ -135,10 +135,19 @@ const OrderSearchDialog: React.FC<OrderSearchDialogProps> = ({ open, onOpenChang
     
     setIsSearching(true);
     try {
-      // Convert to lowercase for UUID matching
-      const searchCode = code.trim().toLowerCase();
+      // Use RPC function to search by UUID prefix (handles case conversion internally)
+      const { data: orderIds, error: rpcError } = await supabase
+        .rpc('search_orders_by_prefix', { p_prefix: code.trim(), p_limit: 1 });
       
-      // Search by short code (first 8 chars of UUID) using text cast
+      if (rpcError) throw rpcError;
+      
+      if (!orderIds || orderIds.length === 0) {
+        toast.error('لم يتم العثور على طلبية بهذا الكود');
+        setOrder(null);
+        return;
+      }
+      
+      // Fetch full order details using the found ID
       const { data: orders, error } = await supabase
         .from('orders')
         .select(`
@@ -147,7 +156,7 @@ const OrderSearchDialog: React.FC<OrderSearchDialogProps> = ({ open, onOpenChang
           created_by_worker:workers!orders_created_by_fkey(id, full_name, username),
           assigned_worker:workers!orders_assigned_worker_id_fkey(id, full_name, username)
         `)
-        .filter('id::text', 'ilike', `${searchCode}%`);
+        .eq('id', orderIds[0].order_id);
       
       if (error) throw error;
       
