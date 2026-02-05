@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { Home, Users, Package, BarChart3, Settings, FileSpreadsheet, UserCheck, Building2, Shield, ShoppingCart, Truck, Activity, Store, BookOpen, UserCog } from 'lucide-react';
+import { Home, Users, Package, BarChart3, Settings, FileSpreadsheet, UserCheck, Building2, Shield, ShoppingCart, Truck, Activity, Store, BookOpen, UserCog, Gift } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useWorkerPermissions } from '@/hooks/usePermissions';
 import { useLanguage } from '@/contexts/LanguageContext';
@@ -33,6 +33,7 @@ export const useNavigation = () => {
         ],
         more: [
           { path: '/orders', icon: ShoppingCart, label: t('nav.orders') },
+          { path: '/product-offers', icon: Gift, label: t('nav.product_offers') },
           { path: '/customer-accounts', icon: UserCog, label: t('nav.customer_accounts') },
           { path: '/activity-logs', icon: Activity, label: t('nav.activity_logs') },
           { path: '/nearby-stores', icon: Store, label: t('nav.nearby_stores') },
@@ -73,6 +74,7 @@ export const useNavigation = () => {
         ],
         more: [
           { path: '/orders', icon: ShoppingCart, label: t('nav.orders') },
+          { path: '/product-offers', icon: Gift, label: t('nav.product_offers') },
           { path: '/customer-accounts', icon: UserCog, label: t('nav.customer_accounts') },
           { path: '/activity-logs', icon: Activity, label: t('nav.activity_logs') },
           { path: '/nearby-stores', icon: Store, label: t('nav.nearby_stores') },
