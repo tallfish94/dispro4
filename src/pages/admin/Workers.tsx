@@ -198,7 +198,7 @@ const Workers: React.FC = () => {
     }
 
     if (workerRoles.length === 0) {
-      toast.error('يجب تحديد صلاحية واحدة على الأقل');
+      toast.error(t('workers.one_role_required'));
       return;
     }
 
@@ -298,7 +298,7 @@ const Workers: React.FC = () => {
     if (!selectedWorker) return;
 
     if (workerRoles.length === 0) {
-      toast.error('يجب تحديد صلاحية واحدة على الأقل');
+      toast.error(t('workers.one_role_required'));
       return;
     }
 
@@ -352,7 +352,7 @@ const Workers: React.FC = () => {
 
       if (updateError) throw updateError;
 
-      toast.success('تم تحديث الصلاحيات بنجاح');
+      toast.success(t('workers.roles_updated'));
       setShowRolesDialog(false);
       setSelectedWorker(null);
       fetchData();
@@ -391,10 +391,10 @@ const Workers: React.FC = () => {
   }) => (
     <div className="space-y-3">
       <div className="flex items-center justify-between">
-        <Label>الصفات والأدوار</Label>
+        <Label>{t('workers.roles_and_permissions')}</Label>
         <Button type="button" variant="outline" size="sm" onClick={onAdd}>
           <Plus className="w-4 h-4 ml-1" />
-          إضافة
+          {t('workers.add_role')}
         </Button>
       </div>
       {roles.map((roleEntry, index) => (
@@ -418,14 +418,14 @@ const Workers: React.FC = () => {
           <div className="space-y-1">
             <Label className="text-xs flex items-center gap-1">
               <Shield className="w-3 h-3" />
-              الصفة
+              {t('workers.the_rank')}
             </Label>
             <Select
               value={roleEntry.role}
               onValueChange={(val) => onUpdate(index, 'role', val)}
             >
               <SelectTrigger className="h-9">
-                <SelectValue placeholder="اختر الصفة" />
+                <SelectValue placeholder={t('workers.select_role')} />
               </SelectTrigger>
               <SelectContent>
                 {ALL_ROLES.map(r => (
@@ -440,7 +440,7 @@ const Workers: React.FC = () => {
             <div className="space-y-2">
               <Label className="text-xs flex items-center gap-1">
                 <Briefcase className="w-3 h-3" />
-                الأدوار (يمكن اختيار أكثر من دور)
+                {t('workers.custom_roles')}
               </Label>
               <div className="space-y-2 p-2 border rounded-md bg-background">
                 {customRoles
@@ -468,7 +468,7 @@ const Workers: React.FC = () => {
           <div className="space-y-1">
             <Label className="text-xs flex items-center gap-1">
               <Building2 className="w-3 h-3" />
-              الفرع
+              {t('workers.the_branch')}
             </Label>
             {(showBranchDefault && role === 'admin' && activeBranch) ? (
               <div className="text-sm text-muted-foreground px-2 py-1.5 bg-background rounded border">
@@ -480,10 +480,10 @@ const Workers: React.FC = () => {
                 onValueChange={(val) => onUpdate(index, 'branch_id', val)}
               >
                 <SelectTrigger className="h-9">
-                  <SelectValue placeholder="اختر الفرع" />
+                  <SelectValue placeholder={t('branches.select_branch')} />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="none">بدون فرع</SelectItem>
+                  <SelectItem value="none">{t('branches.without_branch')}</SelectItem>
                   {branches.map((branch) => (
                     <SelectItem key={branch.id} value={branch.id}>
                       {branch.name}
@@ -651,7 +651,7 @@ const Workers: React.FC = () => {
                     onClick={() => openRolesDialog(worker)}
                   >
                     <Shield className="w-4 h-4 ml-2" />
-                    تعديل الصلاحيات
+                    {t('workers.manage_roles')}
                   </Button>
                 </div>
                 <div className="flex flex-col items-end gap-2">
@@ -681,7 +681,7 @@ const Workers: React.FC = () => {
         <DialogContent className="max-w-md" dir="rtl">
           <DialogHeader>
             <DialogTitle>
-              تعديل صلاحيات {selectedWorker?.full_name}
+              {t('workers.manage_roles')} - {selectedWorker?.full_name}
             </DialogTitle>
           </DialogHeader>
           <div className="space-y-4 max-h-[60vh] overflow-y-auto py-2">
@@ -698,14 +698,14 @@ const Workers: React.FC = () => {
               {isSaving ? (
                 <>
                   <Loader2 className="w-4 h-4 ml-2 animate-spin" />
-                  جاري الحفظ...
+                  {t('common.loading')}
                 </>
               ) : (
-                'حفظ التغييرات'
+                t('common.save')
               )}
             </Button>
             <Button variant="outline" onClick={() => setShowRolesDialog(false)}>
-              إلغاء
+              {t('common.cancel')}
             </Button>
           </div>
         </DialogContent>

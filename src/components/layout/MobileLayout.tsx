@@ -1,8 +1,8 @@
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { LogOut, MoreHorizontal } from 'lucide-react';
+import { LogOut, MoreHorizontal, Globe } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
-import { useLanguage } from '@/contexts/LanguageContext';
+import { useLanguage, Language } from '@/contexts/LanguageContext';
 import { cn } from '@/lib/utils';
 import icon from '@/assets/icon.png';
 import {
@@ -21,8 +21,14 @@ interface MobileLayoutProps {
 
 const MobileLayout: React.FC<MobileLayoutProps> = ({ children }) => {
   const { role, user, logout, activeBranch, switchBranch, showBranchSelection, selectBranch, activeRole } = useAuth();
-  const { t, dir } = useLanguage();
+  const { t, dir, language, setLanguage } = useLanguage();
   const location = useLocation();
+
+  const LANGUAGES: { code: Language; label: string; flag: string }[] = [
+    { code: 'ar', label: 'العربية', flag: '🇩🇿' },
+    { code: 'fr', label: 'Français', flag: '🇫🇷' },
+    { code: 'en', label: 'English', flag: '🇺🇸' },
+  ];
   const { main: mainNavItems, more: moreNavItems } = useNavigation();
 
   const isMoreActive = moreNavItems.some(item => location.pathname === item.path);
@@ -73,12 +79,39 @@ const MobileLayout: React.FC<MobileLayoutProps> = ({ children }) => {
           </div>
           
           <div className="flex items-center gap-2">
+            {/* Language Selector */}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button
+                  className="flex items-center justify-center w-10 h-10 rounded-lg bg-primary/10 hover:bg-primary/20 transition-colors"
+                  title={t('settings.language')}
+                >
+                  <Globe className="w-5 h-5 text-primary" />
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-40">
+                {LANGUAGES.map((lang) => (
+                  <DropdownMenuItem
+                    key={lang.code}
+                    onClick={() => setLanguage(lang.code)}
+                    className={cn(
+                      'flex items-center gap-2 cursor-pointer',
+                      language === lang.code && 'bg-primary/10 text-primary font-semibold'
+                    )}
+                  >
+                    <span>{lang.flag}</span>
+                    <span>{lang.label}</span>
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+
             {/* Branch Selector for Admin */}
             {role === 'admin' && (
               <button
                 onClick={switchBranch}
                 className="flex items-center justify-center w-10 h-10 rounded-lg bg-primary/10 hover:bg-primary/20 transition-colors"
-                title={activeBranch ? activeBranch.name : 'جميع الفروع'}
+                title={activeBranch ? activeBranch.name : t('branches.all_branches')}
               >
                 <span className="text-sm font-bold text-primary">
                   {activeBranch 

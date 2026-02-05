@@ -288,7 +288,7 @@ const Customers: React.FC = () => {
                       {customer.is_trusted && (
                         <Badge variant="secondary" className="bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400 text-xs">
                           <Shield className="w-3 h-3 ml-1" />
-                          موثوق
+                          {t('customers.trusted')}
                         </Badge>
                       )}
                     </div>
@@ -321,7 +321,7 @@ const Customers: React.FC = () => {
                     size="icon"
                     className="text-muted-foreground hover:text-primary hover:bg-primary/10"
                     onClick={() => setCustomerForPrices(customer)}
-                    title="الأسعار الخاصة"
+                    title={t('customers.special_prices')}
                   >
                     <Tag className="w-4 h-4" />
                   </Button>
