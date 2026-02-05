@@ -12,21 +12,15 @@ import {
 import { toast } from 'sonner';
 import { useAssignedOrders, useOrderItems, useUpdateOrderStatus } from '@/hooks/useOrders';
 import { useLogActivity } from '@/hooks/useActivityLogs';
+import { useLanguage, Language } from '@/contexts/LanguageContext';
 import { OrderStatus } from '@/types/database';
 import { format } from 'date-fns';
-import { ar } from 'date-fns/locale';
+import { ar, fr, enUS } from 'date-fns/locale';
 import LazyCustomerLocationView from '@/components/map/LazyCustomerLocationView';
 import OrderSearchDialog from '@/components/orders/OrderSearchDialog';
 
-const STATUS_CONFIG: Record<OrderStatus, { label: string; color: string; icon: React.ElementType }> = {
-  pending: { label: 'قيد الانتظار', color: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400', icon: Clock },
-  assigned: { label: 'تم التعيين', color: 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400', icon: UserCheck },
-  in_progress: { label: 'قيد التوصيل', color: 'bg-purple-100 text-purple-800 dark:bg-purple-900/30 dark:text-purple-400', icon: Truck },
-  delivered: { label: 'تم التوصيل', color: 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400', icon: CheckCircle },
-  cancelled: { label: 'ملغي', color: 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400', icon: XCircle },
-};
-
 const MyDeliveries: React.FC = () => {
+  const { t, language } = useLanguage();
   const [showDetailsDialog, setShowDetailsDialog] = useState(false);
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
   const [showSearchDialog, setShowSearchDialog] = useState(false);
@@ -35,6 +29,22 @@ const MyDeliveries: React.FC = () => {
   const { data: selectedOrderItems } = useOrderItems(selectedOrderId);
   const updateStatus = useUpdateOrderStatus();
   const logActivity = useLogActivity();
+  
+  const getDateLocale = (lang: Language) => {
+    switch (lang) {
+      case 'fr': return fr;
+      case 'en': return enUS;
+      default: return ar;
+    }
+  };
+
+  const STATUS_CONFIG: Record<OrderStatus, { label: string; color: string; icon: React.ElementType }> = {
+    pending: { label: t('orders.pending'), color: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400', icon: Clock },
+    assigned: { label: t('orders.assigned'), color: 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400', icon: UserCheck },
+    in_progress: { label: t('orders.in_progress'), color: 'bg-purple-100 text-purple-800 dark:bg-purple-900/30 dark:text-purple-400', icon: Truck },
+    delivered: { label: t('orders.delivered'), color: 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400', icon: CheckCircle },
+    cancelled: { label: t('orders.cancelled'), color: 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400', icon: XCircle },
+  };
 
   const handleUpdateStatus = async (orderId: string, status: OrderStatus) => {
     try {
@@ -48,7 +58,7 @@ const MyDeliveries: React.FC = () => {
         details: { الحالة_الجديدة: STATUS_CONFIG[status].label },
       });
       
-      toast.success('تم تحديث حالة الطلبية');
+      toast.success(t('orders.worker_assigned'));
     } catch (error: any) {
       toast.error(error.message);
     }
@@ -74,7 +84,7 @@ const MyDeliveries: React.FC = () => {
       
       {/* Header */}
       <div className="flex items-center justify-between">
-        <h2 className="text-xl font-bold">طلبياتي للتوصيل</h2>
+        <h2 className="text-xl font-bold">{t('deliveries.title')}</h2>
         <Button 
           variant="outline" 
           size="sm" 
@@ -89,19 +99,19 @@ const MyDeliveries: React.FC = () => {
         <Card className="bg-blue-500/10">
           <CardContent className="p-3 text-center">
             <p className="text-xl font-bold">{orders?.filter(o => o.status === 'assigned').length || 0}</p>
-            <p className="text-xs text-muted-foreground">جديدة</p>
+            <p className="text-xs text-muted-foreground">{t('orders.assigned')}</p>
           </CardContent>
         </Card>
         <Card className="bg-purple-500/10">
           <CardContent className="p-3 text-center">
             <p className="text-xl font-bold">{orders?.filter(o => o.status === 'in_progress').length || 0}</p>
-            <p className="text-xs text-muted-foreground">قيد التوصيل</p>
+            <p className="text-xs text-muted-foreground">{t('orders.in_progress')}</p>
           </CardContent>
         </Card>
         <Card className="bg-green-500/10">
           <CardContent className="p-3 text-center">
             <p className="text-xl font-bold">{orders?.filter(o => o.status === 'delivered').length || 0}</p>
-            <p className="text-xs text-muted-foreground">تم التوصيل</p>
+            <p className="text-xs text-muted-foreground">{t('orders.delivered')}</p>
           </CardContent>
         </Card>
       </div>
@@ -148,7 +158,7 @@ const MyDeliveries: React.FC = () => {
                     {order.delivery_date && (
                       <div className="flex items-center gap-2 mt-2 text-sm text-muted-foreground">
                         <Calendar className="w-4 h-4" />
-                        {format(new Date(order.delivery_date), 'dd MMMM yyyy', { locale: ar })}
+                        {format(new Date(order.delivery_date), 'dd MMMM yyyy', { locale: getDateLocale(language) })}
                       </div>
                     )}
                     
@@ -159,7 +169,7 @@ const MyDeliveries: React.FC = () => {
                     )}
                     
                     <p className="text-xs text-muted-foreground mt-2">
-                      من: {order.created_by_worker?.full_name} • {format(new Date(order.created_at), 'dd/MM HH:mm')}
+                      {t('orders.created_by')}: {order.created_by_worker?.full_name} • {format(new Date(order.created_at), 'dd/MM HH:mm')}
                     </p>
                   </div>
                   
@@ -215,7 +225,7 @@ const MyDeliveries: React.FC = () => {
         {(!orders || orders.length === 0) && (
           <div className="text-center py-12 text-muted-foreground">
             <ShoppingCart className="w-12 h-12 mx-auto mb-3 opacity-50" />
-            <p>لا توجد طلبيات معينة لك</p>
+            <p>{t('deliveries.no_deliveries')}</p>
           </div>
         )}
       </div>
@@ -224,7 +234,7 @@ const MyDeliveries: React.FC = () => {
       <Dialog open={showDetailsDialog} onOpenChange={setShowDetailsDialog}>
         <DialogContent className="max-w-sm max-h-[90vh] overflow-y-auto" dir="rtl">
           <DialogHeader>
-            <DialogTitle>تفاصيل الطلبية</DialogTitle>
+            <DialogTitle>{t('orders.details')}</DialogTitle>
           </DialogHeader>
           <div className="space-y-4">
             {/* Customer Details */}
@@ -257,7 +267,7 @@ const MyDeliveries: React.FC = () => {
                   >
                     <span className="flex items-center gap-2">
                       <Navigation className="w-4 h-4 text-primary" />
-                      <span>موقع العميل على الخريطة</span>
+                      <span>{t('customers.search_location')}</span>
                     </span>
                     <ChevronDown className="w-4 h-4" />
                   </Button>
@@ -275,22 +285,22 @@ const MyDeliveries: React.FC = () => {
             
             {/* Items */}
             <div className="space-y-2">
-              <p className="font-bold">المنتجات:</p>
+              <p className="font-bold">{t('nav.products')}:</p>
               {selectedOrderItems?.map((item) => (
                 <div key={item.id} className="flex items-center justify-between p-3 bg-muted/50 rounded-lg">
                   <span className="font-medium">{item.product?.name}</span>
-                  <Badge variant="secondary">{item.quantity} صندوق</Badge>
+                  <Badge variant="secondary">{item.quantity} {t('common.box')}</Badge>
                 </div>
               ))}
               {(!selectedOrderItems || selectedOrderItems.length === 0) && (
-                <p className="text-center text-muted-foreground py-4">لا توجد منتجات</p>
+                <p className="text-center text-muted-foreground py-4">{t('orders.no_products')}</p>
               )}
             </div>
 
             {/* Status Update */}
             {selectedOrder && (selectedOrder.status === 'assigned' || selectedOrder.status === 'in_progress') && (
               <div className="space-y-2">
-                <p className="font-bold">تحديث الحالة:</p>
+                <p className="font-bold">{t('common.status')}:</p>
                 <Select
                   value={selectedOrder.status}
                   onValueChange={(val) => handleUpdateStatus(selectedOrder.id, val as OrderStatus)}
@@ -300,9 +310,9 @@ const MyDeliveries: React.FC = () => {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="assigned">تم التعيين</SelectItem>
-                    <SelectItem value="in_progress">قيد التوصيل</SelectItem>
-                    <SelectItem value="delivered">تم التوصيل</SelectItem>
+                    <SelectItem value="assigned">{t('orders.assigned')}</SelectItem>
+                    <SelectItem value="in_progress">{t('orders.in_progress')}</SelectItem>
+                    <SelectItem value="delivered">{t('orders.delivered')}</SelectItem>
                   </SelectContent>
                 </Select>
               </div>

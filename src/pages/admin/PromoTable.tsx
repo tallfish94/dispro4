@@ -18,14 +18,24 @@ import { Calendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Users, Calendar as CalendarIcon, Loader2, FileSpreadsheet, Search, Printer, Package, Download } from 'lucide-react';
 import { format, startOfMonth, endOfMonth, subMonths, startOfDay, endOfDay, subDays } from 'date-fns';
-import { ar } from 'date-fns/locale';
+import { ar, fr, enUS } from 'date-fns/locale';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import PromoPrintView from '@/components/print/PromoPrintView';
 import { useAuth } from '@/contexts/AuthContext';
+import { useLanguage, Language } from '@/contexts/LanguageContext';
 
 const PromoTable: React.FC = () => {
   const { activeBranch, role } = useAuth();
+  const { t, language } = useLanguage();
+
+  const getDateLocale = (lang: Language) => {
+    switch (lang) {
+      case 'fr': return fr;
+      case 'en': return enUS;
+      default: return ar;
+    }
+  };
   const [promos, setPromos] = useState<PromoWithDetails[]>([]);
   const [workers, setWorkers] = useState<Worker[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
@@ -77,7 +87,7 @@ const PromoTable: React.FC = () => {
       setProducts(productsRes.data || []);
     } catch (error) {
       console.error('Error fetching data:', error);
-      toast.error('فشل تحميل البيانات');
+      toast.error(t('stats.load_failed'));
     } finally {
       setIsLoading(false);
     }
@@ -162,12 +172,12 @@ const PromoTable: React.FC = () => {
   }, [products, productSearchQuery]);
 
   const getWorkerName = () => {
-    if (selectedWorker === 'all') return 'جميع العمال';
+    if (selectedWorker === 'all') return t('promos.all_workers');
     return workers.find(w => w.id === selectedWorker)?.full_name || '';
   };
 
   const getProductName = () => {
-    if (selectedProduct === 'all') return 'جميع المنتجات';
+    if (selectedProduct === 'all') return t('promos.all_products');
     return products.find(p => p.id === selectedProduct)?.name || '';
   };
 
@@ -189,11 +199,11 @@ const PromoTable: React.FC = () => {
       return `${format(startDate, 'dd/MM/yyyy')} - ${format(endDate, 'dd/MM/yyyy')}`;
     }
     if (dateFilterType === 'today') {
-      return `اليوم - ${format(now, 'dd/MM/yyyy')}`;
+      return `${t('date.today')} - ${format(now, 'dd/MM/yyyy')}`;
     }
     if (dateFilterType === 'yesterday') {
       const yesterday = subDays(now, 1);
-      return `أمس - ${format(yesterday, 'dd/MM/yyyy')}`;
+      return `${t('date.yesterday')} - ${format(yesterday, 'dd/MM/yyyy')}`;
     }
     if (dateFilterType === 'current') {
       return formatAlgerianDate(now);
@@ -202,7 +212,7 @@ const PromoTable: React.FC = () => {
       const lastMonth = subMonths(now, 1);
       return formatAlgerianDate(lastMonth);
     }
-    return 'كل الفترات';
+    return t('promos.all_periods');
   };
 
   const handlePrint = () => {
@@ -221,12 +231,12 @@ const PromoTable: React.FC = () => {
 
   const handleExportCSV = () => {
     if (filteredPromos.length === 0) {
-      toast.error('لا توجد بيانات للتصدير');
+      toast.error(t('promos.no_data_export'));
       return;
     }
 
-    // CSV headers
-    const headers = ['الرقم', 'الاسم', 'العنوان', 'الولاية', 'الهاتف', 'المنتج', 'مبيعات', 'مجاني', 'العامل', 'التاريخ'];
+    // CSV headers - use translated headers
+    const headers = ['#', t('common.name'), t('common.address'), t('customers.wilaya'), t('common.phone'), t('products.name'), t('promos.sales'), t('promos.free'), t('orders.worker'), t('common.date')];
     
     // CSV rows
     const rows = filteredPromos.map((promo, index) => [
@@ -245,7 +255,7 @@ const PromoTable: React.FC = () => {
     // Add totals row
     const totalVente = filteredPromos.reduce((sum, p) => sum + p.vente_quantity, 0);
     const totalGratuite = filteredPromos.reduce((sum, p) => sum + p.gratuite_quantity, 0);
-    rows.push(['', '', '', '', '', 'المجموع', totalVente, totalGratuite, '', '']);
+    rows.push(['', '', '', '', '', t('common.total'), totalVente, totalGratuite, '', '']);
 
     // Convert to CSV string with BOM for Arabic support
     const csvContent = '\uFEFF' + [
@@ -264,7 +274,7 @@ const PromoTable: React.FC = () => {
     document.body.removeChild(link);
     URL.revokeObjectURL(url);
     
-    toast.success('تم تصدير الملف بنجاح');
+    toast.success(t('promos.export_success'));
   };
 
   if (isLoading) {
@@ -289,7 +299,7 @@ const PromoTable: React.FC = () => {
       <div className="flex items-center justify-between no-print">
         <div className="flex items-center gap-2">
           <FileSpreadsheet className="w-6 h-6 text-primary" />
-          <h2 className="text-xl font-bold">جدول البرومو</h2>
+          <h2 className="text-xl font-bold">{t('promos.table')}</h2>
         </div>
         <div className="flex gap-2">
           <Button
@@ -299,7 +309,7 @@ const PromoTable: React.FC = () => {
             className="gap-2 font-semibold shadow-md"
           >
             <Download className="w-5 h-5" />
-            تصدير CSV
+            {t('common.export_csv')}
           </Button>
           <Button
             onClick={handlePrint}
@@ -307,7 +317,7 @@ const PromoTable: React.FC = () => {
             className="gap-2 font-semibold shadow-md"
           >
             <Printer className="w-5 h-5" />
-            طباعة
+            {t('common.print')}
           </Button>
         </div>
       </div>
@@ -318,7 +328,7 @@ const PromoTable: React.FC = () => {
         <Input
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
-          placeholder="البحث عن عميل، منتج، عامل..."
+          placeholder={t('promos.search_placeholder')}
           className="pr-10 text-right"
         />
       </div>
@@ -338,12 +348,12 @@ const PromoTable: React.FC = () => {
             <SelectValue />
           </SelectTrigger>
           <SelectContent className="bg-popover z-50">
-            <SelectItem value="today">اليوم</SelectItem>
-            <SelectItem value="yesterday">أمس</SelectItem>
-            <SelectItem value="current">الشهر الحالي</SelectItem>
-            <SelectItem value="last">الشهر الماضي</SelectItem>
-            <SelectItem value="custom">نطاق مخصص</SelectItem>
-            <SelectItem value="all">الكل</SelectItem>
+            <SelectItem value="today">{t('date.today')}</SelectItem>
+            <SelectItem value="yesterday">{t('date.yesterday')}</SelectItem>
+            <SelectItem value="current">{t('date.this_month')}</SelectItem>
+            <SelectItem value="last">{t('date.last_month')}</SelectItem>
+            <SelectItem value="custom">{t('date.custom')}</SelectItem>
+            <SelectItem value="all">{t('date.all')}</SelectItem>
           </SelectContent>
         </Select>
 
@@ -360,7 +370,7 @@ const PromoTable: React.FC = () => {
                   )}
                 >
                   <CalendarIcon className="ml-2 h-4 w-4" />
-                  {startDate ? format(startDate, "dd/MM/yyyy") : "من تاريخ"}
+                  {startDate ? format(startDate, "dd/MM/yyyy") : t('promos.from_date')}
                 </Button>
               </PopoverTrigger>
               <PopoverContent className="w-auto p-0 bg-popover z-50" align="start">
@@ -384,7 +394,7 @@ const PromoTable: React.FC = () => {
                   )}
                 >
                   <CalendarIcon className="ml-2 h-4 w-4" />
-                  {endDate ? format(endDate, "dd/MM/yyyy") : "إلى تاريخ"}
+                  {endDate ? format(endDate, "dd/MM/yyyy") : t('promos.to_date')}
                 </Button>
               </PopoverTrigger>
               <PopoverContent className="w-auto p-0 bg-popover z-50" align="start">
@@ -407,7 +417,7 @@ const PromoTable: React.FC = () => {
             <SelectValue />
           </SelectTrigger>
           <SelectContent className="bg-popover z-50">
-            <SelectItem value="all">جميع العمال</SelectItem>
+            <SelectItem value="all">{t('promos.all_workers')}</SelectItem>
             {filteredWorkers.map((worker) => (
               <SelectItem key={worker.id} value={worker.id}>
                 {worker.full_name}
@@ -430,12 +440,12 @@ const PromoTable: React.FC = () => {
               <Input
                 value={productSearchQuery}
                 onChange={(e) => setProductSearchQuery(e.target.value)}
-                placeholder="بحث عن منتج..."
+                placeholder={t('common.search')}
                 className="h-8 text-sm"
                 onClick={(e) => e.stopPropagation()}
               />
             </div>
-            <SelectItem value="all">جميع المنتجات</SelectItem>
+            <SelectItem value="all">{t('promos.all_products')}</SelectItem>
             {filteredProducts.map((product) => (
               <SelectItem key={product.id} value={product.id}>
                 {product.name}
@@ -449,15 +459,15 @@ const PromoTable: React.FC = () => {
       <Card className="bg-primary/5 no-print">
         <CardContent className="p-3">
           <div className="flex justify-between items-center">
-            <span className="text-sm text-muted-foreground">إجمالي العمليات:</span>
+            <span className="text-sm text-muted-foreground">{t('promos.total_operations')}:</span>
             <span className="font-bold">{filteredPromos.length}</span>
           </div>
           <div className="flex justify-between items-center">
-            <span className="text-sm text-muted-foreground">إجمالي المبيعات:</span>
+            <span className="text-sm text-muted-foreground">{t('promos.total_sales')}:</span>
             <span className="font-bold text-primary">{filteredPromos.reduce((sum, p) => sum + p.vente_quantity, 0)}</span>
           </div>
           <div className="flex justify-between items-center">
-            <span className="text-sm text-muted-foreground">إجمالي المجاني:</span>
+            <span className="text-sm text-muted-foreground">{t('promos.total_free')}:</span>
             <span className="font-bold text-primary">{filteredPromos.reduce((sum, p) => sum + p.gratuite_quantity, 0)}</span>
           </div>
         </CardContent>
@@ -466,7 +476,7 @@ const PromoTable: React.FC = () => {
       {/* Table */}
       <Card className="no-print">
         <CardHeader className="pb-2">
-          <CardTitle className="text-lg">سجل البرومو</CardTitle>
+          <CardTitle className="text-lg">{t('promos.table')}</CardTitle>
         </CardHeader>
         <CardContent className="p-0">
           <div className="overflow-x-auto">
@@ -474,15 +484,15 @@ const PromoTable: React.FC = () => {
               <TableHeader>
                 <TableRow className="bg-muted/50">
                   <TableHead className="text-right font-bold">#</TableHead>
-                  <TableHead className="text-right font-bold">الاسم</TableHead>
-                  <TableHead className="text-right font-bold">العنوان</TableHead>
-                  <TableHead className="text-right font-bold">الولاية</TableHead>
-                  <TableHead className="text-right font-bold">الهاتف</TableHead>
-                  <TableHead className="text-right font-bold">المنتج</TableHead>
-                  <TableHead className="text-center font-bold">مبيعات</TableHead>
-                  <TableHead className="text-center font-bold">مجاني</TableHead>
-                  <TableHead className="text-right font-bold">العامل</TableHead>
-                  <TableHead className="text-right font-bold">التاريخ</TableHead>
+                  <TableHead className="text-right font-bold">{t('common.name')}</TableHead>
+                  <TableHead className="text-right font-bold">{t('common.address')}</TableHead>
+                  <TableHead className="text-right font-bold">{t('customers.wilaya')}</TableHead>
+                  <TableHead className="text-right font-bold">{t('common.phone')}</TableHead>
+                  <TableHead className="text-right font-bold">{t('products.name')}</TableHead>
+                  <TableHead className="text-center font-bold">{t('promos.sales')}</TableHead>
+                  <TableHead className="text-center font-bold">{t('promos.free')}</TableHead>
+                  <TableHead className="text-right font-bold">{t('orders.worker')}</TableHead>
+                  <TableHead className="text-right font-bold">{t('common.date')}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -506,7 +516,7 @@ const PromoTable: React.FC = () => {
                     </TableCell>
                     <TableCell className="text-sm">{promo.worker?.full_name || '-'}</TableCell>
                     <TableCell className="text-sm text-muted-foreground">
-                      {format(new Date(promo.promo_date), 'dd/MM/yyyy', { locale: ar })}
+                      {format(new Date(promo.promo_date), 'dd/MM/yyyy', { locale: getDateLocale(language) })}
                     </TableCell>
                   </TableRow>
                 ))}
@@ -514,7 +524,7 @@ const PromoTable: React.FC = () => {
                 {filteredPromos.length === 0 && (
                   <TableRow>
                     <TableCell colSpan={10} className="text-center py-8 text-muted-foreground">
-                      لا توجد بيانات
+                      {t('common.no_data')}
                     </TableCell>
                   </TableRow>
                 )}
