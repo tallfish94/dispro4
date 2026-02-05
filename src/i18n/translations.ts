@@ -698,4 +698,8 @@ export const translations: Translations = {
   'permissions.system': { ar: 'نظامي', fr: 'Système', en: 'System' },
   'permissions.functional': { ar: 'وظيفي', fr: 'Fonctionnel', en: 'Functional' },
   'permissions.permission_count': { ar: 'صلاحية', fr: 'permission(s)', en: 'permission(s)' },
+  
+  // Offer badges in orders
+  'offers.offer_applied': { ar: 'عرض مطبق!', fr: 'Offre appliquée!', en: 'Offer Applied!' },
+  'offers.available_offer': { ar: 'عرض متاح', fr: 'Offre disponible', en: 'Available Offer' },
 };
