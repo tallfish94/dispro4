@@ -9,7 +9,8 @@ import { Separator } from '@/components/ui/separator';
 import { 
   Search, QrCode, Loader2, Package, User, Phone, MapPin, Calendar,
   CheckCircle, Clock, Truck, XCircle, UserCheck, Trash2, CreditCard,
-  Banknote, FileText, Wallet, AlertCircle, Flashlight, FlashlightOff
+  Banknote, FileText, Wallet, AlertCircle, Flashlight, FlashlightOff,
+  ZoomIn, ZoomOut
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
@@ -61,6 +62,9 @@ const OrderSearchDialog: React.FC<OrderSearchDialogProps> = ({ open, onOpenChang
   const [isScanning, setIsScanning] = useState(false);
   const [torchOn, setTorchOn] = useState(false);
   const [torchSupported, setTorchSupported] = useState(false);
+  const [zoomLevel, setZoomLevel] = useState(1);
+  const [zoomSupported, setZoomSupported] = useState(false);
+  const [maxZoom, setMaxZoom] = useState(1);
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const audioContextRef = useRef<AudioContext | null>(null);
@@ -68,6 +72,17 @@ const OrderSearchDialog: React.FC<OrderSearchDialogProps> = ({ open, onOpenChang
   const updateStatus = useUpdateOrderStatus();
   const deleteOrder = useDeleteOrder();
   const logActivity = useLogActivity();
+
+  // Vibrate phone on success
+  const vibratePhone = () => {
+    try {
+      if ('vibrate' in navigator) {
+        navigator.vibrate([100, 50, 100]); // Two short vibrations
+      }
+    } catch (e) {
+      console.log('Vibration not supported');
+    }
+  };
 
   // Play success beep sound
   const playSuccessBeep = () => {
@@ -90,6 +105,23 @@ const OrderSearchDialog: React.FC<OrderSearchDialogProps> = ({ open, onOpenChang
       oscillator.stop(ctx.currentTime + 0.15);
     } catch (e) {
       console.log('Audio not supported');
+    }
+  };
+
+  // Apply zoom to camera
+  const applyZoom = async (newZoom: number) => {
+    if (!streamRef.current) return;
+    
+    const track = streamRef.current.getVideoTracks()[0];
+    if (!track) return;
+    
+    try {
+      await track.applyConstraints({
+        advanced: [{ zoom: newZoom } as any]
+      });
+      setZoomLevel(newZoom);
+    } catch (e) {
+      console.log('Zoom apply failed:', e);
     }
   };
 
@@ -131,6 +163,9 @@ const OrderSearchDialog: React.FC<OrderSearchDialogProps> = ({ open, onOpenChang
     setIsScanning(false);
     setTorchOn(false);
     setTorchSupported(false);
+    setZoomLevel(1);
+    setZoomSupported(false);
+    setMaxZoom(1);
   };
 
   const startScanning = async () => {
@@ -149,7 +184,7 @@ const OrderSearchDialog: React.FC<OrderSearchDialogProps> = ({ open, onOpenChang
       streamRef.current = stream;
       setIsScanning(true);
       
-      // Check torch support
+      // Check torch and zoom support
       const track = stream.getVideoTracks()[0];
       if (track) {
         try {
@@ -157,8 +192,13 @@ const OrderSearchDialog: React.FC<OrderSearchDialogProps> = ({ open, onOpenChang
           if (capabilities.torch) {
             setTorchSupported(true);
           }
+          if (capabilities.zoom) {
+            setZoomSupported(true);
+            setMaxZoom(capabilities.zoom.max || 4);
+            setZoomLevel(capabilities.zoom.min || 1);
+          }
         } catch (e) {
-          // Torch not supported
+          // Torch/Zoom not supported
         }
       }
       
@@ -193,6 +233,7 @@ const OrderSearchDialog: React.FC<OrderSearchDialogProps> = ({ open, onOpenChang
               if (barcodes.length > 0) {
                 const code = barcodes[0].rawValue;
                 playSuccessBeep();
+                vibratePhone();
                 stopScanning();
                 setSearchCode(code);
                 await searchOrder(code);
@@ -425,19 +466,50 @@ const OrderSearchDialog: React.FC<OrderSearchDialogProps> = ({ open, onOpenChang
                 </div>
                 
                 {/* Torch button */}
-                {torchSupported && (
-                  <Button
-                    variant="secondary"
-                    size="icon"
-                    className="absolute top-2 right-2 bg-background/50 hover:bg-background/70"
-                    onClick={toggleTorch}
-                  >
-                    {torchOn ? (
-                      <Flashlight className="w-5 h-5 text-primary" />
-                    ) : (
-                      <FlashlightOff className="w-5 h-5 text-muted-foreground" />
-                    )}
-                  </Button>
+                {/* Control buttons container */}
+                <div className="absolute top-2 right-2 flex flex-col gap-2">
+                  {/* Torch button */}
+                  {torchSupported && (
+                    <Button
+                      variant="secondary"
+                      size="icon"
+                      className="bg-background/50 hover:bg-background/70"
+                      onClick={toggleTorch}
+                    >
+                      {torchOn ? (
+                        <Flashlight className="w-5 h-5 text-primary" />
+                      ) : (
+                        <FlashlightOff className="w-5 h-5 text-muted-foreground" />
+                      )}
+                    </Button>
+                  )}
+                </div>
+                
+                {/* Zoom controls */}
+                {zoomSupported && (
+                  <div className="absolute left-2 top-1/2 -translate-y-1/2 flex flex-col gap-2">
+                    <Button
+                      variant="secondary"
+                      size="icon"
+                      className="bg-background/50 hover:bg-background/70"
+                      onClick={() => applyZoom(Math.min(zoomLevel + 0.5, maxZoom))}
+                      disabled={zoomLevel >= maxZoom}
+                    >
+                      <ZoomIn className="w-5 h-5" />
+                    </Button>
+                    <div className="text-center text-xs text-foreground bg-background/50 rounded px-1 py-0.5">
+                      {zoomLevel.toFixed(1)}x
+                    </div>
+                    <Button
+                      variant="secondary"
+                      size="icon"
+                      className="bg-background/50 hover:bg-background/70"
+                      onClick={() => applyZoom(Math.max(zoomLevel - 0.5, 1))}
+                      disabled={zoomLevel <= 1}
+                    >
+                      <ZoomOut className="w-5 h-5" />
+                    </Button>
+                  </div>
                 )}
                 
                 <p className="absolute bottom-2 left-0 right-0 text-center text-foreground text-sm bg-background/30 py-1">
