@@ -12,30 +12,40 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '@/contexts/AuthContext';
+import { useLanguage } from '@/contexts/LanguageContext';
 import { useMyOrders, useOrderItems, useAssignOrder, useDeleteOrder } from '@/hooks/useOrders';
 import { format } from 'date-fns';
-import { ar } from 'date-fns/locale';
+import { ar, fr, enUS } from 'date-fns/locale';
 import PermissionGate from '@/components/auth/PermissionGate';
 import OrdersPrintView from '@/components/print/OrdersPrintView';
 import PrintOrdersDialog from '@/components/orders/PrintOrdersDialog';
 import CreateOrderDialog from '@/components/orders/CreateOrderDialog';
 import OrderSearchDialog from '@/components/orders/OrderSearchDialog';
 
-const STATUS_CONFIG = {
-  pending: { label: 'قيد الانتظار', color: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400', icon: Clock },
-  assigned: { label: 'تم التعيين', color: 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400', icon: UserCheck },
-  in_progress: { label: 'قيد التوصيل', color: 'bg-purple-100 text-purple-800 dark:bg-purple-900/30 dark:text-purple-400', icon: Truck },
-  delivered: { label: 'تم التوصيل', color: 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400', icon: CheckCircle },
-  cancelled: { label: 'ملغي', color: 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400', icon: XCircle },
-};
-
-const PAYMENT_TYPE_CONFIG = {
-  with_invoice: { label: 'بفاتورة', icon: Receipt, color: 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400' },
-  without_invoice: { label: 'بدون فاتورة', icon: ReceiptText, color: 'bg-orange-100 text-orange-800 dark:bg-orange-900/30 dark:text-orange-400' },
+const getDateLocale = (lang: string) => {
+  switch (lang) {
+    case 'fr': return fr;
+    case 'en': return enUS;
+    default: return ar;
+  }
 };
 
 const OrdersContent: React.FC = () => {
   const { workerId, activeBranch } = useAuth();
+  const { t, language } = useLanguage();
+  
+  const STATUS_CONFIG = {
+    pending: { label: t('orders.pending'), color: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400', icon: Clock },
+    assigned: { label: t('orders.assigned'), color: 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400', icon: UserCheck },
+    in_progress: { label: t('orders.in_progress'), color: 'bg-purple-100 text-purple-800 dark:bg-purple-900/30 dark:text-purple-400', icon: Truck },
+    delivered: { label: t('orders.delivered'), color: 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400', icon: CheckCircle },
+    cancelled: { label: t('orders.cancelled'), color: 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400', icon: XCircle },
+  };
+
+  const PAYMENT_TYPE_CONFIG = {
+    with_invoice: { label: t('orders.with_invoice'), icon: Receipt, color: 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400' },
+    without_invoice: { label: t('orders.without_invoice'), icon: ReceiptText, color: 'bg-orange-100 text-orange-800 dark:bg-orange-900/30 dark:text-orange-400' },
+  };
   
   const [showCreateDialog, setShowCreateDialog] = useState(false);
   const [showDetailsDialog, setShowDetailsDialog] = useState(false);
@@ -94,7 +104,7 @@ const OrdersContent: React.FC = () => {
         orderId: selectedOrderId,
         workerId: selectedWorker,
       });
-      toast.success('تم تعيين العامل بنجاح');
+      toast.success(t('orders.worker_assigned'));
       setShowAssignDialog(false);
       setSelectedWorker('');
     } catch (error: any) {
@@ -105,7 +115,7 @@ const OrdersContent: React.FC = () => {
   const handleDeleteOrder = async (orderId: string) => {
     try {
       await deleteOrder.mutateAsync(orderId);
-      toast.success('تم حذف الطلبية');
+      toast.success(t('orders.deleted'));
     } catch (error: any) {
       toast.error(error.message);
     }
@@ -289,7 +299,7 @@ const OrdersContent: React.FC = () => {
 
       {/* Header */}
       <div className="flex items-center justify-between">
-        <h2 className="text-xl font-bold">الطلبيات</h2>
+        <h2 className="text-xl font-bold">{t('orders.title')}</h2>
         <div className="flex items-center gap-2">
           <Button 
             variant="outline" 
@@ -305,11 +315,11 @@ const OrdersContent: React.FC = () => {
             disabled={!orders || orders.length === 0}
           >
             <Printer className="w-4 h-4 ml-2" />
-            طباعة
+            {t('common.print')}
           </Button>
           <Button size="sm" onClick={() => setShowCreateDialog(true)}>
             <ShoppingCart className="w-4 h-4 ml-2" />
-            طلبية جديدة
+            {t('orders.new')}
           </Button>
         </div>
       </div>
@@ -319,13 +329,13 @@ const OrdersContent: React.FC = () => {
         <Card className="bg-primary/10">
           <CardContent className="p-4 text-center">
             <p className="text-2xl font-bold">{orders?.length || 0}</p>
-            <p className="text-sm text-muted-foreground">إجمالي الطلبيات</p>
+            <p className="text-sm text-muted-foreground">{t('orders.total')}</p>
           </CardContent>
         </Card>
-        <Card className="bg-yellow-500/10">
+        <Card className="bg-accent">
           <CardContent className="p-4 text-center">
             <p className="text-2xl font-bold">{orders?.filter(o => o.status === 'pending').length || 0}</p>
-            <p className="text-sm text-muted-foreground">قيد الانتظار</p>
+            <p className="text-sm text-muted-foreground">{t('orders.pending')}</p>
           </CardContent>
         </Card>
       </div>
@@ -365,19 +375,19 @@ const OrdersContent: React.FC = () => {
                     {order.delivery_date && (
                       <div className="flex items-center gap-2 mt-2 text-sm text-muted-foreground">
                         <Calendar className="w-4 h-4" />
-                        {format(new Date(order.delivery_date), 'dd MMMM yyyy', { locale: ar })}
+                        {format(new Date(order.delivery_date), 'dd MMMM yyyy', { locale: getDateLocale(language) })}
                       </div>
                     )}
                     
                     {order.assigned_worker && (
                       <div className="flex items-center gap-2 mt-2 text-sm">
-                        <UserCheck className="w-4 h-4 text-green-600" />
-                        <span>العامل: {order.assigned_worker.full_name}</span>
+                        <UserCheck className="w-4 h-4 text-primary" />
+                        <span>{t('orders.worker')}: {order.assigned_worker.full_name}</span>
                       </div>
                     )}
                     
                     <p className="text-xs text-muted-foreground mt-2">
-                      {format(new Date(order.created_at), 'dd/MM/yyyy HH:mm', { locale: ar })}
+                      {format(new Date(order.created_at), 'dd/MM/yyyy HH:mm', { locale: getDateLocale(language) })}
                     </p>
                   </div>
                   
@@ -425,26 +435,26 @@ const OrdersContent: React.FC = () => {
         {(!orders || orders.length === 0) && (
           <div className="text-center py-12 text-muted-foreground">
             <ShoppingCart className="w-12 h-12 mx-auto mb-3 opacity-50" />
-            <p>لا توجد طلبيات</p>
+            <p>{t('orders.no_orders')}</p>
           </div>
         )}
       </div>
 
       {/* Order Details Dialog */}
       <Dialog open={showDetailsDialog} onOpenChange={setShowDetailsDialog}>
-        <DialogContent className="max-w-sm" dir="rtl">
+        <DialogContent className="max-w-sm" dir={language === 'ar' ? 'rtl' : 'ltr'}>
           <DialogHeader>
-            <DialogTitle>تفاصيل الطلبية</DialogTitle>
+            <DialogTitle>{t('orders.details')}</DialogTitle>
           </DialogHeader>
           <div className="space-y-3">
             {selectedOrderItems?.map((item) => (
               <div key={item.id} className="flex items-center justify-between p-3 bg-muted/50 rounded-lg">
                 <span className="font-medium">{item.product?.name}</span>
-                <Badge variant="secondary">{item.quantity} صندوق</Badge>
+                <Badge variant="secondary">{item.quantity} {t('common.box')}</Badge>
               </div>
             ))}
             {(!selectedOrderItems || selectedOrderItems.length === 0) && (
-              <p className="text-center text-muted-foreground py-4">لا توجد منتجات</p>
+              <p className="text-center text-muted-foreground py-4">{t('orders.no_products')}</p>
             )}
           </div>
         </DialogContent>
@@ -452,14 +462,14 @@ const OrdersContent: React.FC = () => {
 
       {/* Assign Worker Dialog */}
       <Dialog open={showAssignDialog} onOpenChange={setShowAssignDialog}>
-        <DialogContent className="max-w-sm" dir="rtl">
+        <DialogContent className="max-w-sm" dir={language === 'ar' ? 'rtl' : 'ltr'}>
           <DialogHeader>
-            <DialogTitle>تعيين عامل للطلبية</DialogTitle>
+            <DialogTitle>{t('orders.assign_worker')}</DialogTitle>
           </DialogHeader>
           <div className="space-y-4">
             <Select value={selectedWorker} onValueChange={setSelectedWorker}>
               <SelectTrigger>
-                <SelectValue placeholder="اختر العامل" />
+                <SelectValue placeholder={t('orders.select_worker')} />
               </SelectTrigger>
               <SelectContent>
                 {workers.map((worker) => (
@@ -479,7 +489,7 @@ const OrdersContent: React.FC = () => {
               ) : (
                 <UserCheck className="w-4 h-4 ml-2" />
               )}
-              تعيين العامل
+              {t('orders.assign_worker')}
             </Button>
           </div>
         </DialogContent>

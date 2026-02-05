@@ -138,7 +138,7 @@ const Settings: React.FC = () => {
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <Select value={language} onValueChange={(val) => setLanguage(val as 'ar' | 'fr')}>
+          <Select value={language} onValueChange={(val) => setLanguage(val as 'ar' | 'fr' | 'en')}>
             <SelectTrigger className="w-full">
               <SelectValue />
             </SelectTrigger>
@@ -151,6 +151,11 @@ const Settings: React.FC = () => {
               <SelectItem value="fr">
                 <span className="flex items-center gap-2">
                   🇫🇷 {t('settings.french')}
+                </span>
+              </SelectItem>
+              <SelectItem value="en">
+                <span className="flex items-center gap-2">
+                  🇺🇸 {t('settings.english')}
                 </span>
               </SelectItem>
             </SelectContent>
