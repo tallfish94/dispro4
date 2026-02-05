@@ -13,7 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { Switch } from '@/components/ui/switch';
 import { Badge } from '@/components/ui/badge';
-import { Plus, User, Loader2, Trash2, Phone, MapPin, Search, Pencil, Building2, ChevronDown, ChevronUp, Navigation, Shield, Tag } from 'lucide-react';
+import { Plus, User, Loader2, Trash2, Phone, MapPin, Search, Pencil, Building2, ChevronDown, ChevronUp, Navigation, Shield, Tag, UserCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { ALGERIAN_WILAYAS, DEFAULT_WILAYA } from '@/data/algerianWilayas';
 import LazyLocationPicker from '@/components/map/LazyLocationPicker';
@@ -32,6 +32,7 @@ const Customers: React.FC = () => {
   
   // Edit form state
   const [name, setName] = useState('');
+  const [internalName, setInternalName] = useState('');
   const [phone, setPhone] = useState('');
   const [address, setAddress] = useState('');
   const [wilaya, setWilaya] = useState(DEFAULT_WILAYA);
@@ -69,10 +70,12 @@ const Customers: React.FC = () => {
   // Then filter by search query
   const filteredCustomers = useMemo(() => {
     if (searchQuery.trim()) {
+      const query = searchQuery.toLowerCase();
       return filteredByBranch.filter(c => 
-        c.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        c.name.toLowerCase().includes(query) ||
+        c.internal_name?.toLowerCase().includes(query) ||
         c.phone?.includes(searchQuery) ||
-        c.wilaya?.toLowerCase().includes(searchQuery.toLowerCase())
+        c.wilaya?.toLowerCase().includes(query)
       );
     }
     return filteredByBranch;
@@ -122,6 +125,7 @@ const Customers: React.FC = () => {
         .from('customers')
         .update({
           name: name.trim(),
+          internal_name: internalName.trim() || null,
           phone: phone.trim() || null,
           address: address.trim() || null,
           wilaya: wilaya,
@@ -162,20 +166,22 @@ const Customers: React.FC = () => {
   const openEditDialog = (customer: Customer) => {
     setEditingCustomer(customer);
     setName(customer.name);
+    setInternalName(customer.internal_name || '');
     setPhone(customer.phone || '');
     setAddress(customer.address || '');
     setWilaya(customer.wilaya || DEFAULT_WILAYA);
     setBranchId(customer.branch_id || '');
     setLatitude(customer.latitude);
     setLongitude(customer.longitude);
-    setIsTrusted((customer as any).is_trusted || false);
-    setTrustNotes((customer as any).trust_notes || '');
+    setIsTrusted(customer.is_trusted || false);
+    setTrustNotes(customer.trust_notes || '');
     setShowMap(false);
     setShowEditDialog(true);
   };
 
   const resetForm = () => {
     setName('');
+    setInternalName('');
     setPhone('');
     setAddress('');
     setWilaya(DEFAULT_WILAYA);
@@ -270,9 +276,15 @@ const Customers: React.FC = () => {
                     <User className="w-5 h-5 text-primary" />
                   </div>
                   <div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2 flex-wrap">
                       <p className="font-bold">{customer.name}</p>
-                      {(customer as any).is_trusted && (
+                      {customer.internal_name && (
+                        <Badge variant="outline" className="text-xs border-primary/30 text-primary">
+                          <UserCircle className="w-3 h-3 ml-1" />
+                          {customer.internal_name}
+                        </Badge>
+                      )}
+                      {customer.is_trusted && (
                         <Badge variant="secondary" className="bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400 text-xs">
                           <Shield className="w-3 h-3 ml-1" />
                           موثوق
@@ -371,6 +383,19 @@ const Customers: React.FC = () => {
                 className="text-right"
                 autoFocus
               />
+            </div>
+            <div className="space-y-2">
+              <Label className="flex items-center gap-2">
+                <UserCircle className="w-4 h-4 text-primary" />
+                الاسم الداخلي (للفريق فقط)
+              </Label>
+              <Input
+                value={internalName}
+                onChange={(e) => setInternalName(e.target.value)}
+                placeholder="اسم مختصر أو لقب داخلي..."
+                className="text-right"
+              />
+              <p className="text-xs text-muted-foreground">هذا الاسم يظهر لفريق العمل فقط ولا يراه التاجر</p>
             </div>
             <div className="space-y-2">
               <Label>{t('common.phone')}</Label>

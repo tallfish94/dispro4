@@ -27,12 +27,16 @@ export interface Worker {
 export interface Customer {
   id: string;
   name: string;
+  internal_name?: string | null;
   phone: string | null;
   address: string | null;
   wilaya: string | null;
   branch_id: string | null;
   latitude: number | null;
   longitude: number | null;
+  location_type?: string | null;
+  is_trusted?: boolean | null;
+  trust_notes?: string | null;
   created_at: string;
   created_by: string | null;
 }
