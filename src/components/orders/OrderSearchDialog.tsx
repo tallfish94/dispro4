@@ -10,7 +10,7 @@ import {
   Search, QrCode, Loader2, Package, User, Phone, MapPin, Calendar,
   CheckCircle, Clock, Truck, XCircle, UserCheck, Trash2, CreditCard,
   Banknote, FileText, Wallet, AlertCircle, Flashlight, FlashlightOff,
-  ZoomIn, ZoomOut
+  ZoomIn, ZoomOut, SwitchCamera
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
@@ -62,9 +62,13 @@ const OrderSearchDialog: React.FC<OrderSearchDialogProps> = ({ open, onOpenChang
   const [isScanning, setIsScanning] = useState(false);
   const [torchOn, setTorchOn] = useState(false);
   const [torchSupported, setTorchSupported] = useState(false);
-  const [zoomLevel, setZoomLevel] = useState(1);
+  const [zoomLevel, setZoomLevel] = useState(() => {
+    const saved = localStorage.getItem('qr_scanner_zoom');
+    return saved ? parseFloat(saved) : 1;
+  });
   const [zoomSupported, setZoomSupported] = useState(false);
   const [maxZoom, setMaxZoom] = useState(1);
+  const [facingMode, setFacingMode] = useState<'environment' | 'user'>('environment');
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const audioContextRef = useRef<AudioContext | null>(null);
@@ -108,7 +112,7 @@ const OrderSearchDialog: React.FC<OrderSearchDialogProps> = ({ open, onOpenChang
     }
   };
 
-  // Apply zoom to camera
+  // Apply zoom to camera and save to localStorage
   const applyZoom = async (newZoom: number) => {
     if (!streamRef.current) return;
     
@@ -120,12 +124,26 @@ const OrderSearchDialog: React.FC<OrderSearchDialogProps> = ({ open, onOpenChang
         advanced: [{ zoom: newZoom } as any]
       });
       setZoomLevel(newZoom);
+      localStorage.setItem('qr_scanner_zoom', newZoom.toString());
     } catch (e) {
       console.log('Zoom apply failed:', e);
     }
   };
 
-  // Toggle torch/flashlight
+  // Switch between front and back camera
+  const switchCamera = async () => {
+    const newFacingMode = facingMode === 'environment' ? 'user' : 'environment';
+    setFacingMode(newFacingMode);
+    
+    // Stop current stream and restart with new facing mode
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach(track => track.stop());
+      streamRef.current = null;
+    }
+    
+    // Restart scanning with new camera
+    await startScanningWithFacingMode(newFacingMode);
+  };
   const toggleTorch = async () => {
     if (!streamRef.current) return;
     
@@ -163,17 +181,20 @@ const OrderSearchDialog: React.FC<OrderSearchDialogProps> = ({ open, onOpenChang
     setIsScanning(false);
     setTorchOn(false);
     setTorchSupported(false);
-    setZoomLevel(1);
     setZoomSupported(false);
     setMaxZoom(1);
   };
 
   const startScanning = async () => {
+    await startScanningWithFacingMode(facingMode);
+  };
+
+  const startScanningWithFacingMode = async (mode: 'environment' | 'user') => {
     try {
       // Request camera with mobile-friendly settings
       const constraints: MediaStreamConstraints = {
         video: { 
-          facingMode: { ideal: 'environment' },
+          facingMode: { ideal: mode },
           width: { ideal: 1280, min: 640 },
           height: { ideal: 720, min: 480 }
         },
@@ -194,8 +215,21 @@ const OrderSearchDialog: React.FC<OrderSearchDialogProps> = ({ open, onOpenChang
           }
           if (capabilities.zoom) {
             setZoomSupported(true);
-            setMaxZoom(capabilities.zoom.max || 4);
-            setZoomLevel(capabilities.zoom.min || 1);
+            const minZoom = capabilities.zoom.min || 1;
+            const maxZoomValue = capabilities.zoom.max || 4;
+            setMaxZoom(maxZoomValue);
+            
+            // Restore saved zoom level if within bounds
+            const savedZoom = localStorage.getItem('qr_scanner_zoom');
+            const initialZoom = savedZoom ? Math.min(Math.max(parseFloat(savedZoom), minZoom), maxZoomValue) : minZoom;
+            setZoomLevel(initialZoom);
+            
+            // Apply saved zoom
+            if (initialZoom > minZoom) {
+              await track.applyConstraints({
+                advanced: [{ zoom: initialZoom } as any]
+              });
+            }
           }
         } catch (e) {
           // Torch/Zoom not supported
@@ -465,9 +499,18 @@ const OrderSearchDialog: React.FC<OrderSearchDialogProps> = ({ open, onOpenChang
                   <div className="absolute bottom-0 right-0 w-8 h-8 border-b-4 border-r-4 border-primary rounded-br-lg" />
                 </div>
                 
-                {/* Torch button */}
                 {/* Control buttons container */}
                 <div className="absolute top-2 right-2 flex flex-col gap-2">
+                  {/* Switch camera button */}
+                  <Button
+                    variant="secondary"
+                    size="icon"
+                    className="bg-background/50 hover:bg-background/70"
+                    onClick={switchCamera}
+                  >
+                    <SwitchCamera className="w-5 h-5" />
+                  </Button>
+                  
                   {/* Torch button */}
                   {torchSupported && (
                     <Button
