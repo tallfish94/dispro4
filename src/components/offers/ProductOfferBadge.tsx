@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Gift, Calendar, Users, Sparkles, ChevronDown, ChevronUp } from 'lucide-react';
+import { Gift, Calendar, Users, Sparkles, ChevronDown, ChevronUp, Check } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import {
   Dialog,
@@ -22,9 +22,16 @@ import { cn } from '@/lib/utils';
 interface ProductOfferBadgeProps {
   productId: string;
   quantity: number;
+  piecesPerBox?: number;
+  onGiftCalculated?: (giftPieces: number) => void;
 }
 
-const ProductOfferBadge: React.FC<ProductOfferBadgeProps> = ({ productId, quantity }) => {
+const ProductOfferBadge: React.FC<ProductOfferBadgeProps> = ({ 
+  productId, 
+  quantity, 
+  piecesPerBox = 1,
+  onGiftCalculated 
+}) => {
   const { t, language, dir } = useLanguage();
   const [offers, setOffers] = useState<ProductOfferWithDetails[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -95,12 +102,43 @@ const ProductOfferBadge: React.FC<ProductOfferBadgeProps> = ({ productId, quanti
     return differenceInDays(end, today);
   };
 
+  // Calculate gift pieces for an offer based on quantity
+  const calculateGiftPieces = (offer: ProductOfferWithDetails, qty: number): number => {
+    if (qty < offer.min_quantity) return 0;
+    
+    // How many times the threshold is met
+    const timesApplied = Math.floor(qty / offer.min_quantity);
+    
+    // Gift quantity per threshold
+    const giftPerThreshold = offer.gift_quantity;
+    
+    // If gift is in boxes, convert to pieces
+    if (offer.gift_quantity_unit === 'box') {
+      return timesApplied * giftPerThreshold * piecesPerBox;
+    }
+    
+    // Gift is in pieces
+    return timesApplied * giftPerThreshold;
+  };
+
   // Find applicable offers based on quantity
   const applicableOffers = offers.filter(offer => {
     const minQty = offer.min_quantity;
     const maxQty = offer.max_quantity;
     return quantity >= minQty && (maxQty === null || quantity <= maxQty);
   });
+
+  // Calculate total gift pieces from all applicable offers
+  const totalGiftPieces = applicableOffers.reduce((total, offer) => {
+    return total + calculateGiftPieces(offer, quantity);
+  }, 0);
+
+  // Notify parent of gift calculation
+  useEffect(() => {
+    if (onGiftCalculated) {
+      onGiftCalculated(totalGiftPieces);
+    }
+  }, [totalGiftPieces, onGiftCalculated]);
 
   const handleOfferClick = (offer: ProductOfferWithDetails) => {
     setSelectedOffer(offer);
@@ -115,39 +153,42 @@ const ProductOfferBadge: React.FC<ProductOfferBadgeProps> = ({ productId, quanti
   const renderOfferCard = (offer: ProductOfferWithDetails) => {
     const isApplicable = applicableOffers.includes(offer);
     const daysRemaining = getDaysRemaining(offer.end_date);
+    const giftPieces = calculateGiftPieces(offer, quantity);
+    const timesApplied = quantity >= offer.min_quantity ? Math.floor(quantity / offer.min_quantity) : 0;
     
     return (
       <div
         key={offer.id}
         onClick={() => handleOfferClick(offer)}
         className={cn(
-          "relative overflow-hidden rounded-lg p-3 cursor-pointer transition-all duration-300",
+          "relative overflow-hidden rounded-lg p-3 cursor-pointer transition-all duration-300 border-2",
           isApplicable 
-            ? "bg-destructive text-destructive-foreground border-2 border-destructive animate-pulse shadow-lg shadow-destructive/30" 
-            : "bg-secondary/50 border border-dashed border-muted-foreground/30 hover:border-muted-foreground/50"
+            ? "bg-green-600 text-white border-green-500 animate-pulse shadow-lg shadow-green-500/40" 
+            : "bg-destructive text-white border-destructive"
         )}
       >
-        {/* Sparkle icon for applicable offers */}
+        {/* Success icon for applicable offers */}
         {isApplicable && (
           <div className="absolute top-1 end-1">
-            <Sparkles className="w-4 h-4 animate-bounce" />
+            <div className="bg-white rounded-full p-0.5">
+              <Check className="w-4 h-4 text-green-600" />
+            </div>
           </div>
         )}
         
         <div className="flex items-start gap-2">
-          <Gift className={cn(
-            "w-5 h-5 flex-shrink-0 mt-0.5",
-            isApplicable ? "text-destructive-foreground" : "text-muted-foreground"
-          )} />
+          <Gift className="w-5 h-5 flex-shrink-0 mt-0.5 text-white" />
           
           <div className="flex-1 min-w-0">
             {/* Status Badge */}
             <div className="flex items-center gap-2 mb-1 flex-wrap">
               <Badge 
-                variant={isApplicable ? "secondary" : "outline"} 
+                variant="secondary"
                 className={cn(
                   "text-[10px] px-1.5 py-0",
-                  isApplicable ? "bg-white/20 text-white border-white/30" : ""
+                  isApplicable 
+                    ? "bg-white/20 text-white border-white/30" 
+                    : "bg-white/20 text-white border-white/30"
                 )}
               >
                 {isApplicable ? t('offers.offer_applied') : t('offers.available_offer')}
@@ -157,11 +198,7 @@ const ProductOfferBadge: React.FC<ProductOfferBadgeProps> = ({ productId, quanti
               {daysRemaining !== null && (
                 <Badge 
                   variant="outline" 
-                  className={cn(
-                    "text-[10px] px-1.5 py-0",
-                    isApplicable ? "bg-white/20 text-white border-white/30" : "",
-                    daysRemaining <= 3 ? "bg-amber-500/20 text-amber-700 border-amber-400" : ""
-                  )}
+                  className="text-[10px] px-1.5 py-0 bg-white/20 text-white border-white/30"
                 >
                   {daysRemaining === 0 
                     ? t('offers.ends_today')
@@ -174,19 +211,28 @@ const ProductOfferBadge: React.FC<ProductOfferBadgeProps> = ({ productId, quanti
             </div>
             
             {/* Offer condition and reward */}
-            <p className={cn(
-              "text-sm font-bold",
-              isApplicable ? "text-white" : "text-foreground"
-            )}>
+            <p className="text-sm font-bold text-white">
               {t('offers.buy')} {offer.min_quantity}+ → {getGiftText(offer)}
             </p>
             
+            {/* Gift calculation when applicable */}
+            {isApplicable && giftPieces > 0 && (
+              <div className="mt-2 p-2 bg-white/20 rounded-md">
+                <div className="flex items-center gap-1 text-xs text-white">
+                  <Sparkles className="w-3 h-3" />
+                  <span className="font-bold">
+                    {t('offers.you_get')}: +{giftPieces} {t('offers.unit_piece')} {t('common.free')}
+                  </span>
+                </div>
+                <p className="text-[10px] text-white/80 mt-0.5">
+                  ({timesApplied} × {offer.gift_quantity} {getUnitLabel(offer.gift_quantity_unit || 'piece')})
+                </p>
+              </div>
+            )}
+            
             {/* Worker reward if exists */}
             {getWorkerRewardText(offer) && (
-              <div className={cn(
-                "flex items-center gap-1 mt-1 text-xs",
-                isApplicable ? "text-white/80" : "text-muted-foreground"
-              )}>
+              <div className="flex items-center gap-1 mt-1 text-xs text-white/80">
                 <Users className="w-3 h-3" />
                 <span>{t('offers.your_reward')}: {getWorkerRewardText(offer)}</span>
               </div>
