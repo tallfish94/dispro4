@@ -135,7 +135,10 @@ const OrderSearchDialog: React.FC<OrderSearchDialogProps> = ({ open, onOpenChang
     
     setIsSearching(true);
     try {
-      // Search by short code (first 8 chars of UUID)
+      // Convert to lowercase for UUID matching
+      const searchCode = code.trim().toLowerCase();
+      
+      // Search by short code (first 8 chars of UUID) using ilike with * wildcard
       const { data: orders, error } = await supabase
         .from('orders')
         .select(`
@@ -144,7 +147,7 @@ const OrderSearchDialog: React.FC<OrderSearchDialogProps> = ({ open, onOpenChang
           created_by_worker:workers!orders_created_by_fkey(id, full_name, username),
           assigned_worker:workers!orders_assigned_worker_id_fkey(id, full_name, username)
         `)
-        .or(`id.ilike.${code}%,id.eq.${code}`);
+        .ilike('id', `${searchCode}%`);
       
       if (error) throw error;
       
