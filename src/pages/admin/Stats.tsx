@@ -4,6 +4,7 @@ import { PromoWithDetails, Worker, OrderWithDetails, Customer } from '@/types/da
 import { Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '@/contexts/AuthContext';
+import { useLanguage } from '@/contexts/LanguageContext';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import PromoStats from '@/components/stats/PromoStats';
 import OrderStats from '@/components/stats/OrderStats';
@@ -14,6 +15,7 @@ import DateRangeFilter, { DateFilterType, getDateRangeFromFilter } from '@/compo
 
 const Stats: React.FC = () => {
   const { activeBranch } = useAuth();
+  const { t } = useLanguage();
   const [promos, setPromos] = useState<PromoWithDetails[]>([]);
   const [orders, setOrders] = useState<OrderWithDetails[]>([]);
   const [workers, setWorkers] = useState<Worker[]>([]);
@@ -74,7 +76,7 @@ const Stats: React.FC = () => {
       setCustomers(customersRes.data || []);
     } catch (error) {
       console.error('Error fetching data:', error);
-      toast.error('فشل تحميل البيانات');
+      toast.error(t('stats.load_failed'));
     } finally {
       setIsLoading(false);
     }
@@ -137,7 +139,7 @@ const Stats: React.FC = () => {
 
   return (
     <div className="p-4 space-y-4">
-      <h2 className="text-xl font-bold">الإحصائيات</h2>
+      <h2 className="text-xl font-bold">{t('stats.title')}</h2>
 
       {/* Shared Date Filter */}
       <DateRangeFilter
@@ -151,11 +153,11 @@ const Stats: React.FC = () => {
 
       <Tabs defaultValue="orders" className="w-full">
         <TabsList className="w-full grid grid-cols-5 h-auto">
-          <TabsTrigger value="orders" className="text-xs py-2">الطلبات</TabsTrigger>
-          <TabsTrigger value="sales" className="text-xs py-2">المبيعات</TabsTrigger>
-          <TabsTrigger value="products" className="text-xs py-2">المنتجات</TabsTrigger>
-          <TabsTrigger value="customers" className="text-xs py-2">العملاء</TabsTrigger>
-          <TabsTrigger value="promos" className="text-xs py-2">العروض</TabsTrigger>
+          <TabsTrigger value="orders" className="text-xs py-2">{t('stats.orders_tab')}</TabsTrigger>
+          <TabsTrigger value="sales" className="text-xs py-2">{t('stats.sales_tab')}</TabsTrigger>
+          <TabsTrigger value="products" className="text-xs py-2">{t('stats.products_tab')}</TabsTrigger>
+          <TabsTrigger value="customers" className="text-xs py-2">{t('stats.customers_tab')}</TabsTrigger>
+          <TabsTrigger value="promos" className="text-xs py-2">{t('stats.promos_tab')}</TabsTrigger>
         </TabsList>
         
         <TabsContent value="orders" className="mt-4">

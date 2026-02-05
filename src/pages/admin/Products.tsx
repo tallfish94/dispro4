@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { Product } from '@/types/database';
 import { useAuth } from '@/contexts/AuthContext';
+import { useLanguage } from '@/contexts/LanguageContext';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -24,6 +25,7 @@ interface ProductGroup {
 
 const Products: React.FC = () => {
   const { workerId } = useAuth();
+  const { t } = useLanguage();
   const [products, setProducts] = useState<Product[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [showAddDialog, setShowAddDialog] = useState(false);
@@ -72,7 +74,7 @@ const Products: React.FC = () => {
       setProducts(data || []);
     } catch (error) {
       console.error('Error fetching products:', error);
-      toast.error('فشل تحميل المنتجات');
+      toast.error(t('stats.load_failed'));
     } finally {
       setIsLoading(false);
     }
@@ -82,12 +84,12 @@ const Products: React.FC = () => {
     e.preventDefault();
 
     if (!productName.trim()) {
-      toast.error('الرجاء إدخال اسم المنتج');
+      toast.error(t('products.enter_name'));
       return;
     }
 
     if (piecesPerBox < 1) {
-      toast.error('عدد القطع يجب أن يكون 1 على الأقل');
+      toast.error(t('validation.min_one'));
       return;
     }
 
@@ -106,7 +108,7 @@ const Products: React.FC = () => {
 
       if (error) throw error;
 
-      toast.success('تم إضافة المنتج بنجاح');
+      toast.success(t('products.added'));
       setShowAddDialog(false);
       setProductName('');
       setPiecesPerBox(1);
@@ -118,7 +120,7 @@ const Products: React.FC = () => {
       fetchProducts();
     } catch (error: any) {
       console.error('Error adding product:', error);
-      toast.error(error.message || 'فشل إضافة المنتج');
+      toast.error(error.message || t('common.error'));
     } finally {
       setIsSaving(false);
     }
@@ -137,10 +139,10 @@ const Products: React.FC = () => {
         p.id === product.id ? { ...p, is_active: !p.is_active } : p
       ));
       
-      toast.success(product.is_active ? 'تم تعطيل المنتج' : 'تم تفعيل المنتج');
+      toast.success(product.is_active ? t('products.deactivated') : t('products.activated'));
     } catch (error) {
       console.error('Error toggling product status:', error);
-      toast.error('فشل تحديث الحالة');
+      toast.error(t('common.error'));
     }
   };
 
@@ -345,12 +347,12 @@ const Products: React.FC = () => {
 
       if (error) throw error;
 
-      toast.success('تم حذف المنتج بنجاح');
+      toast.success(t('products.deleted'));
       setProductToDelete(null);
       fetchProducts();
     } catch (error: any) {
       console.error('Error deleting product:', error);
-      toast.error(error.message || 'فشل حذف المنتج');
+      toast.error(error.message || t('common.error'));
     } finally {
       setIsDeleting(false);
     }
@@ -368,7 +370,7 @@ const Products: React.FC = () => {
     <div className="p-4 space-y-4">
       {/* Header */}
       <div className="flex items-center justify-between">
-        <h2 className="text-xl font-bold">إدارة المنتجات</h2>
+        <h2 className="text-xl font-bold">{t('products.title')}</h2>
         <div className="flex items-center gap-2">
           <Button 
             size="sm" 
@@ -376,26 +378,26 @@ const Products: React.FC = () => {
             onClick={() => setShowStampPriceDialog(true)}
           >
             <Stamp className="w-4 h-4 ml-2" />
-            نطاقات الطابع
+            {t('products.stamp_tiers')}
           </Button>
           <Dialog open={showAddDialog} onOpenChange={setShowAddDialog}>
             <DialogTrigger asChild>
               <Button size="sm">
                 <Plus className="w-4 h-4 ml-2" />
-                إضافة منتج
+                {t('products.add')}
               </Button>
             </DialogTrigger>
             <DialogContent className="max-w-md max-h-[90vh] overflow-y-auto" dir="rtl">
               <DialogHeader>
-                <DialogTitle>إضافة منتج جديد</DialogTitle>
+                <DialogTitle>{t('products.add_new')}</DialogTitle>
               </DialogHeader>
               <form onSubmit={handleAddProduct} className="space-y-4">
                 <div className="space-y-2">
-                <Label>اسم المنتج</Label>
+                <Label>{t('products.name')}</Label>
                 <Input
                   value={productName}
                   onChange={(e) => setProductName(e.target.value)}
-                  placeholder="أدخل اسم المنتج"
+                  placeholder={t('products.enter_name')}
                   className="text-right"
                   autoFocus
                 />
@@ -403,24 +405,24 @@ const Products: React.FC = () => {
               <div className="space-y-2">
                 <Label className="flex items-center gap-2">
                   <Box className="w-4 h-4" />
-                  عدد القطع في العلبة
+                  {t('products.pieces_per_box')}
                 </Label>
                 <Input
                   type="number"
                   min={1}
                   value={piecesPerBox}
                   onChange={(e) => setPiecesPerBox(parseInt(e.target.value) || 1)}
-                  placeholder="أدخل عدد القطع"
+                  placeholder={t('products.pieces_per_box')}
                   className="text-right"
                 />
               </div>
               
               {/* Pricing Section */}
               <div className="pt-2 border-t">
-                <Label className="text-base font-semibold mb-3 block">الأسعار (دج)</Label>
+                <Label className="text-base font-semibold mb-3 block">{t('products.prices')}</Label>
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-1.5">
-                    <Label className="text-xs text-muted-foreground">سعر السبر غرو</Label>
+                    <Label className="text-xs text-muted-foreground">{t('products.price_super_gros')}</Label>
                     <Input
                       type="number"
                       min={0}
@@ -431,7 +433,7 @@ const Products: React.FC = () => {
                     />
                   </div>
                   <div className="space-y-1.5">
-                    <Label className="text-xs text-muted-foreground">سعر الغرو</Label>
+                    <Label className="text-xs text-muted-foreground">{t('products.price_gros')}</Label>
                     <Input
                       type="number"
                       min={0}
@@ -442,7 +444,7 @@ const Products: React.FC = () => {
                     />
                   </div>
                   <div className="space-y-1.5">
-                    <Label className="text-xs text-muted-foreground">سعر الفاتورة</Label>
+                    <Label className="text-xs text-muted-foreground">{t('products.price_invoice')}</Label>
                     <Input
                       type="number"
                       min={0}
@@ -453,7 +455,7 @@ const Products: React.FC = () => {
                     />
                   </div>
                   <div className="space-y-1.5">
-                    <Label className="text-xs text-muted-foreground">سعر التجزئة</Label>
+                    <Label className="text-xs text-muted-foreground">{t('products.price_retail')}</Label>
                     <Input
                       type="number"
                       min={0}
@@ -464,7 +466,7 @@ const Products: React.FC = () => {
                     />
                   </div>
                   <div className="col-span-2 space-y-1.5">
-                    <Label className="text-xs text-muted-foreground">سعر بدون فاتورة</Label>
+                    <Label className="text-xs text-muted-foreground">{t('products.price_no_invoice')}</Label>
                     <Input
                       type="number"
                       min={0}
@@ -481,10 +483,10 @@ const Products: React.FC = () => {
                 {isSaving ? (
                   <>
                     <Loader2 className="w-4 h-4 ml-2 animate-spin" />
-                    جاري الإضافة...
+                    {t('common.loading')}
                   </>
                 ) : (
-                  'إضافة المنتج'
+                  t('products.add')
                 )}
                 </Button>
               </form>
