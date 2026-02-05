@@ -162,6 +162,85 @@ export type Database = {
           },
         ]
       }
+      customer_accounts: {
+        Row: {
+          address: string | null
+          approved_at: string | null
+          approved_by: string | null
+          business_type: string | null
+          created_at: string
+          customer_id: string | null
+          full_name: string
+          id: string
+          password_hash: string
+          phone: string
+          rejection_reason: string | null
+          status: string
+          store_name: string
+          updated_at: string
+          username: string
+          wilaya: string | null
+        }
+        Insert: {
+          address?: string | null
+          approved_at?: string | null
+          approved_by?: string | null
+          business_type?: string | null
+          created_at?: string
+          customer_id?: string | null
+          full_name: string
+          id?: string
+          password_hash: string
+          phone: string
+          rejection_reason?: string | null
+          status?: string
+          store_name: string
+          updated_at?: string
+          username: string
+          wilaya?: string | null
+        }
+        Update: {
+          address?: string | null
+          approved_at?: string | null
+          approved_by?: string | null
+          business_type?: string | null
+          created_at?: string
+          customer_id?: string | null
+          full_name?: string
+          id?: string
+          password_hash?: string
+          phone?: string
+          rejection_reason?: string | null
+          status?: string
+          store_name?: string
+          updated_at?: string
+          username?: string
+          wilaya?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "customer_accounts_approved_by_fkey"
+            columns: ["approved_by"]
+            isOneToOne: false
+            referencedRelation: "workers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "customer_accounts_approved_by_fkey"
+            columns: ["approved_by"]
+            isOneToOne: false
+            referencedRelation: "workers_safe"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "customer_accounts_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "customers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       customer_special_prices: {
         Row: {
           created_at: string
@@ -348,6 +427,7 @@ export type Database = {
           branch_id: string | null
           created_at: string
           created_by: string
+          created_by_customer: string | null
           customer_id: string
           delivery_date: string | null
           id: string
@@ -365,6 +445,7 @@ export type Database = {
           branch_id?: string | null
           created_at?: string
           created_by: string
+          created_by_customer?: string | null
           customer_id: string
           delivery_date?: string | null
           id?: string
@@ -382,6 +463,7 @@ export type Database = {
           branch_id?: string | null
           created_at?: string
           created_by?: string
+          created_by_customer?: string | null
           customer_id?: string
           delivery_date?: string | null
           id?: string
@@ -414,6 +496,13 @@ export type Database = {
             columns: ["branch_id"]
             isOneToOne: false
             referencedRelation: "branches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "orders_created_by_customer_fkey"
+            columns: ["created_by_customer"]
+            isOneToOne: false
+            referencedRelation: "customer_accounts"
             referencedColumns: ["id"]
           },
           {
@@ -1027,6 +1116,7 @@ export type Database = {
       }
     }
     Functions: {
+      get_customer_account_id: { Args: never; Returns: string }
       get_user_role: {
         Args: never
         Returns: Database["public"]["Enums"]["app_role"]
@@ -1055,6 +1145,7 @@ export type Database = {
       }
       is_admin: { Args: never; Returns: boolean }
       is_admin_of_branch: { Args: { p_branch_id: string }; Returns: boolean }
+      is_approved_customer: { Args: never; Returns: boolean }
       is_branch_admin: { Args: never; Returns: boolean }
       is_worker: { Args: never; Returns: boolean }
       search_orders_by_prefix: {
@@ -1065,6 +1156,19 @@ export type Database = {
       }
       show_limit: { Args: never; Returns: number }
       show_trgm: { Args: { "": string }; Returns: string[] }
+      verify_customer_password: {
+        Args: { p_password_hash: string; p_username: string }
+        Returns: {
+          created_at: string
+          customer_id: string
+          full_name: string
+          id: string
+          phone: string
+          status: string
+          store_name: string
+          username: string
+        }[]
+      }
       verify_worker_password: {
         Args: { p_password_hash: string; p_username: string }
         Returns: {
