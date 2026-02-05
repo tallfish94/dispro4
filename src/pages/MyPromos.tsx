@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { PromoWithDetails, Customer, Product } from '@/types/database';
 import { useAuth } from '@/contexts/AuthContext';
+import { useLanguage } from '@/contexts/LanguageContext';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -13,7 +14,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Package, Calendar, User, Loader2, Search, Pencil, Trash2, Activity, Plus } from 'lucide-react';
 import AddPromoDialog from '@/components/promo/AddPromoDialog';
 import { format } from 'date-fns';
-import { ar } from 'date-fns/locale';
+import { ar, fr, enUS } from 'date-fns/locale';
 import { toast } from 'sonner';
 import { useLogActivity, useMyActivityLogs } from '@/hooks/useActivityLogs';
 import { ACTION_TYPES, ENTITY_TYPES } from '@/types/activityLog';
@@ -21,8 +22,17 @@ import { Badge } from '@/components/ui/badge';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import PermissionGate from '@/components/auth/PermissionGate';
 
+const getDateLocale = (language: string) => {
+  switch (language) {
+    case 'fr': return fr;
+    case 'en': return enUS;
+    default: return ar;
+  }
+};
+
 const MyPromosContent: React.FC = () => {
   const { workerId, activeBranch } = useAuth();
+  const { t, language } = useLanguage();
   const [promos, setPromos] = useState<PromoWithDetails[]>([]);
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
@@ -70,7 +80,7 @@ const MyPromosContent: React.FC = () => {
       if (productsRes.data) setProducts(productsRes.data);
     } catch (error) {
       console.error('Error fetching data:', error);
-      toast.error('فشل تحميل البيانات');
+      toast.error(t('stats.load_failed'));
     } finally {
       setIsLoading(false);
     }
@@ -115,7 +125,7 @@ const MyPromosContent: React.FC = () => {
         },
       });
 
-      toast.success('تم تعديل العملية بنجاح');
+      toast.success(t('common.operation_updated'));
       setShowEditDialog(false);
       fetchData();
     } catch (error: any) {
@@ -126,7 +136,7 @@ const MyPromosContent: React.FC = () => {
   };
 
   const handleDelete = async (promo: PromoWithDetails) => {
-    if (!confirm('هل أنت متأكد من حذف هذه العملية؟')) return;
+    if (!confirm(t('common.confirm_delete'))) return;
 
     try {
       const { error } = await supabase
@@ -147,7 +157,7 @@ const MyPromosContent: React.FC = () => {
         },
       });
 
-      toast.success('تم حذف العملية');
+      toast.success(t('common.operation_deleted'));
       fetchData();
     } catch (error: any) {
       toast.error(error.message);
@@ -192,7 +202,7 @@ const MyPromosContent: React.FC = () => {
         <Card className="bg-gradient-to-l from-primary to-primary/80 text-primary-foreground">
           <CardContent className="p-4">
             <div className="text-center">
-              <p className="text-primary-foreground/80 text-sm">المبيعات</p>
+              <p className="text-primary-foreground/80 text-sm">{t('common.sales')}</p>
               <p className="text-3xl font-bold">{totalVente}</p>
             </div>
           </CardContent>
@@ -200,7 +210,7 @@ const MyPromosContent: React.FC = () => {
         <Card className="bg-gradient-to-l from-green-600 to-green-500 text-white">
           <CardContent className="p-4">
             <div className="text-center">
-              <p className="text-white/80 text-sm">المجاني</p>
+              <p className="text-white/80 text-sm">{t('common.free')}</p>
               <p className="text-3xl font-bold">{totalGratuite}</p>
             </div>
           </CardContent>
@@ -214,14 +224,14 @@ const MyPromosContent: React.FC = () => {
         size="lg"
       >
         <Plus className="w-5 h-5" />
-        إضافة عرض جديد
+        {t('promos.add_new')}
       </Button>
 
       {/* Tabs */}
       <Tabs defaultValue="promos" className="w-full">
         <TabsList className="grid w-full grid-cols-2">
-          <TabsTrigger value="promos">عملياتي</TabsTrigger>
-          <TabsTrigger value="activity">الأحداث</TabsTrigger>
+          <TabsTrigger value="promos">{t('common.my_operations')}</TabsTrigger>
+          <TabsTrigger value="activity">{t('common.events')}</TabsTrigger>
         </TabsList>
         
         <TabsContent value="promos" className="space-y-4 mt-4">
@@ -231,19 +241,19 @@ const MyPromosContent: React.FC = () => {
             <Input
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="البحث عن عميل أو منتج..."
+              placeholder={t('common.search_placeholder')}
               className="pr-10 text-right"
             />
           </div>
 
           {/* Promos List */}
           <div>
-            <h3 className="text-lg font-bold mb-3">سجل العروض ({filteredPromos.length})</h3>
+            <h3 className="text-lg font-bold mb-3">{t('common.promo_record')} ({filteredPromos.length})</h3>
             
             {filteredPromos.length === 0 ? (
               <div className="text-center py-12 text-muted-foreground">
                 <Package className="w-12 h-12 mx-auto mb-3 opacity-50" />
-                <p>{searchQuery ? 'لا توجد نتائج للبحث' : 'لا توجد عروض مسجلة'}</p>
+                <p>{searchQuery ? t('common.no_results') : t('common.no_promos')}</p>
               </div>
             ) : (
               <div className="space-y-3">
@@ -254,11 +264,11 @@ const MyPromosContent: React.FC = () => {
                         <div className="flex-1">
                           <div className="flex items-center gap-2 mb-2 flex-wrap">
                             <span className="bg-primary/10 text-primary px-2 py-1 rounded-md text-sm font-bold">
-                              {promo.vente_quantity} مبيعات
+                              {promo.vente_quantity} {t('common.sales')}
                             </span>
                             {promo.gratuite_quantity > 0 && (
                               <span className="bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400 px-2 py-1 rounded-md text-sm font-bold">
-                                {promo.gratuite_quantity} مجاني
+                                {promo.gratuite_quantity} {t('common.free')}
                               </span>
                             )}
                             <span className="font-bold">{promo.product?.name}</span>
@@ -270,7 +280,7 @@ const MyPromosContent: React.FC = () => {
                           <div className="flex items-center gap-2 text-sm text-muted-foreground mt-1">
                             <Calendar className="w-4 h-4" />
                             <span>
-                              {format(new Date(promo.promo_date), 'dd MMM yyyy - HH:mm', { locale: ar })}
+                              {format(new Date(promo.promo_date), 'dd MMM yyyy - HH:mm', { locale: getDateLocale(language) })}
                             </span>
                           </div>
                           {promo.notes && (
@@ -330,7 +340,7 @@ const MyPromosContent: React.FC = () => {
                       </div>
                     )}
                     <p className="text-xs text-muted-foreground mt-2">
-                      {format(new Date(log.created_at), 'dd/MM/yyyy HH:mm', { locale: ar })}
+                      {format(new Date(log.created_at), 'dd/MM/yyyy HH:mm', { locale: getDateLocale(language) })}
                     </p>
                   </CardContent>
                 </Card>
@@ -339,7 +349,7 @@ const MyPromosContent: React.FC = () => {
               {(!myLogs || myLogs.length === 0) && (
                 <div className="text-center py-12 text-muted-foreground">
                   <Activity className="w-12 h-12 mx-auto mb-3 opacity-50" />
-                  <p>لا توجد أحداث مسجلة</p>
+                  <p>{t('common.no_events')}</p>
                 </div>
               )}
             </div>
@@ -351,11 +361,11 @@ const MyPromosContent: React.FC = () => {
       <Dialog open={showEditDialog} onOpenChange={setShowEditDialog}>
         <DialogContent className="max-w-sm" dir="rtl">
           <DialogHeader>
-            <DialogTitle>تعديل العملية</DialogTitle>
+            <DialogTitle>{t('common.edit_operation')}</DialogTitle>
           </DialogHeader>
           <div className="space-y-4">
             <div className="space-y-2">
-              <Label>العميل</Label>
+              <Label>{t('print.customer')}</Label>
               <Select value={editCustomer} onValueChange={setEditCustomer}>
                 <SelectTrigger>
                   <SelectValue />
@@ -369,7 +379,7 @@ const MyPromosContent: React.FC = () => {
             </div>
             
             <div className="space-y-2">
-              <Label>المنتج</Label>
+              <Label>{t('products.name')}</Label>
               <Select value={editProduct} onValueChange={setEditProduct}>
                 <SelectTrigger>
                   <SelectValue />
@@ -384,7 +394,7 @@ const MyPromosContent: React.FC = () => {
             
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label>كمية البيع</Label>
+                <Label>{t('common.sale_quantity')}</Label>
                 <Input
                   type="number"
                   value={editVente}
@@ -393,7 +403,7 @@ const MyPromosContent: React.FC = () => {
                 />
               </div>
               <div className="space-y-2">
-                <Label>كمية المجاني</Label>
+                <Label>{t('common.free_quantity')}</Label>
                 <Input
                   type="number"
                   value={editGratuite}
@@ -404,7 +414,7 @@ const MyPromosContent: React.FC = () => {
             </div>
             
             <div className="space-y-2">
-              <Label>ملاحظات</Label>
+              <Label>{t('common.notes')}</Label>
               <Textarea
                 value={editNotes}
                 onChange={(e) => setEditNotes(e.target.value)}
@@ -414,7 +424,7 @@ const MyPromosContent: React.FC = () => {
             
             <Button onClick={handleSaveEdit} className="w-full" disabled={isSaving}>
               {isSaving ? <Loader2 className="w-4 h-4 ml-2 animate-spin" /> : null}
-              حفظ التعديلات
+              {t('common.save_changes')}
             </Button>
           </div>
         </DialogContent>

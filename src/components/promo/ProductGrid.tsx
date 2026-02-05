@@ -1,6 +1,7 @@
 import React from 'react';
 import { Package } from 'lucide-react';
 import { Product } from '@/types/database';
+import { useLanguage } from '@/contexts/LanguageContext';
 import { cn } from '@/lib/utils';
 
 interface ProductGridProps {
@@ -10,6 +11,8 @@ interface ProductGridProps {
 }
 
 const ProductGrid: React.FC<ProductGridProps> = ({ products, onProductSelect, isLoading }) => {
+  const { t } = useLanguage();
+
   if (isLoading) {
     return (
       <div className="grid grid-cols-2 gap-3 p-4">
@@ -27,8 +30,8 @@ const ProductGrid: React.FC<ProductGridProps> = ({ products, onProductSelect, is
     return (
       <div className="flex flex-col items-center justify-center py-12 text-muted-foreground">
         <Package className="w-12 h-12 mb-3 opacity-50" />
-        <p className="text-lg font-medium">لا توجد منتجات</p>
-        <p className="text-sm">سيتم إضافة المنتجات من قبل المدير</p>
+        <p className="text-lg font-medium">{t('products.no_products')}</p>
+        <p className="text-sm">{t('products.no_products_desc')}</p>
       </div>
     );
   }

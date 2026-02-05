@@ -24,6 +24,7 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { useToast } from '@/hooks/use-toast';
+import { useLanguage } from '@/contexts/LanguageContext';
 import {
   usePermissions,
   useRolesWithPermissions,
@@ -38,6 +39,7 @@ import RoleCard from '@/components/permissions/RoleCard';
 
 const Permissions: React.FC = () => {
   const { toast } = useToast();
+  const { t } = useLanguage();
   const { data: permissions, isLoading: permissionsLoading } = usePermissions();
   const { data: roles, isLoading: rolesLoading } = useRolesWithPermissions();
   const createRole = useCreateRole();
@@ -111,17 +113,17 @@ const Permissions: React.FC = () => {
 
   const handleCreateRole = async () => {
     if (!newRole.code || !newRole.name_ar) {
-      toast({ title: 'يرجى ملء جميع الحقول المطلوبة', variant: 'destructive' });
+      toast({ title: t('permissions.fill_required'), variant: 'destructive' });
       return;
     }
 
     try {
       await createRole.mutateAsync(newRole);
-      toast({ title: 'تم إنشاء الدور بنجاح' });
+      toast({ title: t('permissions.role_created') });
       setIsAddDialogOpen(false);
       setNewRole({ code: '', name_ar: '', description_ar: '' });
     } catch (error: any) {
-      toast({ title: 'فشل في إنشاء الدور', description: error.message, variant: 'destructive' });
+      toast({ title: t('permissions.role_create_failed'), description: error.message, variant: 'destructive' });
     }
   };
 
@@ -129,9 +131,9 @@ const Permissions: React.FC = () => {
     try {
       const permissionIds = Array.from(rolePermissions[roleId] || []);
       await updateRolePermissions.mutateAsync({ roleId, permissionIds });
-      toast({ title: 'تم حفظ الصلاحيات بنجاح' });
+      toast({ title: t('permissions.permissions_saved') });
     } catch (error: any) {
-      toast({ title: 'فشل في حفظ الصلاحيات', description: error.message, variant: 'destructive' });
+      toast({ title: t('permissions.permissions_save_failed'), description: error.message, variant: 'destructive' });
     }
   };
 
@@ -140,10 +142,10 @@ const Permissions: React.FC = () => {
 
     try {
       await deleteRole.mutateAsync(deleteRoleId);
-      toast({ title: 'تم حذف الدور بنجاح' });
+      toast({ title: t('permissions.role_deleted') });
       setDeleteRoleId(null);
     } catch (error: any) {
-      toast({ title: 'فشل في حذف الدور', description: error.message, variant: 'destructive' });
+      toast({ title: t('permissions.role_delete_failed'), description: error.message, variant: 'destructive' });
     }
   };
 
@@ -160,48 +162,48 @@ const Permissions: React.FC = () => {
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
           <Shield className="w-6 h-6 text-primary" />
-          <h1 className="text-2xl font-bold">إدارة الصلاحيات</h1>
+          <h1 className="text-2xl font-bold">{t('permissions.title')}</h1>
         </div>
         
         <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
           <DialogTrigger asChild>
             <Button className="gap-2">
               <Plus className="w-4 h-4" />
-              إضافة دور جديد
+              {t('permissions.add_role')}
             </Button>
           </DialogTrigger>
           <DialogContent>
             <DialogHeader>
-              <DialogTitle>إضافة دور جديد</DialogTitle>
+              <DialogTitle>{t('permissions.add_role')}</DialogTitle>
             </DialogHeader>
             <div className="space-y-4 py-4">
               <div>
-                <label className="text-sm font-medium">الكود (بالإنجليزية)</label>
+                <label className="text-sm font-medium">{t('permissions.role_code')}</label>
                 <Input
                   value={newRole.code}
                   onChange={(e) => setNewRole(prev => ({ ...prev, code: e.target.value.toLowerCase().replace(/\s/g, '_') }))}
-                  placeholder="مثال: quality_inspector"
+                  placeholder={t('permissions.role_code_example')}
                   dir="ltr"
                 />
               </div>
               <div>
-                <label className="text-sm font-medium">الاسم بالعربية</label>
+                <label className="text-sm font-medium">{t('permissions.role_name')}</label>
                 <Input
                   value={newRole.name_ar}
                   onChange={(e) => setNewRole(prev => ({ ...prev, name_ar: e.target.value }))}
-                  placeholder="مثال: مراقب الجودة"
+                  placeholder={t('permissions.role_name_example')}
                 />
               </div>
               <div>
-                <label className="text-sm font-medium">الوصف (اختياري)</label>
+                <label className="text-sm font-medium">{t('permissions.role_description')}</label>
                 <Input
                   value={newRole.description_ar}
                   onChange={(e) => setNewRole(prev => ({ ...prev, description_ar: e.target.value }))}
-                  placeholder="وصف مختصر للدور"
+                  placeholder={t('permissions.role_description_placeholder')}
                 />
               </div>
               <Button onClick={handleCreateRole} className="w-full" disabled={createRole.isPending}>
-                {createRole.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : 'إنشاء الدور'}
+                {createRole.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : t('permissions.create_role')}
               </Button>
             </div>
           </DialogContent>
@@ -212,7 +214,7 @@ const Permissions: React.FC = () => {
       <div className="space-y-4">
         <div className="flex items-center gap-2">
           <Shield className="w-5 h-5 text-primary" />
-          <h2 className="text-lg font-semibold">{ROLE_TYPE_LABELS.system}</h2>
+          <h2 className="text-lg font-semibold">{t('permissions.system_roles')}</h2>
         </div>
         {roles?.filter(role => SYSTEM_ROLE_CODES.includes(role.code)).map(role => (
           <RoleCard 
@@ -234,8 +236,8 @@ const Permissions: React.FC = () => {
       <div className="space-y-4">
         <div className="flex items-center gap-2">
           <Briefcase className="w-5 h-5 text-accent-foreground" />
-          <h2 className="text-lg font-semibold">{ROLE_TYPE_LABELS.functional}</h2>
-          <Badge variant="outline" className="text-xs">للعمال</Badge>
+          <h2 className="text-lg font-semibold">{t('permissions.functional_roles')}</h2>
+          <Badge variant="outline" className="text-xs">{t('workers.for_workers')}</Badge>
         </div>
         {roles?.filter(role => FUNCTIONAL_ROLE_CODES.includes(role.code)).map(role => (
           <RoleCard 
@@ -259,7 +261,7 @@ const Permissions: React.FC = () => {
         <div className="space-y-4">
           <div className="flex items-center gap-2">
             <Plus className="w-5 h-5 text-primary" />
-            <h2 className="text-lg font-semibold">أدوار مخصصة</h2>
+            <h2 className="text-lg font-semibold">{t('permissions.custom_roles')}</h2>
           </div>
           {roles?.filter(role => !SYSTEM_ROLE_CODES.includes(role.code) && !FUNCTIONAL_ROLE_CODES.includes(role.code)).map(role => (
             <RoleCard 
@@ -282,18 +284,18 @@ const Permissions: React.FC = () => {
       <AlertDialog open={!!deleteRoleId} onOpenChange={() => setDeleteRoleId(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>هل أنت متأكد من حذف هذا الدور؟</AlertDialogTitle>
+            <AlertDialogTitle>{t('permissions.confirm_delete_role')}</AlertDialogTitle>
             <AlertDialogDescription>
-              سيتم حذف هذا الدور وجميع الصلاحيات المرتبطة به. هذا الإجراء لا يمكن التراجع عنه.
+              {t('permissions.delete_warning')}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter className="gap-2">
-            <AlertDialogCancel>إلغاء</AlertDialogCancel>
+            <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
             <AlertDialogAction
               onClick={handleDeleteRole}
               className="bg-destructive hover:bg-destructive/90"
             >
-              حذف
+              {t('common.delete')}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
