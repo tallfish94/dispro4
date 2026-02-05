@@ -9,7 +9,7 @@ import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import { Search, UserCheck, UserX, Ban, RotateCcw, Eye, Store, Phone, MapPin, Calendar } from 'lucide-react';
+import { Search, UserCheck, UserX, Ban, RotateCcw, Eye, Store, Phone, MapPin, Calendar, PhoneCall } from 'lucide-react';
 import { format } from 'date-fns';
 import { ar } from 'date-fns/locale';
 
@@ -159,6 +159,7 @@ const CustomerAccounts = () => {
                             <Button
                               variant="default"
                               size="sm"
+                              className="bg-green-600 hover:bg-green-700 text-white"
                               onClick={() => handleApprove(account.id)}
                               disabled={approveAccount.isPending}
                             >
@@ -172,6 +173,17 @@ const CustomerAccounts = () => {
                               <UserX className="h-4 w-4" />
                             </Button>
                           </>
+                        )}
+
+                        {account.phone && (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="text-green-600 border-green-600 hover:bg-green-50"
+                            onClick={() => window.open(`tel:${account.phone}`, '_self')}
+                          >
+                            <PhoneCall className="h-4 w-4" />
+                          </Button>
                         )}
 
                         {account.status === 'approved' && (
