@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from 'react';
-import { Bell, Gift, Package, Calendar, Users, X } from 'lucide-react';
+import React, { useState, useEffect, useCallback } from 'react';
+import { Gift, Package, Calendar, Users, Clock, Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import {
@@ -30,11 +30,26 @@ const OffersNotification: React.FC = () => {
 
   const dateLocale = language === 'ar' ? ar : language === 'fr' ? fr : enUS;
 
-  useEffect(() => {
-    fetchActiveOffers();
-  }, []);
+  // Arabic day names
+  const arabicDays = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+  const frenchDays = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
+  const englishDays = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
-  const fetchActiveOffers = async () => {
+  const getDayName = (date: Date) => {
+    const dayIndex = date.getDay();
+    if (language === 'ar') return arabicDays[dayIndex];
+    if (language === 'fr') return frenchDays[dayIndex];
+    return englishDays[dayIndex];
+  };
+
+  const formatDateWithDay = (dateStr: string) => {
+    const date = new Date(dateStr);
+    const dayName = getDayName(date);
+    const formattedDate = format(date, 'dd MMM yyyy', { locale: dateLocale });
+    return `${dayName}، ${formattedDate}`;
+  };
+
+  const fetchActiveOffers = useCallback(async () => {
     try {
       const today = new Date().toISOString().split('T')[0];
       
@@ -58,7 +73,31 @@ const OffersNotification: React.FC = () => {
     } finally {
       setIsLoading(false);
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    fetchActiveOffers();
+
+    // Subscribe to realtime changes
+    const channel = supabase
+      .channel('product_offers_changes')
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'product_offers'
+        },
+        () => {
+          fetchActiveOffers();
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [fetchActiveOffers]);
 
   const getUnitLabel = (unit: string) => {
     return unit === 'box' ? t('offers.unit_box') : t('offers.unit_piece');
@@ -94,8 +133,46 @@ const OffersNotification: React.FC = () => {
     if (!endDate) return null;
     const end = new Date(endDate);
     const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    end.setHours(0, 0, 0, 0);
     const diff = Math.ceil((end.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
     return diff;
+  };
+
+  const getDaysRemainingBadge = (daysRemaining: number | null) => {
+    if (daysRemaining === null) {
+      return (
+        <Badge variant="outline" className="text-xs bg-green-50 dark:bg-green-950/30 text-green-700 dark:text-green-400 border-green-200">
+          <Sparkles className="w-3 h-3 me-1" />
+          {t('offers.unlimited')}
+        </Badge>
+      );
+    }
+    
+    if (daysRemaining === 0) {
+      return (
+        <Badge variant="destructive" className="text-xs animate-pulse">
+          <Clock className="w-3 h-3 me-1" />
+          {t('offers.ends_today')}
+        </Badge>
+      );
+    }
+    
+    if (daysRemaining <= 3) {
+      return (
+        <Badge variant="destructive" className="text-xs">
+          <Clock className="w-3 h-3 me-1" />
+          {daysRemaining} {t('offers.days_left')}
+        </Badge>
+      );
+    }
+    
+    return (
+      <Badge variant="secondary" className="text-xs">
+        <Clock className="w-3 h-3 me-1" />
+        {daysRemaining} {t('offers.days_left')}
+      </Badge>
+    );
   };
 
   return (
@@ -103,10 +180,10 @@ const OffersNotification: React.FC = () => {
       <Popover open={isPopoverOpen} onOpenChange={setIsPopoverOpen}>
         <PopoverTrigger asChild>
           <Button variant="ghost" size="icon" className="relative">
-            <Bell className="w-5 h-5" />
+            <Gift className="w-5 h-5 text-amber-500" />
             {offers.length > 0 && (
               <Badge 
-                className="absolute -top-1 -end-1 h-5 min-w-5 flex items-center justify-center p-0 text-xs bg-primary text-primary-foreground"
+                className="absolute -top-1 -end-1 h-5 min-w-5 flex items-center justify-center p-0 text-xs bg-gradient-to-r from-amber-500 to-orange-500 text-white border-0"
               >
                 {offers.length}
               </Badge>
@@ -114,29 +191,30 @@ const OffersNotification: React.FC = () => {
           </Button>
         </PopoverTrigger>
         <PopoverContent 
-          className="w-80 p-0" 
+          className="w-96 p-0" 
           align="end"
           dir={dir}
         >
-          <div className="p-3 border-b bg-muted/30">
+          <div className="p-3 border-b bg-gradient-to-r from-amber-500 to-orange-500 text-white rounded-t-lg">
             <div className="flex items-center gap-2">
-              <Gift className="w-5 h-5 text-primary" />
+              <Gift className="w-5 h-5" />
               <span className="font-semibold">{t('offers.available')}</span>
-              <Badge variant="secondary" className="ms-auto">
+              <Badge variant="secondary" className="ms-auto bg-white/20 text-white border-0">
                 {offers.length}
               </Badge>
             </div>
           </div>
           
-          <ScrollArea className="max-h-80">
+          <ScrollArea className="max-h-96">
             {isLoading ? (
               <div className="p-4 text-center text-muted-foreground">
                 {t('common.loading')}
               </div>
             ) : offers.length === 0 ? (
               <div className="p-6 text-center">
-                <Gift className="w-10 h-10 mx-auto mb-2 text-muted-foreground opacity-50" />
-                <p className="text-sm text-muted-foreground">{t('offers.no_active_offers')}</p>
+                <Gift className="w-12 h-12 mx-auto mb-3 text-muted-foreground opacity-50" />
+                <p className="text-sm font-medium text-muted-foreground">{t('offers.no_active_offers')}</p>
+                <p className="text-xs text-muted-foreground mt-1">{t('offers.check_later')}</p>
               </div>
             ) : (
               <div className="divide-y">
@@ -147,29 +225,35 @@ const OffersNotification: React.FC = () => {
                   return (
                     <button
                       key={offer.id}
-                      className="w-full p-3 text-start hover:bg-muted/50 transition-colors"
+                      className={`w-full p-4 text-start hover:bg-muted/50 transition-colors ${
+                        isEndingSoon ? 'bg-red-50/50 dark:bg-red-950/20' : ''
+                      }`}
                       onClick={() => handleOfferClick(offer)}
                     >
-                      <div className="flex items-start gap-2">
-                        <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center flex-shrink-0">
-                          <Gift className="w-4 h-4 text-primary" />
+                      <div className="flex items-start gap-3">
+                        <div className={`w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 ${
+                          isEndingSoon 
+                            ? 'bg-gradient-to-br from-red-500 to-orange-500' 
+                            : 'bg-gradient-to-br from-amber-500 to-orange-500'
+                        }`}>
+                          <Gift className="w-5 h-5 text-white" />
                         </div>
-                        <div className="flex-1 min-w-0">
-                          <p className="font-medium text-sm truncate">{offer.name}</p>
-                          <p className="text-xs text-muted-foreground truncate">
+                        <div className="flex-1 min-w-0 space-y-1.5">
+                          <div className="flex items-start justify-between gap-2">
+                            <p className="font-semibold text-sm truncate">{offer.name}</p>
+                            {getDaysRemainingBadge(daysRemaining)}
+                          </div>
+                          <p className="text-xs text-muted-foreground truncate flex items-center gap-1">
+                            <Package className="w-3 h-3" />
                             {offer.product?.name}
                           </p>
-                          <div className="flex items-center gap-2 mt-1">
-                            <Badge variant="outline" className="text-xs">
-                              {t('offers.buy')} {offer.min_quantity}+
+                          <div className="flex flex-wrap gap-1.5 mt-1">
+                            <Badge variant="outline" className="text-xs bg-primary/5">
+                              {t('offers.buy')} {offer.min_quantity}+ {getUnitLabel(offer.min_quantity_unit || 'piece')}
                             </Badge>
-                            {isEndingSoon && (
-                              <Badge variant="destructive" className="text-xs">
-                                {daysRemaining === 0 
-                                  ? t('offers.ends_today')
-                                  : `${daysRemaining} ${t('offers.days_left')}`}
-                              </Badge>
-                            )}
+                            <Badge className="text-xs bg-emerald-500 text-white border-0">
+                              → {getGiftText(offer)}
+                            </Badge>
                           </div>
                         </div>
                       </div>
@@ -185,15 +269,20 @@ const OffersNotification: React.FC = () => {
       {/* Offer Details Dialog */}
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
         <DialogContent className="max-w-md" dir={dir}>
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <Gift className="w-5 h-5 text-primary" />
+          <DialogHeader className="bg-gradient-to-r from-amber-500 to-orange-500 text-white -m-6 mb-0 p-4 rounded-t-lg">
+            <DialogTitle className="flex items-center gap-2 text-white">
+              <Gift className="w-5 h-5" />
               {selectedOffer?.name}
             </DialogTitle>
           </DialogHeader>
 
           {selectedOffer && (
-            <div className="space-y-4">
+            <div className="space-y-4 pt-2">
+              {/* Days Remaining Badge */}
+              <div className="flex justify-center">
+                {getDaysRemainingBadge(getDaysRemaining(selectedOffer.end_date))}
+              </div>
+
               {/* Product */}
               <div className="flex items-center gap-3 p-3 bg-muted/50 rounded-lg">
                 <div className="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center">
@@ -206,7 +295,7 @@ const OffersNotification: React.FC = () => {
               </div>
 
               {/* Condition and Reward */}
-              <div className="bg-secondary/50 rounded-lg p-4">
+              <div className="bg-gradient-to-br from-emerald-50 to-green-50 dark:from-emerald-950/30 dark:to-green-950/30 rounded-lg p-4 border border-emerald-200 dark:border-emerald-800">
                 <div className="flex items-center justify-between">
                   <div>
                     <p className="text-sm text-muted-foreground">{t('offers.condition')}</p>
@@ -215,10 +304,10 @@ const OffersNotification: React.FC = () => {
                       {selectedOffer.max_quantity ? `-${selectedOffer.max_quantity}` : '+'} {getUnitLabel(selectedOffer.min_quantity_unit || 'piece')}
                     </p>
                   </div>
-                  <div className="text-2xl">→</div>
+                  <div className="text-2xl text-emerald-500">→</div>
                   <div className="text-end">
                     <p className="text-sm text-muted-foreground">{t('offers.get')}</p>
-                    <p className="font-bold text-lg text-emerald-600">
+                    <p className="font-bold text-lg text-emerald-600 dark:text-emerald-400">
                       {getGiftText(selectedOffer)}
                     </p>
                   </div>
@@ -227,25 +316,25 @@ const OffersNotification: React.FC = () => {
 
               {/* Worker Reward */}
               {getWorkerRewardText(selectedOffer) && (
-                <div className="flex items-center gap-3 p-3 bg-blue-50 dark:bg-blue-950/30 rounded-lg">
+                <div className="flex items-center gap-3 p-3 bg-blue-50 dark:bg-blue-950/30 rounded-lg border border-blue-200 dark:border-blue-800">
                   <Users className="w-5 h-5 text-blue-500" />
                   <div>
                     <p className="text-sm text-muted-foreground">{t('offers.your_reward')}</p>
-                    <p className="font-bold text-blue-600">
+                    <p className="font-bold text-blue-600 dark:text-blue-400">
                       {getWorkerRewardText(selectedOffer)}
                     </p>
                   </div>
                 </div>
               )}
 
-              {/* Date Range */}
+              {/* Date Range with Day Names */}
               {(selectedOffer.start_date || selectedOffer.end_date) && (
-                <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                  <Calendar className="w-4 h-4" />
+                <div className="flex items-center gap-2 text-sm p-3 bg-muted/50 rounded-lg">
+                  <Calendar className="w-4 h-4 text-muted-foreground" />
                   <span>
-                    {selectedOffer.start_date && format(new Date(selectedOffer.start_date), 'dd MMM yyyy', { locale: dateLocale })}
+                    {selectedOffer.start_date && formatDateWithDay(selectedOffer.start_date)}
                     {selectedOffer.start_date && selectedOffer.end_date && ' - '}
-                    {selectedOffer.end_date && format(new Date(selectedOffer.end_date), 'dd MMM yyyy', { locale: dateLocale })}
+                    {selectedOffer.end_date && formatDateWithDay(selectedOffer.end_date)}
                   </span>
                 </div>
               )}
