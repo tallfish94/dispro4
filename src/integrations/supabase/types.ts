@@ -352,6 +352,8 @@ export type Database = {
           delivery_date: string | null
           id: string
           notes: string | null
+          partial_amount: number | null
+          payment_status: string | null
           payment_type: string | null
           status: string
           total_amount: number | null
@@ -366,6 +368,8 @@ export type Database = {
           delivery_date?: string | null
           id?: string
           notes?: string | null
+          partial_amount?: number | null
+          payment_status?: string | null
           payment_type?: string | null
           status?: string
           total_amount?: number | null
@@ -380,6 +384,8 @@ export type Database = {
           delivery_date?: string | null
           id?: string
           notes?: string | null
+          partial_amount?: number | null
+          payment_status?: string | null
           payment_type?: string | null
           status?: string
           total_amount?: number | null

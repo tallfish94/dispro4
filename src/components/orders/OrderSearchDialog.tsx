@@ -1,0 +1,468 @@
+import React, { useState, useEffect, useRef } from 'react';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { Card, CardContent } from '@/components/ui/card';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Separator } from '@/components/ui/separator';
+import { 
+  Search, QrCode, Loader2, Package, User, Phone, MapPin, Calendar,
+  CheckCircle, Clock, Truck, XCircle, UserCheck, Trash2, CreditCard,
+  Banknote, FileText, Wallet, AlertCircle
+} from 'lucide-react';
+import { toast } from 'sonner';
+import { supabase } from '@/integrations/supabase/client';
+import { OrderWithDetails, OrderStatus } from '@/types/database';
+import { useUpdateOrderStatus, useDeleteOrder } from '@/hooks/useOrders';
+import { useLogActivity } from '@/hooks/useActivityLogs';
+import { format } from 'date-fns';
+import { ar } from 'date-fns/locale';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+
+interface OrderSearchDialogProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}
+
+const STATUS_CONFIG: Record<OrderStatus, { label: string; color: string; icon: React.ElementType }> = {
+  pending: { label: 'قيد الانتظار', color: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400', icon: Clock },
+  assigned: { label: 'تم التعيين', color: 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400', icon: UserCheck },
+  in_progress: { label: 'قيد التوصيل', color: 'bg-purple-100 text-purple-800 dark:bg-purple-900/30 dark:text-purple-400', icon: Truck },
+  delivered: { label: 'تم التوصيل', color: 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400', icon: CheckCircle },
+  cancelled: { label: 'ملغي', color: 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400', icon: XCircle },
+};
+
+const PAYMENT_STATUS_CONFIG = {
+  pending: { label: 'قيد الانتظار', color: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400', icon: Clock },
+  cash: { label: 'كاش', color: 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400', icon: Banknote },
+  check: { label: 'شيك', color: 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400', icon: FileText },
+  credit: { label: 'بالدين', color: 'bg-orange-100 text-orange-800 dark:bg-orange-900/30 dark:text-orange-400', icon: CreditCard },
+  partial: { label: 'دفع جزئي', color: 'bg-purple-100 text-purple-800 dark:bg-purple-900/30 dark:text-purple-400', icon: Wallet },
+};
+
+type PaymentStatus = keyof typeof PAYMENT_STATUS_CONFIG;
+
+const OrderSearchDialog: React.FC<OrderSearchDialogProps> = ({ open, onOpenChange }) => {
+  const [searchCode, setSearchCode] = useState('');
+  const [isSearching, setIsSearching] = useState(false);
+  const [order, setOrder] = useState<OrderWithDetails | null>(null);
+  const [orderItems, setOrderItems] = useState<any[]>([]);
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [isScanning, setIsScanning] = useState(false);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  
+  const updateStatus = useUpdateOrderStatus();
+  const deleteOrder = useDeleteOrder();
+  const logActivity = useLogActivity();
+
+  // Cleanup camera on unmount or dialog close
+  useEffect(() => {
+    if (!open) {
+      stopScanning();
+      setOrder(null);
+      setSearchCode('');
+      setOrderItems([]);
+    }
+  }, [open]);
+
+  const stopScanning = () => {
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach(track => track.stop());
+      streamRef.current = null;
+    }
+    setIsScanning(false);
+  };
+
+  const startScanning = async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ 
+        video: { facingMode: 'environment' } 
+      });
+      streamRef.current = stream;
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream;
+      }
+      setIsScanning(true);
+      
+      // Use BarcodeDetector API if available
+      if ('BarcodeDetector' in window) {
+        const barcodeDetector = new (window as any).BarcodeDetector({ formats: ['qr_code'] });
+        const detectCode = async () => {
+          if (!videoRef.current || !isScanning) return;
+          try {
+            const barcodes = await barcodeDetector.detect(videoRef.current);
+            if (barcodes.length > 0) {
+              const code = barcodes[0].rawValue;
+              stopScanning();
+              setSearchCode(code);
+              await searchOrder(code);
+            } else if (streamRef.current) {
+              requestAnimationFrame(detectCode);
+            }
+          } catch (err) {
+            if (streamRef.current) {
+              requestAnimationFrame(detectCode);
+            }
+          }
+        };
+        requestAnimationFrame(detectCode);
+      } else {
+        toast.error('متصفحك لا يدعم قراءة QR. الرجاء إدخال الكود يدوياً');
+        stopScanning();
+      }
+    } catch (error: any) {
+      toast.error('لا يمكن الوصول للكاميرا');
+      console.error(error);
+    }
+  };
+
+  const searchOrder = async (code: string) => {
+    if (!code.trim()) {
+      toast.error('الرجاء إدخال كود الطلبية');
+      return;
+    }
+    
+    setIsSearching(true);
+    try {
+      // Search by short code (first 8 chars of UUID)
+      const { data: orders, error } = await supabase
+        .from('orders')
+        .select(`
+          *,
+          customer:customers(*),
+          created_by_worker:workers!orders_created_by_fkey(id, full_name, username),
+          assigned_worker:workers!orders_assigned_worker_id_fkey(id, full_name, username)
+        `)
+        .or(`id.ilike.${code}%,id.eq.${code}`);
+      
+      if (error) throw error;
+      
+      if (!orders || orders.length === 0) {
+        toast.error('لم يتم العثور على طلبية بهذا الكود');
+        setOrder(null);
+        return;
+      }
+      
+      const foundOrder = orders[0] as OrderWithDetails;
+      setOrder(foundOrder);
+      
+      // Fetch order items
+      const { data: items, error: itemsError } = await supabase
+        .from('order_items')
+        .select(`*, product:products(*)`)
+        .eq('order_id', foundOrder.id);
+      
+      if (!itemsError && items) {
+        setOrderItems(items);
+      }
+      
+      toast.success('تم العثور على الطلبية');
+    } catch (error: any) {
+      toast.error(error.message);
+    } finally {
+      setIsSearching(false);
+    }
+  };
+
+  const handleUpdateStatus = async (status: OrderStatus) => {
+    if (!order) return;
+    try {
+      await updateStatus.mutateAsync({ orderId: order.id, status });
+      await logActivity.mutateAsync({
+        actionType: 'status_change',
+        entityType: 'order',
+        entityId: order.id,
+        details: { الحالة_الجديدة: STATUS_CONFIG[status].label },
+      });
+      setOrder({ ...order, status });
+      toast.success('تم تحديث حالة الطلبية');
+    } catch (error: any) {
+      toast.error(error.message);
+    }
+  };
+
+  const handleUpdatePaymentStatus = async (paymentStatus: PaymentStatus, partialAmount?: number) => {
+    if (!order) return;
+    try {
+      const updateData: any = { payment_status: paymentStatus };
+      if (paymentStatus === 'partial' && partialAmount) {
+        updateData.partial_amount = partialAmount;
+      }
+      
+      const { error } = await supabase
+        .from('orders')
+        .update(updateData)
+        .eq('id', order.id);
+      
+      if (error) throw error;
+      
+      await logActivity.mutateAsync({
+        actionType: 'payment_update',
+        entityType: 'order',
+        entityId: order.id,
+        details: { حالة_الدفع: PAYMENT_STATUS_CONFIG[paymentStatus].label },
+      });
+      
+      setOrder({ ...order, payment_status: paymentStatus, partial_amount: partialAmount } as any);
+      toast.success('تم تحديث حالة الدفع');
+    } catch (error: any) {
+      toast.error(error.message);
+    }
+  };
+
+  const handleDelete = async () => {
+    if (!order) return;
+    try {
+      await deleteOrder.mutateAsync(order.id);
+      await logActivity.mutateAsync({
+        actionType: 'delete',
+        entityType: 'order',
+        entityId: order.id,
+        details: { العميل: order.customer?.name },
+      });
+      toast.success('تم حذف الطلبية');
+      setOrder(null);
+      setShowDeleteConfirm(false);
+    } catch (error: any) {
+      toast.error(error.message);
+    }
+  };
+
+  const StatusIcon = order ? STATUS_CONFIG[order.status]?.icon || Clock : Clock;
+  const paymentStatus = (order as any)?.payment_status || 'pending';
+  const PaymentIcon = PAYMENT_STATUS_CONFIG[paymentStatus as PaymentStatus]?.icon || Clock;
+
+  return (
+    <>
+      <Dialog open={open} onOpenChange={onOpenChange}>
+        <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto" dir="rtl">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Search className="w-5 h-5" />
+              البحث عن طلبية
+            </DialogTitle>
+          </DialogHeader>
+          
+          <div className="space-y-4">
+            {/* Search Input */}
+            <div className="flex gap-2">
+              <Input
+                placeholder="أدخل كود الطلبية..."
+                value={searchCode}
+                onChange={(e) => setSearchCode(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && searchOrder(searchCode)}
+                className="flex-1"
+              />
+              <Button onClick={() => searchOrder(searchCode)} disabled={isSearching}>
+                {isSearching ? <Loader2 className="w-4 h-4 animate-spin" /> : <Search className="w-4 h-4" />}
+              </Button>
+              <Button variant="outline" onClick={isScanning ? stopScanning : startScanning}>
+                <QrCode className="w-4 h-4" />
+              </Button>
+            </div>
+            
+            {/* QR Scanner */}
+            {isScanning && (
+              <div className="relative rounded-lg overflow-hidden bg-black">
+                <video 
+                  ref={videoRef} 
+                  autoPlay 
+                  playsInline 
+                  className="w-full aspect-square object-cover"
+                />
+                <div className="absolute inset-0 border-4 border-primary/50 rounded-lg pointer-events-none" />
+                <p className="absolute bottom-2 left-0 right-0 text-center text-white text-sm">
+                  وجّه الكاميرا نحو رمز QR
+                </p>
+              </div>
+            )}
+            
+            {/* Order Details */}
+            {order && (
+              <Card>
+                <CardContent className="p-4 space-y-4">
+                  {/* Order Header */}
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-sm text-muted-foreground">كود الطلبية</p>
+                      <p className="font-mono font-bold">{order.id.substring(0, 8).toUpperCase()}</p>
+                    </div>
+                    <Badge className={STATUS_CONFIG[order.status]?.color}>
+                      <StatusIcon className="w-3 h-3 ml-1" />
+                      {STATUS_CONFIG[order.status]?.label}
+                    </Badge>
+                  </div>
+                  
+                  <Separator />
+                  
+                  {/* Customer Info */}
+                  <div className="space-y-2">
+                    <div className="flex items-center gap-2">
+                      <User className="w-4 h-4 text-muted-foreground" />
+                      <span className="font-bold">{order.customer?.name}</span>
+                    </div>
+                    {order.customer?.phone && (
+                      <div className="flex items-center gap-2 text-sm">
+                        <Phone className="w-4 h-4 text-muted-foreground" />
+                        <a href={`tel:${order.customer.phone}`} className="text-primary">
+                          {order.customer.phone}
+                        </a>
+                      </div>
+                    )}
+                    {order.customer?.address && (
+                      <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                        <MapPin className="w-4 h-4" />
+                        <span>{order.customer.address}</span>
+                      </div>
+                    )}
+                  </div>
+                  
+                  <Separator />
+                  
+                  {/* Products */}
+                  <div className="space-y-2">
+                    <p className="font-bold flex items-center gap-2">
+                      <Package className="w-4 h-4" />
+                      المنتجات
+                    </p>
+                    {orderItems.map((item) => (
+                      <div key={item.id} className="flex justify-between items-center p-2 bg-muted/50 rounded">
+                        <span>{item.product?.name}</span>
+                        <Badge variant="secondary">{item.quantity} صندوق</Badge>
+                      </div>
+                    ))}
+                  </div>
+                  
+                  <Separator />
+                  
+                  {/* Payment Status */}
+                  <div className="space-y-2">
+                    <p className="font-bold flex items-center gap-2">
+                      <CreditCard className="w-4 h-4" />
+                      حالة الدفع
+                    </p>
+                    <div className="flex items-center gap-2">
+                      <Badge className={PAYMENT_STATUS_CONFIG[paymentStatus as PaymentStatus]?.color}>
+                        <PaymentIcon className="w-3 h-3 ml-1" />
+                        {PAYMENT_STATUS_CONFIG[paymentStatus as PaymentStatus]?.label}
+                      </Badge>
+                      {paymentStatus === 'partial' && (order as any).partial_amount && (
+                        <span className="text-sm text-muted-foreground">
+                          ({(order as any).partial_amount} دج)
+                        </span>
+                      )}
+                    </div>
+                    <Select
+                      value={paymentStatus}
+                      onValueChange={(val) => handleUpdatePaymentStatus(val as PaymentStatus)}
+                    >
+                      <SelectTrigger>
+                        <SelectValue placeholder="تغيير حالة الدفع" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="pending">قيد الانتظار</SelectItem>
+                        <SelectItem value="cash">كاش</SelectItem>
+                        <SelectItem value="check">شيك</SelectItem>
+                        <SelectItem value="credit">بالدين</SelectItem>
+                        <SelectItem value="partial">دفع جزئي</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  
+                  <Separator />
+                  
+                  {/* Order Status Actions */}
+                  <div className="space-y-2">
+                    <p className="font-bold">تحديث حالة الطلبية</p>
+                    <Select
+                      value={order.status}
+                      onValueChange={(val) => handleUpdateStatus(val as OrderStatus)}
+                      disabled={updateStatus.isPending}
+                    >
+                      <SelectTrigger>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="pending">قيد الانتظار</SelectItem>
+                        <SelectItem value="assigned">تم التعيين</SelectItem>
+                        <SelectItem value="in_progress">قيد التوصيل</SelectItem>
+                        <SelectItem value="delivered">تم التوصيل</SelectItem>
+                        <SelectItem value="cancelled">ملغي</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  
+                  {/* Meta Info */}
+                  <div className="text-xs text-muted-foreground space-y-1">
+                    <p className="flex items-center gap-2">
+                      <Calendar className="w-3 h-3" />
+                      تاريخ الإنشاء: {format(new Date(order.created_at), 'dd/MM/yyyy HH:mm', { locale: ar })}
+                    </p>
+                    {order.delivery_date && (
+                      <p>تاريخ التوصيل: {format(new Date(order.delivery_date), 'dd MMMM yyyy', { locale: ar })}</p>
+                    )}
+                    <p>بواسطة: {order.created_by_worker?.full_name}</p>
+                    {order.assigned_worker && (
+                      <p>عامل التوصيل: {order.assigned_worker.full_name}</p>
+                    )}
+                  </div>
+                  
+                  {/* Delete Button */}
+                  <Button 
+                    variant="destructive" 
+                    className="w-full"
+                    onClick={() => setShowDeleteConfirm(true)}
+                  >
+                    <Trash2 className="w-4 h-4 ml-2" />
+                    حذف الطلبية
+                  </Button>
+                </CardContent>
+              </Card>
+            )}
+            
+            {!order && !isSearching && !isScanning && (
+              <div className="text-center py-8 text-muted-foreground">
+                <Search className="w-12 h-12 mx-auto mb-3 opacity-50" />
+                <p>أدخل كود الطلبية أو امسح رمز QR للبحث</p>
+              </div>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
+      
+      {/* Delete Confirmation */}
+      <AlertDialog open={showDeleteConfirm} onOpenChange={setShowDeleteConfirm}>
+        <AlertDialogContent dir="rtl">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="flex items-center gap-2">
+              <AlertCircle className="w-5 h-5 text-destructive" />
+              تأكيد الحذف
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              هل أنت متأكد من حذف هذه الطلبية؟ لا يمكن التراجع عن هذا الإجراء.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter className="flex-row-reverse gap-2">
+            <AlertDialogCancel>إلغاء</AlertDialogCancel>
+            <AlertDialogAction onClick={handleDelete} className="bg-destructive hover:bg-destructive/90">
+              حذف
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
+  );
+};
+
+export default OrderSearchDialog;

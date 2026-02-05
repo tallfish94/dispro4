@@ -7,7 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { 
   ShoppingCart, Loader2, Package, User, Calendar, 
-  CheckCircle, Clock, Truck, XCircle, UserCheck, Phone, MapPin, ChevronDown, ChevronUp, Navigation
+  CheckCircle, Clock, Truck, XCircle, UserCheck, Phone, MapPin, ChevronDown, ChevronUp, Navigation, Search
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAssignedOrders, useOrderItems, useUpdateOrderStatus } from '@/hooks/useOrders';
@@ -16,6 +16,7 @@ import { OrderStatus } from '@/types/database';
 import { format } from 'date-fns';
 import { ar } from 'date-fns/locale';
 import LazyCustomerLocationView from '@/components/map/LazyCustomerLocationView';
+import OrderSearchDialog from '@/components/orders/OrderSearchDialog';
 
 const STATUS_CONFIG: Record<OrderStatus, { label: string; color: string; icon: React.ElementType }> = {
   pending: { label: 'قيد الانتظار', color: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400', icon: Clock },
@@ -28,6 +29,7 @@ const STATUS_CONFIG: Record<OrderStatus, { label: string; color: string; icon: R
 const MyDeliveries: React.FC = () => {
   const [showDetailsDialog, setShowDetailsDialog] = useState(false);
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
+  const [showSearchDialog, setShowSearchDialog] = useState(false);
   
   const { data: orders, isLoading } = useAssignedOrders();
   const { data: selectedOrderItems } = useOrderItems(selectedOrderId);
@@ -64,9 +66,22 @@ const MyDeliveries: React.FC = () => {
 
   return (
     <div className="p-4 space-y-4">
+      {/* Order Search Dialog */}
+      <OrderSearchDialog
+        open={showSearchDialog}
+        onOpenChange={setShowSearchDialog}
+      />
+      
       {/* Header */}
       <div className="flex items-center justify-between">
         <h2 className="text-xl font-bold">طلبياتي للتوصيل</h2>
+        <Button 
+          variant="outline" 
+          size="sm" 
+          onClick={() => setShowSearchDialog(true)}
+        >
+          <Search className="w-4 h-4" />
+        </Button>
       </div>
 
       {/* Stats */}
