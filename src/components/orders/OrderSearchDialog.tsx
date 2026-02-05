@@ -540,9 +540,18 @@ const OrderSearchDialog: React.FC<OrderSearchDialogProps> = ({ open, onOpenChang
                     >
                       <ZoomIn className="w-5 h-5" />
                     </Button>
-                    <div className="text-center text-xs text-foreground bg-background/50 rounded px-1 py-0.5">
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      className="bg-background/50 hover:bg-background/70 text-xs px-1"
+                      onClick={() => {
+                        applyZoom(1);
+                        localStorage.removeItem('qr_scanner_zoom');
+                      }}
+                      disabled={zoomLevel === 1}
+                    >
                       {zoomLevel.toFixed(1)}x
-                    </div>
+                    </Button>
                     <Button
                       variant="secondary"
                       size="icon"
@@ -555,9 +564,13 @@ const OrderSearchDialog: React.FC<OrderSearchDialogProps> = ({ open, onOpenChang
                   </div>
                 )}
                 
-                <p className="absolute bottom-2 left-0 right-0 text-center text-foreground text-sm bg-background/30 py-1">
-                  وجّه الكاميرا نحو رمز QR
-                </p>
+                {/* Camera info and instructions */}
+                <div className="absolute bottom-2 left-0 right-0 text-center bg-background/50 py-1.5 px-2">
+                  <p className="text-foreground text-sm">وجّه الكاميرا نحو رمز QR</p>
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    {facingMode === 'environment' ? '📷 الكاميرا الخلفية' : '🤳 الكاميرا الأمامية'}
+                  </p>
+                </div>
               </div>
             )}
             
