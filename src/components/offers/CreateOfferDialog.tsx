@@ -6,12 +6,13 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Switch } from '@/components/ui/switch';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Loader2, Gift, Users, Calendar, Layers, ChevronDown, ChevronUp } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
+import { Loader2, Gift, Users, Calendar, Layers, ChevronDown, ChevronUp, Plus, Package } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/integrations/supabase/client';
 import { Product, Branch } from '@/types/database';
-import { ProductOffer } from '@/types/productOffer';
+import { ProductOffer, ProductOfferWithDetails } from '@/types/productOffer';
 import { toast } from 'sonner';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ScrollArea } from '@/components/ui/scroll-area';
@@ -36,9 +37,11 @@ const CreateOfferDialog: React.FC<CreateOfferDialogProps> = ({
 
   const [products, setProducts] = useState<Product[]>([]);
   const [branches, setBranches] = useState<Branch[]>([]);
+  const [existingOffers, setExistingOffers] = useState<ProductOfferWithDetails[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [activeTab, setActiveTab] = useState('offer');
   const [showAdvanced, setShowAdvanced] = useState(false);
+  const [saveAndAddNew, setSaveAndAddNew] = useState(false);
 
   // Form state
   const [formData, setFormData] = useState({
@@ -98,9 +101,10 @@ const CreateOfferDialog: React.FC<CreateOfferDialogProps> = ({
     }
   }, [open, editOffer]);
 
-  const resetForm = () => {
+  const resetForm = (keepProduct = false) => {
+    const productId = keepProduct ? formData.product_id : '';
     setFormData({
-      product_id: '',
+      product_id: productId,
       name: '',
       description: '',
       min_quantity: 1,
@@ -123,7 +127,43 @@ const CreateOfferDialog: React.FC<CreateOfferDialogProps> = ({
     });
     setActiveTab('offer');
     setShowAdvanced(false);
+    setSaveAndAddNew(false);
   };
+
+  // Fetch existing offers for selected product
+  const fetchExistingOffers = async (productId: string) => {
+    if (!productId) {
+      setExistingOffers([]);
+      return;
+    }
+    
+    try {
+      const { data, error } = await supabase
+        .from('product_offers')
+        .select(`
+          *,
+          product:products!product_offers_product_id_fkey(id, name),
+          gift_product:products!product_offers_gift_product_id_fkey(id, name)
+        `)
+        .eq('product_id', productId)
+        .eq('is_active', true)
+        .order('min_quantity', { ascending: true });
+
+      if (error) throw error;
+      setExistingOffers((data || []).filter(o => o.id !== editOffer?.id));
+    } catch (error) {
+      console.error('Error fetching existing offers:', error);
+    }
+  };
+
+  // Update existing offers when product changes
+  useEffect(() => {
+    if (formData.product_id) {
+      fetchExistingOffers(formData.product_id);
+    } else {
+      setExistingOffers([]);
+    }
+  }, [formData.product_id, editOffer?.id]);
 
   const fetchProducts = async () => {
     const { data } = await supabase
@@ -157,7 +197,7 @@ const CreateOfferDialog: React.FC<CreateOfferDialogProps> = ({
     return `${t('offers.offer_on')} ${getProductName(formData.product_id)}`;
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent, addAnother = false) => {
     e.preventDefault();
 
     if (!formData.product_id) {
@@ -183,22 +223,48 @@ const CreateOfferDialog: React.FC<CreateOfferDialogProps> = ({
           .eq('id', editOffer.id);
         if (error) throw error;
         toast.success(t('offers.updated'));
+        onSuccess();
+        onOpenChange(false);
       } else {
         const { error } = await supabase
           .from('product_offers')
           .insert(offerData);
         if (error) throw error;
         toast.success(t('offers.created'));
+        
+        if (addAnother) {
+          // Reset form but keep the same product selected
+          resetForm(true);
+          // Refresh existing offers for the product
+          fetchExistingOffers(formData.product_id);
+          onSuccess();
+        } else {
+          onSuccess();
+          onOpenChange(false);
+        }
       }
-
-      onSuccess();
-      onOpenChange(false);
     } catch (error: any) {
       console.error('Error saving offer:', error);
       toast.error(error.message || t('common.error'));
     } finally {
       setIsLoading(false);
     }
+  };
+
+  const getUnitLabel = (unit: string) => {
+    return unit === 'box' ? t('offers.unit_box') : t('offers.unit_piece');
+  };
+
+  const getGiftText = (offer: ProductOfferWithDetails) => {
+    const unitLabel = getUnitLabel(offer.gift_quantity_unit || 'piece');
+    if (offer.gift_type === 'same_product') {
+      return `${offer.gift_quantity} ${unitLabel} ${t('common.free')}`;
+    } else if (offer.gift_type === 'different_product' && offer.gift_product) {
+      return `${offer.gift_quantity} ${unitLabel} ${offer.gift_product.name}`;
+    } else if (offer.gift_type === 'discount') {
+      return `${offer.discount_percentage}% ${t('offers.discount')}`;
+    }
+    return '';
   };
 
   return (
@@ -250,6 +316,41 @@ const CreateOfferDialog: React.FC<CreateOfferDialogProps> = ({
                     </SelectContent>
                   </Select>
                 </div>
+
+                {/* Existing Offers on this Product */}
+                {existingOffers.length > 0 && (
+                  <div className="p-3 bg-blue-50 dark:bg-blue-950/30 rounded-lg space-y-2 border border-blue-200 dark:border-blue-800">
+                    <div className="flex items-center gap-2">
+                      <Layers className="w-4 h-4 text-blue-500" />
+                      <Label className="text-sm font-medium text-blue-700 dark:text-blue-400">
+                        {t('offers.existing_offers')}
+                      </Label>
+                      <Badge variant="secondary" className="text-xs">
+                        {existingOffers.length}
+                      </Badge>
+                    </div>
+                    <div className="space-y-1.5">
+                      {existingOffers.map((offer, index) => (
+                        <div 
+                          key={offer.id} 
+                          className="flex items-center justify-between text-xs p-2 bg-white dark:bg-background rounded border"
+                        >
+                          <div className="flex items-center gap-2">
+                            <span className="text-muted-foreground">{t('offers.tier')} {index + 1}:</span>
+                            <span className="font-medium">
+                              {offer.min_quantity}
+                              {offer.max_quantity ? `-${offer.max_quantity}` : '+'}
+                              {' '}{getUnitLabel(offer.min_quantity_unit || 'piece')}
+                            </span>
+                          </div>
+                          <Badge variant="outline" className="text-xs bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-400 border-emerald-200">
+                            → {getGiftText(offer)}
+                          </Badge>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
 
                 {/* Quantity Condition */}
                 <div className="p-3 bg-muted/50 rounded-lg space-y-3">
@@ -563,7 +664,7 @@ const CreateOfferDialog: React.FC<CreateOfferDialogProps> = ({
             </ScrollArea>
           </Tabs>
 
-          <div className="p-4 border-t">
+          <div className="p-4 border-t space-y-2">
             <Button type="submit" className="w-full" disabled={isLoading}>
               {isLoading ? (
                 <>
@@ -577,6 +678,20 @@ const CreateOfferDialog: React.FC<CreateOfferDialogProps> = ({
                 </>
               )}
             </Button>
+            
+            {/* Save and Add Another Tier Button */}
+            {!editOffer && formData.product_id && (
+              <Button 
+                type="button" 
+                variant="outline" 
+                className="w-full" 
+                disabled={isLoading}
+                onClick={(e) => handleSubmit(e, true)}
+              >
+                <Plus className="w-4 h-4 me-2" />
+                {t('offers.save_and_add')}
+              </Button>
+            )}
           </div>
         </form>
       </DialogContent>

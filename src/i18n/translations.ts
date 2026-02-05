@@ -707,4 +707,11 @@ export const translations: Translations = {
   'offers.custom_name': { ar: 'اسم مخصص', fr: 'Nom personnalisé', en: 'Custom Name' },
   'offers.name_hint': { ar: 'اترك فارغاً لاستخدام اسم المنتج تلقائياً', fr: 'Laisser vide pour utiliser le nom du produit', en: 'Leave empty to use product name automatically' },
   'offers.offer_on': { ar: 'عرض على', fr: 'Offre sur', en: 'Offer on' },
+  'offers.add_tier': { ar: 'إضافة شريحة', fr: 'Ajouter un palier', en: 'Add Tier' },
+  'offers.tier': { ar: 'شريحة', fr: 'Palier', en: 'Tier' },
+  'offers.tiers': { ar: 'الشرائح', fr: 'Paliers', en: 'Tiers' },
+  'offers.existing_offers': { ar: 'العروض الحالية على هذا المنتج', fr: 'Offres existantes sur ce produit', en: 'Existing offers on this product' },
+  'offers.no_existing_offers': { ar: 'لا توجد عروض أخرى على هذا المنتج', fr: 'Aucune autre offre sur ce produit', en: 'No other offers on this product' },
+  'offers.add_another_tier': { ar: 'إضافة شريحة أخرى', fr: 'Ajouter un autre palier', en: 'Add Another Tier' },
+  'offers.save_and_add': { ar: 'حفظ وإضافة شريحة جديدة', fr: 'Enregistrer et ajouter un palier', en: 'Save & Add New Tier' },
 };
