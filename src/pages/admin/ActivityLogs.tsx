@@ -14,9 +14,18 @@ import {
   Plus, Pencil, Trash2, LogIn, LogOut, UserCheck, RefreshCw
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
+import { useLanguage } from '@/contexts/LanguageContext';
 import { useActivityLogs } from '@/hooks/useActivityLogs';
 import { format } from 'date-fns';
-import { ar } from 'date-fns/locale';
+import { ar, fr, enUS } from 'date-fns/locale';
+
+const getDateLocale = (language: string) => {
+  switch (language) {
+    case 'fr': return fr;
+    case 'en': return enUS;
+    default: return ar;
+  }
+};
 
 const ACTION_ICONS: Record<string, React.ElementType> = {
   create: Plus,
@@ -40,6 +49,7 @@ const ACTION_COLORS: Record<string, string> = {
 
 const ActivityLogs: React.FC = () => {
   const { activeBranch } = useAuth();
+  const { t, language } = useLanguage();
   const [workers, setWorkers] = useState<Worker[]>([]);
   const [showFilters, setShowFilters] = useState(false);
   
@@ -98,7 +108,7 @@ const ActivityLogs: React.FC = () => {
     <div className="p-4 space-y-4">
       {/* Header */}
       <div className="flex items-center justify-between">
-        <h2 className="text-xl font-bold">سجل الأحداث</h2>
+        <h2 className="text-xl font-bold">{t('activity.title')}</h2>
         <div className="flex items-center gap-2">
           <Button
             variant="outline"
@@ -113,7 +123,7 @@ const ActivityLogs: React.FC = () => {
             onClick={() => setShowFilters(!showFilters)}
           >
             <Filter className="w-4 h-4 ml-1" />
-            فلترة
+            {t('common.filter')}
             {hasActiveFilters && (
               <Badge variant="secondary" className="mr-1 h-5 w-5 p-0 flex items-center justify-center">
                 !
@@ -128,24 +138,24 @@ const ActivityLogs: React.FC = () => {
         <Card>
           <CardContent className="p-4 space-y-4">
             <div className="flex items-center justify-between">
-              <Label className="font-bold">فلترة النتائج</Label>
+              <Label className="font-bold">{t('common.filter_results')}</Label>
               {hasActiveFilters && (
                 <Button variant="ghost" size="sm" onClick={clearFilters}>
                   <X className="w-4 h-4 ml-1" />
-                  مسح الفلاتر
+                  {t('common.clear_filters')}
                 </Button>
               )}
             </div>
             
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-2">
-                <Label className="text-sm">العامل</Label>
+                <Label className="text-sm">{t('activity.worker')}</Label>
                 <Select value={selectedWorker} onValueChange={setSelectedWorker}>
                   <SelectTrigger>
-                    <SelectValue placeholder="الكل" />
+                    <SelectValue placeholder={t('common.all')} />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="all">الكل</SelectItem>
+                    <SelectItem value="all">{t('common.all')}</SelectItem>
                     {workers.map((worker) => (
                       <SelectItem key={worker.id} value={worker.id}>
                         {worker.full_name}
@@ -156,13 +166,13 @@ const ActivityLogs: React.FC = () => {
               </div>
               
               <div className="space-y-2">
-                <Label className="text-sm">نوع العملية</Label>
+                <Label className="text-sm">{t('activity.action_type')}</Label>
                 <Select value={selectedAction} onValueChange={setSelectedAction}>
                   <SelectTrigger>
-                    <SelectValue placeholder="الكل" />
+                    <SelectValue placeholder={t('common.all')} />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="all">الكل</SelectItem>
+                    <SelectItem value="all">{t('common.all')}</SelectItem>
                     {Object.entries(ACTION_TYPES).map(([key, label]) => (
                       <SelectItem key={key} value={key}>
                         {label}
@@ -173,13 +183,13 @@ const ActivityLogs: React.FC = () => {
               </div>
               
               <div className="space-y-2">
-                <Label className="text-sm">نوع العنصر</Label>
+                <Label className="text-sm">{t('activity.entity_type')}</Label>
                 <Select value={selectedEntity} onValueChange={setSelectedEntity}>
                   <SelectTrigger>
-                    <SelectValue placeholder="الكل" />
+                    <SelectValue placeholder={t('common.all')} />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="all">الكل</SelectItem>
+                    <SelectItem value="all">{t('common.all')}</SelectItem>
                     {Object.entries(ENTITY_TYPES).map(([key, label]) => (
                       <SelectItem key={key} value={key}>
                         {label}
@@ -190,7 +200,7 @@ const ActivityLogs: React.FC = () => {
               </div>
               
               <div className="space-y-2">
-                <Label className="text-sm">من تاريخ</Label>
+                <Label className="text-sm">{t('activity.from_date')}</Label>
                 <Input
                   type="date"
                   value={startDate}
@@ -199,7 +209,7 @@ const ActivityLogs: React.FC = () => {
               </div>
               
               <div className="col-span-2 space-y-2">
-                <Label className="text-sm">إلى تاريخ</Label>
+                <Label className="text-sm">{t('activity.to_date')}</Label>
                 <Input
                   type="date"
                   value={endDate}
@@ -218,7 +228,7 @@ const ActivityLogs: React.FC = () => {
             <Activity className="w-6 h-6 text-primary" />
           </div>
           <div>
-            <p className="text-sm text-muted-foreground">إجمالي الأحداث</p>
+            <p className="text-sm text-muted-foreground">{t('activity.total_events')}</p>
             <p className="text-2xl font-bold">{logs?.length || 0}</p>
           </div>
         </CardContent>
@@ -251,7 +261,7 @@ const ActivityLogs: React.FC = () => {
                       
                       <div className="flex items-center gap-2 mt-2 text-sm text-muted-foreground">
                         <User className="w-3 h-3" />
-                        <span>{log.worker?.full_name || 'غير معروف'}</span>
+                        <span>{log.worker?.full_name || t('common.unknown')}</span>
                       </div>
                       
                       {log.details && Object.keys(log.details).length > 0 && (
@@ -267,7 +277,7 @@ const ActivityLogs: React.FC = () => {
                       
                       <div className="flex items-center gap-2 mt-2 text-xs text-muted-foreground">
                         <Calendar className="w-3 h-3" />
-                        {format(new Date(log.created_at), 'dd MMMM yyyy - HH:mm', { locale: ar })}
+                        {format(new Date(log.created_at), 'dd MMMM yyyy - HH:mm', { locale: getDateLocale(language) })}
                       </div>
                     </div>
                   </div>
@@ -279,7 +289,7 @@ const ActivityLogs: React.FC = () => {
           {(!logs || logs.length === 0) && (
             <div className="text-center py-12 text-muted-foreground">
               <Activity className="w-12 h-12 mx-auto mb-3 opacity-50" />
-              <p>لا توجد أحداث</p>
+              <p>{t('activity.no_logs')}</p>
             </div>
           )}
         </div>

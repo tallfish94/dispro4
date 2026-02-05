@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { Product } from '@/types/database';
 import { useAuth } from '@/contexts/AuthContext';
+import { useLanguage } from '@/contexts/LanguageContext';
 import { useWorkerPermissions } from '@/hooks/usePermissions';
 import ProductGrid from '@/components/promo/ProductGrid';
 import AddPromoDialog from '@/components/promo/AddPromoDialog';
@@ -13,6 +14,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 
 const WorkerHome: React.FC = () => {
   const { user } = useAuth();
+  const { t } = useLanguage();
   const navigate = useNavigate();
   const { data: permissions = [], isLoading: permissionsLoading } = useWorkerPermissions();
   const [products, setProducts] = useState<Product[]>([]);
@@ -48,7 +50,7 @@ const WorkerHome: React.FC = () => {
       setProducts(data || []);
     } catch (error) {
       console.error('Error fetching products:', error);
-      toast.error('فشل تحميل المنتجات');
+      toast.error(t('products.loading_failed'));
     } finally {
       setIsLoading(false);
     }
@@ -61,14 +63,14 @@ const WorkerHome: React.FC = () => {
 
   // Determine welcome message based on permissions
   const getWelcomeMessage = () => {
-    if (permissionsLoading) return 'جاري التحميل...';
+    if (permissionsLoading) return t('common.loading_permissions');
     if (hasPromoAccess) {
-      return 'اختر المنتج لتسجيل برومو جديد';
+      return t('products.choose');
     }
     if (hasOrdersAccess) {
-      return 'يمكنك إدارة الطلبيات من صفحة الطلبيات';
+      return t('orders.manage');
     }
-    return 'مرحباً بك في النظام';
+    return t('common.welcome');
   };
 
   // Loading skeleton for permissions
@@ -77,8 +79,8 @@ const WorkerHome: React.FC = () => {
       <div className="pb-4">
         {/* Welcome Section */}
         <div className="bg-gradient-to-l from-primary to-primary/80 text-primary-foreground p-6">
-          <h2 className="text-xl font-bold mb-1">مرحباً {user?.full_name} 👋</h2>
-          <p className="text-primary-foreground/80 text-sm">جاري تحميل الصلاحيات...</p>
+          <h2 className="text-xl font-bold mb-1">{t('common.welcome')} {user?.full_name} 👋</h2>
+          <p className="text-primary-foreground/80 text-sm">{t('common.loading_permissions')}</p>
         </div>
 
         {/* Loading Skeleton */}
@@ -99,7 +101,7 @@ const WorkerHome: React.FC = () => {
     <div className="pb-4">
       {/* Welcome Section */}
       <div className="bg-gradient-to-l from-primary to-primary/80 text-primary-foreground p-6">
-        <h2 className="text-xl font-bold mb-1">مرحباً {user?.full_name} 👋</h2>
+        <h2 className="text-xl font-bold mb-1">{t('common.welcome')} {user?.full_name} 👋</h2>
         <p className="text-primary-foreground/80 text-sm">
           {getWelcomeMessage()}
         </p>
@@ -111,7 +113,7 @@ const WorkerHome: React.FC = () => {
           {/* Products Section for Promo */}
           <div className="mt-4">
             <div className="px-4 mb-2">
-              <h3 className="text-lg font-bold">المنتجات</h3>
+              <h3 className="text-lg font-bold">{t('products.list')}</h3>
             </div>
             <ProductGrid
               products={products}
@@ -133,7 +135,7 @@ const WorkerHome: React.FC = () => {
       ) : hasOrdersAccess ? (
         /* Quick Actions for Sales Rep */
         <div className="p-4 space-y-4">
-          <h3 className="text-lg font-bold">الإجراءات السريعة</h3>
+          <h3 className="text-lg font-bold">{t('common.quick_actions')}</h3>
           <div className="grid grid-cols-1 gap-3">
             <Button 
               onClick={() => navigate('/orders')}
@@ -141,7 +143,7 @@ const WorkerHome: React.FC = () => {
               size="lg"
             >
               <ShoppingCart className="w-8 h-8" />
-              <span className="text-lg">إدارة الطلبيات</span>
+              <span className="text-lg">{t('orders.manage')}</span>
             </Button>
             <Button 
               onClick={() => navigate('/my-promos')}
@@ -150,7 +152,7 @@ const WorkerHome: React.FC = () => {
               size="lg"
             >
               <Gift className="w-8 h-8" />
-              <span className="text-lg">إضافة عرض جديد</span>
+              <span className="text-lg">{t('promos.add_new')}</span>
             </Button>
           </div>
         </div>
@@ -158,8 +160,8 @@ const WorkerHome: React.FC = () => {
         /* No specific permissions */
         <div className="flex flex-col items-center justify-center py-12 text-muted-foreground">
           <Gift className="w-12 h-12 mb-3 opacity-50" />
-          <p className="text-lg font-medium">لا توجد صلاحيات محددة</p>
-          <p className="text-sm">تواصل مع المدير لتفعيل صلاحياتك</p>
+          <p className="text-lg font-medium">{t('common.no_permissions')}</p>
+          <p className="text-sm">{t('common.contact_admin')}</p>
         </div>
       )}
     </div>
