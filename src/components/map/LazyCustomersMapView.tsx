@@ -2,9 +2,14 @@ import React, { useState, useEffect } from 'react';
 import { Customer } from '@/types/database';
 import { Loader2 } from 'lucide-react';
 
+interface CustomerWithLocationType extends Customer {
+  location_type?: string | null;
+}
+
 interface LazyCustomersMapViewProps {
-  customers: Customer[];
-  onCustomerClick?: (customer: Customer) => void;
+  customers: CustomerWithLocationType[];
+  onCustomerClick?: (customer: CustomerWithLocationType) => void;
+  branchWilaya?: string | null;
 }
 
 const LazyCustomersMapView: React.FC<LazyCustomersMapViewProps> = (props) => {
