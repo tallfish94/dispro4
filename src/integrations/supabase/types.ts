@@ -1347,6 +1347,7 @@ export type Database = {
           order_id: string
         }[]
       }
+      set_worker_session: { Args: { p_worker_id: string }; Returns: undefined }
       show_limit: { Args: never; Returns: number }
       show_trgm: { Args: { "": string }; Returns: string[] }
       verify_customer_password: {

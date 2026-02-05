@@ -82,8 +82,25 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   }, []);
 
+  const ensureSupabaseSession = async () => {
+    const { data } = await supabase.auth.getSession();
+    if (!data.session) {
+      const { error } = await supabase.auth.signInAnonymously();
+      if (error) {
+        console.error('Failed to create Supabase session:', error);
+        throw error;
+      }
+    }
+  };
+
   const verifyStoredSession = async (session: StoredSession) => {
     try {
+      // Ensure we have an auth.uid() so RLS helper functions work
+      await ensureSupabaseSession();
+
+      // Bind current auth.uid() to stored workerId (so get_worker_id()/is_admin() work)
+      await supabase.rpc('set_worker_session', { p_worker_id: session.workerId });
+
       const { data: workerData, error } = await supabase
         .from('workers_safe')
         .select('*')
@@ -146,6 +163,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const login = async (username: string, password: string) => {
+    // Ensure we have an auth.uid() so RLS helper functions work
+    await ensureSupabaseSession();
+
     // Hash the password the same way it was stored
     const passwordHash = btoa(password);
     
@@ -164,6 +184,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
 
     const workerData = data[0];
+
+    // Bind current auth.uid() to this worker so RLS policies can resolve get_worker_id()/is_admin()
+    const { error: bindError } = await supabase.rpc('set_worker_session', { p_worker_id: workerData.id });
+    if (bindError) {
+      console.error('Failed to bind worker session:', bindError);
+      throw new Error('فشل تهيئة جلسة المستخدم');
+    }
 
     // Build worker object from returned data
     const worker: Worker = {
@@ -293,6 +320,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const logout = async () => {
     localStorage.removeItem(STORAGE_KEY);
+    await supabase.auth.signOut();
     setWorkerId(null);
     setActiveBranch(null);
     setActiveRole(null);
