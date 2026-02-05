@@ -1236,6 +1236,10 @@ export type Database = {
       }
     }
     Functions: {
+      can_manage_product_offers: {
+        Args: { p_worker_id: string }
+        Returns: boolean
+      }
       get_customer_account_id: { Args: never; Returns: string }
       get_user_role: {
         Args: never

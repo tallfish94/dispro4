@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import MobileLayout from '@/components/layout/MobileLayout';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -86,7 +85,7 @@ const ProductOffers: React.FC = () => {
   };
 
   return (
-    <MobileLayout>
+    <>
       <div className="p-4 space-y-4" dir={dir}>
         {/* Header */}
         <div className="flex items-center justify-between">
@@ -96,7 +95,7 @@ const ProductOffers: React.FC = () => {
             </Button>
             <div>
               <h1 className="text-xl font-bold flex items-center gap-2">
-                <Gift className="w-6 h-6 text-amber-500" />
+                <Gift className="w-6 h-6 text-primary" />
                 {t('offers.management')}
               </h1>
               <p className="text-sm text-muted-foreground">{t('offers.management_desc')}</p>
@@ -165,7 +164,7 @@ const ProductOffers: React.FC = () => {
                       {t('offers.buy')} {offer.min_quantity}
                       {offer.max_quantity ? `-${offer.max_quantity}` : '+'}
                     </Badge>
-                    <Badge className="bg-emerald-500">
+                    <Badge className="bg-accent text-accent-foreground">
                       → {getGiftText(offer)}
                     </Badge>
                   </div>
@@ -173,9 +172,9 @@ const ProductOffers: React.FC = () => {
                   {/* Worker Reward */}
                   {getWorkerRewardText(offer) && (
                     <div className="flex items-center gap-2 text-sm">
-                      <Users className="w-4 h-4 text-blue-500" />
+                      <Users className="w-4 h-4 text-primary" />
                       <span className="text-muted-foreground">{t('offers.worker_reward')}:</span>
-                      <Badge variant="outline" className="bg-blue-50 text-blue-700">
+                      <Badge variant="outline">
                         {getWorkerRewardText(offer)}
                       </Badge>
                     </div>
@@ -252,7 +251,7 @@ const ProductOffers: React.FC = () => {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </MobileLayout>
+    </>
   );
 };
 
