@@ -9,6 +9,8 @@ import { useExpenseCategories, useCreateExpense } from '@/hooks/useExpenses';
 import { supabase } from '@/integrations/supabase/client';
 import { Loader2, Upload, X } from 'lucide-react';
 import { format } from 'date-fns';
+import { useLanguage } from '@/contexts/LanguageContext';
+import { getCategoryName } from '@/utils/categoryName';
 
 interface AddExpenseDialogProps {
   open: boolean;
@@ -18,12 +20,13 @@ interface AddExpenseDialogProps {
 const AddExpenseDialog: React.FC<AddExpenseDialogProps> = ({ open, onOpenChange }) => {
   const { data: categories } = useExpenseCategories();
   const createExpense = useCreateExpense();
+  const { language, t, dir } = useLanguage();
 
   const [categoryId, setCategoryId] = useState('');
   const [amount, setAmount] = useState('');
   const [description, setDescription] = useState('');
   const [expenseDate, setExpenseDate] = useState(format(new Date(), 'yyyy-MM-dd'));
-  const [receiptFile, setReceiptFile] = useState<File | null>(null);
+  const [receiptFiles, setReceiptFiles] = useState<File[]>([]);
   const [uploading, setUploading] = useState(false);
 
   const resetForm = () => {
@@ -31,30 +34,41 @@ const AddExpenseDialog: React.FC<AddExpenseDialogProps> = ({ open, onOpenChange 
     setAmount('');
     setDescription('');
     setExpenseDate(format(new Date(), 'yyyy-MM-dd'));
-    setReceiptFile(null);
+    setReceiptFiles([]);
+  };
+
+  const addFiles = (files: FileList | null) => {
+    if (!files) return;
+    setReceiptFiles(prev => [...prev, ...Array.from(files)]);
+  };
+
+  const removeFile = (index: number) => {
+    setReceiptFiles(prev => prev.filter((_, i) => i !== index));
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!categoryId || !amount || parseFloat(amount) <= 0) return;
 
-    let receiptUrl: string | undefined;
+    const receiptUrls: string[] = [];
 
-    if (receiptFile) {
+    if (receiptFiles.length > 0) {
       setUploading(true);
-      const fileExt = receiptFile.name.split('.').pop();
-      const fileName = `${Date.now()}.${fileExt}`;
-      const { data, error } = await supabase.storage
-        .from('receipts')
-        .upload(fileName, receiptFile);
-      setUploading(false);
+      for (const file of receiptFiles) {
+        const fileExt = file.name.split('.').pop();
+        const fileName = `${Date.now()}-${Math.random().toString(36).substring(2)}.${fileExt}`;
+        const { data, error } = await supabase.storage
+          .from('receipts')
+          .upload(fileName, file);
 
-      if (error) {
-        console.error('Upload error:', error);
-      } else {
+        if (error) {
+          console.error('Upload error:', error);
+          continue;
+        }
         const { data: urlData } = supabase.storage.from('receipts').getPublicUrl(data.path);
-        receiptUrl = urlData.publicUrl;
+        receiptUrls.push(urlData.publicUrl);
       }
+      setUploading(false);
     }
 
     await createExpense.mutateAsync({
@@ -62,7 +76,8 @@ const AddExpenseDialog: React.FC<AddExpenseDialogProps> = ({ open, onOpenChange 
       amount: parseFloat(amount),
       description: description || undefined,
       expense_date: expenseDate,
-      receipt_url: receiptUrl,
+      receipt_url: receiptUrls[0],
+      receipt_urls: receiptUrls,
     });
 
     resetForm();
@@ -71,22 +86,22 @@ const AddExpenseDialog: React.FC<AddExpenseDialogProps> = ({ open, onOpenChange 
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md" dir="rtl">
+      <DialogContent className="max-w-md" dir={dir}>
         <DialogHeader>
-          <DialogTitle>إضافة مصروف جديد</DialogTitle>
+          <DialogTitle>{t('expenses.add_expense')}</DialogTitle>
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-2">
-            <Label>التصنيف</Label>
+            <Label>{t('expenses.category')}</Label>
             <Select value={categoryId} onValueChange={setCategoryId}>
               <SelectTrigger>
-                <SelectValue placeholder="اختر التصنيف" />
+                <SelectValue placeholder={t('expenses.select_category')} />
               </SelectTrigger>
               <SelectContent>
                 {categories?.map(cat => (
                   <SelectItem key={cat.id} value={cat.id}>
-                    {cat.name}
+                    {getCategoryName(cat as any, language)}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -94,7 +109,7 @@ const AddExpenseDialog: React.FC<AddExpenseDialogProps> = ({ open, onOpenChange 
           </div>
 
           <div className="space-y-2">
-            <Label>المبلغ (دج)</Label>
+            <Label>{t('expenses.amount')}</Label>
             <Input
               type="number"
               min="0"
@@ -107,7 +122,7 @@ const AddExpenseDialog: React.FC<AddExpenseDialogProps> = ({ open, onOpenChange 
           </div>
 
           <div className="space-y-2">
-            <Label>التاريخ</Label>
+            <Label>{t('expenses.date')}</Label>
             <Input
               type="date"
               value={expenseDate}
@@ -117,36 +132,44 @@ const AddExpenseDialog: React.FC<AddExpenseDialogProps> = ({ open, onOpenChange 
           </div>
 
           <div className="space-y-2">
-            <Label>الوصف (اختياري)</Label>
+            <Label>{t('expenses.description')}</Label>
             <Textarea
               value={description}
               onChange={e => setDescription(e.target.value)}
-              placeholder="وصف المصروف..."
+              placeholder={t('expenses.description_placeholder')}
               rows={2}
             />
           </div>
 
           <div className="space-y-2">
-            <Label>صورة الإيصال (اختياري)</Label>
-            {receiptFile ? (
-              <div className="flex items-center gap-2 p-2 bg-muted rounded-md">
-                <span className="text-sm truncate flex-1">{receiptFile.name}</span>
-                <Button type="button" variant="ghost" size="sm" onClick={() => setReceiptFile(null)}>
-                  <X className="w-4 h-4" />
-                </Button>
+            <Label>{t('expenses.receipts')}</Label>
+            
+            {/* Show selected files */}
+            {receiptFiles.length > 0 && (
+              <div className="space-y-1">
+                {receiptFiles.map((file, index) => (
+                  <div key={index} className="flex items-center gap-2 p-2 bg-muted rounded-md">
+                    <span className="text-sm truncate flex-1">{file.name}</span>
+                    <Button type="button" variant="ghost" size="sm" onClick={() => removeFile(index)}>
+                      <X className="w-4 h-4" />
+                    </Button>
+                  </div>
+                ))}
               </div>
-            ) : (
-              <label className="flex items-center gap-2 p-3 border-2 border-dashed rounded-md cursor-pointer hover:bg-muted/50 transition-colors">
-                <Upload className="w-5 h-5 text-muted-foreground" />
-                <span className="text-sm text-muted-foreground">اضغط لرفع صورة</span>
-                <input
-                  type="file"
-                  accept="image/*"
-                  className="hidden"
-                  onChange={e => setReceiptFile(e.target.files?.[0] || null)}
-                />
-              </label>
             )}
+
+            {/* Upload button */}
+            <label className="flex items-center gap-2 p-3 border-2 border-dashed rounded-md cursor-pointer hover:bg-muted/50 transition-colors">
+              <Upload className="w-5 h-5 text-muted-foreground" />
+              <span className="text-sm text-muted-foreground">{t('expenses.click_upload')}</span>
+              <input
+                type="file"
+                accept="image/*"
+                multiple
+                className="hidden"
+                onChange={e => addFiles(e.target.files)}
+              />
+            </label>
           </div>
 
           <Button
@@ -155,7 +178,7 @@ const AddExpenseDialog: React.FC<AddExpenseDialogProps> = ({ open, onOpenChange 
             disabled={!categoryId || !amount || createExpense.isPending || uploading}
           >
             {(createExpense.isPending || uploading) && <Loader2 className="w-4 h-4 animate-spin ml-2" />}
-            إضافة المصروف
+            {t('expenses.add_button')}
           </Button>
         </form>
       </DialogContent>
