@@ -138,9 +138,9 @@ const TranslatableInput: React.FC<TranslatableInputProps> = ({
         className="w-full"
       >
         {translating ? (
-          <Loader2 className="w-4 h-4 animate-spin ml-1" />
+         <Loader2 className="w-4 h-4 animate-spin me-1" />
         ) : (
-          <Languages className="w-4 h-4 ml-1" />
+          <Languages className="w-4 h-4 me-1" />
         )}
         {t('translation.translate')}
       </Button>

@@ -8,9 +8,8 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
 import { Plus, Trash2, Loader2, Receipt, Image, Filter } from 'lucide-react';
-import { format } from 'date-fns';
-import { ar } from 'date-fns/locale';
 import { getCategoryName } from '@/utils/categoryName';
+import { formatDate, formatNumber } from '@/utils/formatters';
 import {
   Select,
   SelectContent,
@@ -41,7 +40,7 @@ const Expenses: React.FC = () => {
           {isManager ? t('expenses.title') : t('expenses.my_expenses')}
         </h1>
         <Button size="sm" onClick={() => setShowAdd(true)}>
-          <Plus className="w-4 h-4 ml-1" />
+          <Plus className="w-4 h-4 me-1" />
           {t('expenses.add')}
         </Button>
       </div>
@@ -49,7 +48,7 @@ const Expenses: React.FC = () => {
       <div className="flex gap-2">
         <Select value={statusFilter} onValueChange={setStatusFilter}>
           <SelectTrigger className="w-40">
-            <Filter className="w-4 h-4 ml-1" />
+            <Filter className="w-4 h-4 me-1" />
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -113,7 +112,7 @@ const ExpenseCard: React.FC<{
       <div className="flex items-start justify-between">
         <div className="space-y-1">
           <div className="flex items-center gap-2">
-            <span className="font-semibold text-lg">{Number(expense.amount).toLocaleString('ar-DZ')} {t('common.currency')}</span>
+            <span className="font-semibold text-lg">{formatNumber(Number(expense.amount), language as any)} {t('common.currency')}</span>
             <Badge variant={status.variant}>{t(status.labelKey)}</Badge>
           </div>
           <p className="text-sm text-muted-foreground">
@@ -126,7 +125,7 @@ const ExpenseCard: React.FC<{
           )}
         </div>
         <div className="text-xs text-muted-foreground">
-          {format(new Date(expense.expense_date), 'dd MMM yyyy', { locale: ar })}
+          {formatDate(expense.expense_date, 'dd MMM yyyy', language as any)}
         </div>
       </div>
 
@@ -166,7 +165,7 @@ const ExpenseCard: React.FC<{
       <div className="flex gap-2 pt-1">
         {isOwner && expense.status === 'pending' && (
           <Button variant="destructive" size="sm" onClick={onDelete}>
-            <Trash2 className="w-3 h-3 ml-1" />
+            <Trash2 className="w-3 h-3 me-1" />
             {t('common.delete')}
           </Button>
         )}

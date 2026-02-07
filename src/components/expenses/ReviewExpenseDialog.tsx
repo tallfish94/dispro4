@@ -6,6 +6,7 @@ import { Label } from '@/components/ui/label';
 import { useUpdateExpenseStatus } from '@/hooks/useExpenses';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { getCategoryName } from '@/utils/categoryName';
+import { formatNumber } from '@/utils/formatters';
 import { ExpenseWithDetails } from '@/types/expense';
 import { CheckCircle, XCircle, Loader2, Image } from 'lucide-react';
 
@@ -54,7 +55,7 @@ const ReviewExpenseDialog: React.FC<ReviewExpenseDialogProps> = ({ expense, open
           <div className="bg-muted p-3 rounded-lg space-y-2">
             <div className="flex justify-between">
               <span className="text-sm text-muted-foreground">{t('expenses.amount')}</span>
-              <span className="font-bold">{Number(expense.amount).toLocaleString('ar-DZ')} {t('common.currency')}</span>
+              <span className="font-bold">{formatNumber(Number(expense.amount), language)} {t('common.currency')}</span>
             </div>
             <div className="flex justify-between">
               <span className="text-sm text-muted-foreground">{t('expenses.category')}</span>
@@ -104,7 +105,7 @@ const ReviewExpenseDialog: React.FC<ReviewExpenseDialogProps> = ({ expense, open
                   disabled={updateStatus.isPending}
                   className="flex-1"
                 >
-                  {updateStatus.isPending && <Loader2 className="w-4 h-4 animate-spin ml-1" />}
+                  {updateStatus.isPending && <Loader2 className="w-4 h-4 animate-spin me-1" />}
                   {t('expenses.confirm_reject')}
                 </Button>
                 <Button variant="outline" onClick={() => setShowReject(false)} className="flex-1">
@@ -116,14 +117,14 @@ const ReviewExpenseDialog: React.FC<ReviewExpenseDialogProps> = ({ expense, open
             <div className="flex gap-2">
               <Button onClick={handleApprove} disabled={updateStatus.isPending} className="flex-1">
                 {updateStatus.isPending ? (
-                  <Loader2 className="w-4 h-4 animate-spin ml-1" />
+                  <Loader2 className="w-4 h-4 animate-spin me-1" />
                 ) : (
-                  <CheckCircle className="w-4 h-4 ml-1" />
+                  <CheckCircle className="w-4 h-4 me-1" />
                 )}
                 {t('expenses.approve')}
               </Button>
               <Button variant="destructive" onClick={() => setShowReject(true)} className="flex-1">
-                <XCircle className="w-4 h-4 ml-1" />
+                <XCircle className="w-4 h-4 me-1" />
                 {t('expenses.reject')}
               </Button>
             </div>
