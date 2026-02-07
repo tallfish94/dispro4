@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { Home, Users, Package, BarChart3, Settings, FileSpreadsheet, UserCheck, Building2, Shield, ShoppingCart, Truck, Activity, Store, BookOpen, UserCog, Gift } from 'lucide-react';
+import { Home, Users, Package, BarChart3, Settings, FileSpreadsheet, UserCheck, Building2, Shield, ShoppingCart, Truck, Activity, Store, BookOpen, UserCog, Gift, Wallet } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useWorkerPermissions } from '@/hooks/usePermissions';
 import { useLanguage } from '@/contexts/LanguageContext';
@@ -37,6 +37,8 @@ export const useNavigation = () => {
           { path: '/my-promos', icon: BarChart3, label: t('nav.my_promos') },
           { path: '/product-offers', icon: Gift, label: t('nav.product_offers') },
           { path: '/customer-accounts', icon: UserCog, label: t('nav.customer_accounts') },
+          { path: '/expenses', icon: Wallet, label: 'مصاريفي' },
+          { path: '/expenses-management', icon: Wallet, label: 'إدارة المصاريف' },
           { path: '/activity-logs', icon: Activity, label: t('nav.activity_logs') },
           { path: '/nearby-stores', icon: Store, label: t('nav.nearby_stores') },
           { path: '/branches', icon: Building2, label: t('nav.branches') },
@@ -80,6 +82,8 @@ export const useNavigation = () => {
           { path: '/my-promos', icon: BarChart3, label: t('nav.my_promos') },
           { path: '/product-offers', icon: Gift, label: t('nav.product_offers') },
           { path: '/customer-accounts', icon: UserCog, label: t('nav.customer_accounts') },
+          { path: '/expenses', icon: Wallet, label: 'مصاريفي' },
+          { path: '/expenses-management', icon: Wallet, label: 'إدارة المصاريف' },
           { path: '/activity-logs', icon: Activity, label: t('nav.activity_logs') },
           { path: '/nearby-stores', icon: Store, label: t('nav.nearby_stores') },
           { path: '/branches', icon: Building2, label: t('nav.branches') },
@@ -123,6 +127,9 @@ export const useNavigation = () => {
     if (hasPermission('page_products')) {
       moreItems.push({ path: '/products', icon: Package, label: t('nav.products') });
     }
+
+    // Expenses - always available for workers
+    moreItems.push({ path: '/expenses', icon: Wallet, label: 'مصاريفي' });
 
     // Guide page - always available for workers
     moreItems.push({ path: '/guide', icon: BookOpen, label: t('nav.guide') });
