@@ -386,6 +386,8 @@ export type Database = {
           id: string
           is_active: boolean | null
           name: string
+          name_en: string | null
+          name_fr: string | null
         }
         Insert: {
           created_at?: string | null
@@ -393,6 +395,8 @@ export type Database = {
           id?: string
           is_active?: boolean | null
           name: string
+          name_en?: string | null
+          name_fr?: string | null
         }
         Update: {
           created_at?: string | null
@@ -400,6 +404,8 @@ export type Database = {
           id?: string
           is_active?: boolean | null
           name?: string
+          name_en?: string | null
+          name_fr?: string | null
         }
         Relationships: []
       }
@@ -413,6 +419,7 @@ export type Database = {
           expense_date: string
           id: string
           receipt_url: string | null
+          receipt_urls: string[] | null
           rejection_reason: string | null
           reviewed_at: string | null
           reviewed_by: string | null
@@ -429,6 +436,7 @@ export type Database = {
           expense_date?: string
           id?: string
           receipt_url?: string | null
+          receipt_urls?: string[] | null
           rejection_reason?: string | null
           reviewed_at?: string | null
           reviewed_by?: string | null
@@ -445,6 +453,7 @@ export type Database = {
           expense_date?: string
           id?: string
           receipt_url?: string | null
+          receipt_urls?: string[] | null
           rejection_reason?: string | null
           reviewed_at?: string | null
           reviewed_by?: string | null

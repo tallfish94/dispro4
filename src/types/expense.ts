@@ -1,6 +1,8 @@
 export interface ExpenseCategory {
   id: string;
   name: string;
+  name_fr: string | null;
+  name_en: string | null;
   icon: string;
   is_active: boolean;
   created_at: string;
@@ -17,6 +19,7 @@ export interface Expense {
   description: string | null;
   expense_date: string;
   receipt_url: string | null;
+  receipt_urls: string[] | null;
   status: ExpenseStatus;
   reviewed_by: string | null;
   reviewed_at: string | null;
