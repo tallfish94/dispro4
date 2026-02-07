@@ -177,7 +177,7 @@ const AddExpenseDialog: React.FC<AddExpenseDialogProps> = ({ open, onOpenChange 
             className="w-full"
             disabled={!categoryId || !amount || createExpense.isPending || uploading}
           >
-            {(createExpense.isPending || uploading) && <Loader2 className="w-4 h-4 animate-spin ml-2" />}
+            {(createExpense.isPending || uploading) && <Loader2 className="w-4 h-4 animate-spin me-2" />}
             {t('expenses.add_button')}
           </Button>
         </form>

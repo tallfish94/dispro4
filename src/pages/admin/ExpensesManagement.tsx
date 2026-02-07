@@ -8,9 +8,8 @@ import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Loader2, Receipt, Image, Filter, Tag } from 'lucide-react';
-import { format } from 'date-fns';
-import { ar } from 'date-fns/locale';
 import { getCategoryName } from '@/utils/categoryName';
+import { formatDate, formatNumber } from '@/utils/formatters';
 import {
   Select,
   SelectContent,
@@ -45,11 +44,11 @@ const ExpensesManagement: React.FC = () => {
         <h1 className="text-xl font-bold">{t('expenses.title')}</h1>
         <div className="flex items-center gap-2">
           <Button variant="outline" size="sm" onClick={() => setShowCategories(true)}>
-            <Tag className="w-4 h-4 ml-1" />
+            <Tag className="w-4 h-4 me-1" />
             {t('expenses.categories')}
           </Button>
           <Badge variant="outline" className="text-base px-3 py-1">
-            {totalAmount.toLocaleString('ar-DZ')} {t('common.currency')}
+            {formatNumber(totalAmount, language)} {t('common.currency')}
           </Badge>
         </div>
       </div>
@@ -57,7 +56,7 @@ const ExpensesManagement: React.FC = () => {
       <div className="flex gap-2">
         <Select value={statusFilter} onValueChange={setStatusFilter}>
           <SelectTrigger className="w-40">
-            <Filter className="w-4 h-4 ml-1" />
+            <Filter className="w-4 h-4 me-1" />
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -98,7 +97,7 @@ const ExpensesManagement: React.FC = () => {
                 <div className="flex items-start justify-between">
                   <div className="space-y-1">
                     <div className="flex items-center gap-2">
-                      <span className="font-semibold text-lg">{Number(expense.amount).toLocaleString('ar-DZ')} {t('common.currency')}</span>
+                      <span className="font-semibold text-lg">{formatNumber(Number(expense.amount), language)} {t('common.currency')}</span>
                       <Badge variant={status.variant}>{t(status.labelKey)}</Badge>
                     </div>
                     <p className="text-sm text-muted-foreground">
@@ -107,7 +106,7 @@ const ExpensesManagement: React.FC = () => {
                     <p className="text-xs text-muted-foreground">👤 {expense.worker?.full_name}</p>
                   </div>
                   <div className="text-xs text-muted-foreground">
-                    {format(new Date(expense.expense_date), 'dd MMM yyyy', { locale: ar })}
+                    {formatDate(expense.expense_date, 'dd MMM yyyy', language)}
                   </div>
                 </div>
                 {expense.description && (

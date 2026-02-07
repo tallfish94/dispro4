@@ -122,7 +122,7 @@ const ManageCategoriesDialog: React.FC<ManageCategoriesDialogProps> = ({ open, o
               size="sm"
               className="w-full"
             >
-              {adding ? <Loader2 className="w-4 h-4 animate-spin ml-1" /> : <Plus className="w-4 h-4 ml-1" />}
+              {adding ? <Loader2 className="w-4 h-4 animate-spin me-1" /> : <Plus className="w-4 h-4 me-1" />}
               {t('common.add')}
             </Button>
           </div>
