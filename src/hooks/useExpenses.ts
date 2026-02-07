@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
+import { useLanguage } from '@/contexts/LanguageContext';
 import { ExpenseCategory, ExpenseWithDetails } from '@/types/expense';
 import { toast } from 'sonner';
 
@@ -30,12 +31,10 @@ export const useExpenses = (workerFilter?: string | null) => {
         .select('*')
         .order('expense_date', { ascending: false });
 
-      // If filtering by specific worker
       if (workerFilter) {
         query = query.eq('worker_id', workerFilter);
       }
 
-      // Branch admin: filter by branch
       if (role === 'branch_admin' && activeBranch) {
         query = query.eq('branch_id', activeBranch.id);
       }
@@ -43,7 +42,6 @@ export const useExpenses = (workerFilter?: string | null) => {
       const { data, error } = await query;
       if (error) throw error;
 
-      // Fetch categories and workers for details
       const categoryIds = [...new Set((data || []).map(e => e.category_id))];
       const workerIds = [...new Set((data || []).map(e => e.worker_id).filter(Boolean))];
       const reviewerIds = [...new Set((data || []).map(e => e.reviewed_by).filter(Boolean))];
@@ -73,6 +71,7 @@ export const useExpenses = (workerFilter?: string | null) => {
 export const useCreateExpense = () => {
   const queryClient = useQueryClient();
   const { workerId, activeBranch } = useAuth();
+  const { t } = useLanguage();
 
   return useMutation({
     mutationFn: async (data: {
@@ -93,10 +92,10 @@ export const useCreateExpense = () => {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['expenses'] });
-      toast.success('تم إضافة المصروف بنجاح');
+      toast.success(t('common.success'));
     },
     onError: (error: any) => {
-      toast.error('فشل في إضافة المصروف: ' + error.message);
+      toast.error(t('common.error') + ': ' + error.message);
     },
   });
 };
@@ -104,6 +103,7 @@ export const useCreateExpense = () => {
 export const useUpdateExpenseStatus = () => {
   const queryClient = useQueryClient();
   const { workerId } = useAuth();
+  const { t } = useLanguage();
 
   return useMutation({
     mutationFn: async (data: {
@@ -124,16 +124,17 @@ export const useUpdateExpenseStatus = () => {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['expenses'] });
-      toast.success('تم تحديث حالة المصروف');
+      toast.success(t('common.success'));
     },
     onError: (error: any) => {
-      toast.error('فشل في تحديث الحالة: ' + error.message);
+      toast.error(t('common.error') + ': ' + error.message);
     },
   });
 };
 
 export const useDeleteExpense = () => {
   const queryClient = useQueryClient();
+  const { t } = useLanguage();
 
   return useMutation({
     mutationFn: async (id: string) => {
@@ -142,10 +143,10 @@ export const useDeleteExpense = () => {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['expenses'] });
-      toast.success('تم حذف المصروف');
+      toast.success(t('common.success'));
     },
     onError: (error: any) => {
-      toast.error('فشل في حذف المصروف: ' + error.message);
+      toast.error(t('common.error') + ': ' + error.message);
     },
   });
 };
