@@ -1,49 +1,34 @@
-import React, { useState, useEffect, useMemo } from 'react';
-import { useLanguage } from '@/contexts/LanguageContext';
-import { useAuth } from '@/contexts/AuthContext';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { Command, CommandInput, CommandList, CommandEmpty, CommandGroup, CommandItem } from '@/components/ui/command';
+import { Textarea } from '@/components/ui/textarea';
+import { ScrollArea } from '@/components/ui/scroll-area';
 import { Badge } from '@/components/ui/badge';
-import { Plus, Loader2, Trash2, Check, ChevronsUpDown, Info, Percent } from 'lucide-react';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
+import {
+  Truck, Plus, Minus, Loader2, User,
+  Receipt, ReceiptText, XCircle, Package, Check, ChevronsUpDown, Stamp
+} from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
+import { useAuth } from '@/contexts/AuthContext';
+import { useLanguage } from '@/contexts/LanguageContext';
+import { Customer, Product, PaymentType, PriceSubType } from '@/types/database';
+import { InvoicePaymentMethod } from '@/types/stamp';
+import { useActiveStampTiers, calculateStampAmount } from '@/hooks/useStampTiers';
+import ProductQuantityDialog from '@/components/orders/ProductQuantityDialog';
+import InvoicePaymentMethodSelect from '@/components/orders/InvoicePaymentMethodSelect';
 import { cn } from '@/lib/utils';
 import { useQueryClient } from '@tanstack/react-query';
-
-type PriceSubType = 'price_super_gros' | 'price_gros' | 'price_retail';
-
-interface SaleItem {
-  product_id: string;
-  quantity: number;
-  price_sub_type: PriceSubType;
-  discount: number; // discount amount per unit
-}
-
-interface FullProduct {
-  id: string;
-  name: string;
-  price_invoice: number | null;
-  price_no_invoice: number | null;
-  price_super_gros: number | null;
-  price_gros: number | null;
-  price_retail: number | null;
-}
 
 interface StockItem {
   id: string;
   product_id: string;
   quantity: number;
-  product?: FullProduct;
-}
-
-interface PricingGroupMapping {
-  group_id: string;
-  product_id: string;
+  product?: Product;
 }
 
 interface DirectSaleDialogProps {
@@ -52,132 +37,224 @@ interface DirectSaleDialogProps {
   stockItems: StockItem[];
 }
 
-const DirectSaleDialog: React.FC<DirectSaleDialogProps> = ({ open, onOpenChange, stockItems }) => {
-  const { t } = useLanguage();
-  const { workerId, activeBranch } = useAuth();
-  const queryClient = useQueryClient();
+interface OrderItemWithPrice {
+  productId: string;
+  quantity: number;
+  unitPrice: number;
+  totalPrice: number;
+}
 
-  const [customers, setCustomers] = useState<{ id: string; name: string }[]>([]);
-  const [selectedCustomer, setSelectedCustomer] = useState('');
-  const [customerPopoverOpen, setCustomerPopoverOpen] = useState(false);
-  const [items, setItems] = useState<SaleItem[]>([{ product_id: '', quantity: 1, price_sub_type: 'price_gros', discount: 0 }]);
-  const [paymentType, setPaymentType] = useState<'with_invoice' | 'without_invoice'>('with_invoice');
+const DirectSaleDialog: React.FC<DirectSaleDialogProps> = ({ open, onOpenChange, stockItems }) => {
+  const { workerId, activeBranch } = useAuth();
+  const { t, dir } = useLanguage();
+  const queryClient = useQueryClient();
+  const { data: stampTiers } = useActiveStampTiers();
+
+  // Data states
+  const [customers, setCustomers] = useState<Customer[]>([]);
+  const [isLoadingData, setIsLoadingData] = useState(false);
+
+  // Form states
+  const [selectedCustomerId, setSelectedCustomerId] = useState('');
+  const [orderItems, setOrderItems] = useState<OrderItemWithPrice[]>([]);
+  const [notes, setNotes] = useState('');
+  const [paymentType, setPaymentType] = useState<PaymentType>('with_invoice');
+  const [priceSubType, setPriceSubType] = useState<PriceSubType>('gros');
+  const [invoicePaymentMethod, setInvoicePaymentMethod] = useState<InvoicePaymentMethod | null>(null);
   const [isSaving, setIsSaving] = useState(false);
-  const [pricingGroupMappings, setPricingGroupMappings] = useState<PricingGroupMapping[]>([]);
-  const [allProducts, setAllProducts] = useState<FullProduct[]>([]);
+
+  // Pricing groups
+  const [pricingGroupMappings, setPricingGroupMappings] = useState<{ group_id: string; product_id: string }[]>([]);
+  const [allProducts, setAllProducts] = useState<Product[]>([]);
+
+  // Dialogs
+  const [customerDropdownOpen, setCustomerDropdownOpen] = useState(false);
+  const [showQuantityDialog, setShowQuantityDialog] = useState(false);
+  const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
+
+  // Derived
+  const selectedCustomer = useMemo(() =>
+    customers.find(c => c.id === selectedCustomerId),
+    [customers, selectedCustomerId]
+  );
+
+  // Available products from worker stock
+  const availableProducts = useMemo(() => {
+    return stockItems
+      .filter(s => s.quantity > 0 && s.product)
+      .map(s => s.product!)
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }, [stockItems]);
 
   useEffect(() => {
-    if (open) {
-      fetchCustomers();
-      fetchPricingData();
+    if (open && workerId) {
+      fetchData();
     }
-  }, [open, activeBranch]);
+  }, [open, workerId, activeBranch]);
 
-  const fetchCustomers = async () => {
-    let query = supabase.from('customers').select('id, name').order('name').limit(500);
-    if (activeBranch) query = query.eq('branch_id', activeBranch.id);
-    const { data } = await query;
-    setCustomers(data || []);
+  const fetchData = async () => {
+    setIsLoadingData(true);
+    try {
+      let customersQuery = supabase.from('customers').select('*').order('name');
+      if (activeBranch) customersQuery = customersQuery.eq('branch_id', activeBranch.id);
+
+      const [customersRes, mappingsRes, productsRes] = await Promise.all([
+        customersQuery,
+        supabase.from('product_pricing_groups').select('group_id, product_id'),
+        supabase.from('products').select('*').eq('is_active', true),
+      ]);
+
+      setCustomers(customersRes.data || []);
+      setPricingGroupMappings(mappingsRes.data || []);
+      setAllProducts(productsRes.data || []);
+    } catch (error) {
+      console.error('Error fetching data:', error);
+    } finally {
+      setIsLoadingData(false);
+    }
   };
 
-  const fetchPricingData = async () => {
-    const [mappingsRes, productsRes] = await Promise.all([
-      supabase.from('product_pricing_groups').select('group_id, product_id'),
-      supabase.from('products').select('id, name, price_invoice, price_no_invoice, price_super_gros, price_gros, price_retail'),
-    ]);
-    setPricingGroupMappings(mappingsRes.data || []);
-    setAllProducts(productsRes.data || []);
-  };
+  const resetForm = useCallback(() => {
+    setSelectedCustomerId('');
+    setOrderItems([]);
+    setNotes('');
+    setPaymentType('with_invoice');
+    setPriceSubType('gros');
+    setInvoicePaymentMethod(null);
+    setCustomerDropdownOpen(false);
+  }, []);
 
-  // Build effective prices considering pricing groups
-  const getEffectiveProduct = useMemo(() => {
-    return (productId: string): FullProduct | undefined => {
-      // Find product directly from stock or all products
-      const stockProduct = stockItems.find(s => s.product_id === productId)?.product;
-      const directProduct = stockProduct || allProducts.find(p => p.id === productId);
-      if (!directProduct) return undefined;
+  const handleClose = useCallback((isOpen: boolean) => {
+    if (!isOpen) resetForm();
+    onOpenChange(isOpen);
+  }, [onOpenChange, resetForm]);
 
-      // Check if product belongs to a pricing group
-      const mapping = pricingGroupMappings.find(m => m.product_id === productId);
-      if (!mapping) return directProduct;
+  // Pricing group logic
+  const getEffectiveProduct = useCallback((productId: string): Product | undefined => {
+    const directProduct = allProducts.find(p => p.id === productId) || 
+                          stockItems.find(s => s.product_id === productId)?.product;
+    if (!directProduct) return undefined;
 
-      // Find all products in same group
-      const groupProductIds = pricingGroupMappings
-        .filter(m => m.group_id === mapping.group_id)
-        .map(m => m.product_id);
+    const mapping = pricingGroupMappings.find(m => m.product_id === productId);
+    if (!mapping) return directProduct;
 
-      // Find the first product in group that has prices set (group pricing reference)
-      const groupProducts = groupProductIds
-        .map(id => allProducts.find(p => p.id === id))
-        .filter(Boolean) as FullProduct[];
+    const groupProductIds = pricingGroupMappings.filter(m => m.group_id === mapping.group_id).map(m => m.product_id);
+    const refProduct = groupProductIds
+      .map(id => allProducts.find(p => p.id === id))
+      .filter(Boolean)
+      .find(p => p!.price_invoice !== null && p!.price_invoice !== 0) as Product | undefined;
 
-      // Use first product with a price_invoice as reference
-      const refProduct = groupProducts.find(p => 
-        p.price_invoice !== null && p.price_invoice !== 0
-      );
+    if (!refProduct || refProduct.id === productId) return directProduct;
 
-      if (!refProduct || refProduct.id === productId) return directProduct;
-
-      // Inherit prices from reference product where current product has no price
-      return {
-        ...directProduct,
-        price_invoice: directProduct.price_invoice || refProduct.price_invoice,
-        price_super_gros: directProduct.price_super_gros || refProduct.price_super_gros,
-        price_gros: directProduct.price_gros || refProduct.price_gros,
-        price_retail: directProduct.price_retail || refProduct.price_retail,
-        price_no_invoice: directProduct.price_no_invoice || refProduct.price_no_invoice,
-      };
+    return {
+      ...directProduct,
+      price_invoice: directProduct.price_invoice || refProduct.price_invoice,
+      price_super_gros: directProduct.price_super_gros || refProduct.price_super_gros,
+      price_gros: directProduct.price_gros || refProduct.price_gros,
+      price_retail: directProduct.price_retail || refProduct.price_retail,
     };
-  }, [stockItems, allProducts, pricingGroupMappings]);
+  }, [allProducts, stockItems, pricingGroupMappings]);
 
-  const getUnitPrice = (item: SaleItem): number => {
-    const product = getEffectiveProduct(item.product_id);
-    if (!product) return 0;
-
-    if (paymentType === 'with_invoice') {
-      return product.price_invoice || 0;
+  const getProductPrice = useCallback((product: Product): number => {
+    const effective = getEffectiveProduct(product.id) || product;
+    if (paymentType === 'with_invoice') return effective.price_invoice || 0;
+    switch (priceSubType) {
+      case 'super_gros': return effective.price_super_gros || 0;
+      case 'gros': return effective.price_gros || 0;
+      case 'retail': return effective.price_retail || 0;
+      default: return effective.price_gros || 0;
     }
-    // Without invoice: use selected sub-type
-    return product[item.price_sub_type] || 0;
-  };
-
-  const getFinalUnitPrice = (item: SaleItem): number => {
-    const base = getUnitPrice(item);
-    return Math.max(0, base - (item.discount || 0));
-  };
-
-  const selectedCustomerName = customers.find(c => c.id === selectedCustomer)?.name || '';
-
-  const addItem = () => setItems(prev => [...prev, { product_id: '', quantity: 1, price_sub_type: 'price_gros', discount: 0 }]);
-
-  const removeItem = (index: number) => {
-    if (items.length > 1) setItems(prev => prev.filter((_, i) => i !== index));
-  };
-
-  const updateItem = (index: number, field: keyof SaleItem, value: string | number) => {
-    setItems(prev => prev.map((item, i) => i === index ? { ...item, [field]: value } : item));
-  };
+  }, [paymentType, priceSubType, getEffectiveProduct]);
 
   const getAvailable = (productId: string) =>
     stockItems.find(s => s.product_id === productId)?.quantity || 0;
 
-  const totalAmount = useMemo(() => {
-    return items.reduce((sum, item) => {
-      if (!item.product_id) return sum;
-      return sum + getFinalUnitPrice(item) * item.quantity;
-    }, 0);
-  }, [items, paymentType, getEffectiveProduct]);
+  // Product handlers
+  const handleProductClick = (product: Product) => {
+    setSelectedProduct(product);
+    setShowQuantityDialog(true);
+  };
 
+  const handleAddProductWithQuantity = (productId: string, quantity: number) => {
+    const product = availableProducts.find(p => p.id === productId);
+    if (!product) return;
+
+    const available = getAvailable(productId);
+    const unitPrice = getProductPrice(product);
+
+    setOrderItems(prev => {
+      const existing = prev.find(item => item.productId === productId);
+      if (existing) {
+        const newQuantity = Math.min(existing.quantity + quantity, available);
+        return prev.map(item =>
+          item.productId === productId
+            ? { ...item, quantity: newQuantity, totalPrice: newQuantity * unitPrice }
+            : item
+        );
+      }
+      const clampedQty = Math.min(quantity, available);
+      return [...prev, { productId, quantity: clampedQty, unitPrice, totalPrice: clampedQty * unitPrice }];
+    });
+  };
+
+  const handleUpdateQuantity = (productId: string, delta: number) => {
+    const available = getAvailable(productId);
+    setOrderItems(prev =>
+      prev.map(item => {
+        if (item.productId === productId) {
+          const newQuantity = item.quantity + delta;
+          if (newQuantity > 0 && newQuantity <= available) {
+            return { ...item, quantity: newQuantity, totalPrice: newQuantity * item.unitPrice };
+          }
+          if (newQuantity <= 0) return { ...item, quantity: 0 };
+        }
+        return item;
+      }).filter(item => item.quantity > 0)
+    );
+  };
+
+  const handleRemoveProduct = (productId: string) => {
+    setOrderItems(prev => prev.filter(item => item.productId !== productId));
+  };
+
+  const getProductName = (productId: string) =>
+    availableProducts.find(p => p.id === productId)?.name || '';
+
+  // Recalculate prices when payment type / sub-type changes
+  useEffect(() => {
+    if (orderItems.length > 0) {
+      setOrderItems(prev => prev.map(item => {
+        const product = availableProducts.find(p => p.id === item.productId);
+        if (product) {
+          const unitPrice = getProductPrice(product);
+          return { ...item, unitPrice, totalPrice: item.quantity * unitPrice };
+        }
+        return item;
+      }));
+    }
+  }, [paymentType, priceSubType, availableProducts]);
+
+  // Totals
+  const orderTotals = useMemo(() => {
+    const totalItems = orderItems.reduce((sum, item) => sum + item.quantity, 0);
+    const subtotal = orderItems.reduce((sum, item) => sum + item.totalPrice, 0);
+    let stampAmount = 0;
+    if (paymentType === 'with_invoice' && invoicePaymentMethod === 'cash' && stampTiers?.length) {
+      stampAmount = calculateStampAmount(subtotal, stampTiers);
+    }
+    return { totalItems, subtotal, stampAmount, totalAmount: subtotal + stampAmount };
+  }, [orderItems, paymentType, invoicePaymentMethod, stampTiers]);
+
+  // Submit - direct sale logic
   const handleSave = async () => {
-    if (!selectedCustomer) { toast.error(t('orders.select_customer')); return; }
-    const validItems = items.filter(i => i.product_id && i.quantity > 0);
-    if (validItems.length === 0) { toast.error(t('stock.add_products')); return; }
+    if (!selectedCustomerId) { toast.error(t('orders.select_customer_error')); return; }
+    if (orderItems.length === 0) { toast.error(t('orders.add_products_error')); return; }
 
-    for (const item of validItems) {
-      const available = getAvailable(item.product_id);
+    // Validate stock
+    for (const item of orderItems) {
+      const available = getAvailable(item.productId);
       if (item.quantity > available) {
-        const name = stockItems.find(s => s.product_id === item.product_id)?.product?.name || '';
-        toast.error(`${name}: ${t('stock.available')} ${available}`);
+        toast.error(`${getProductName(item.productId)}: ${t('stock.available')} ${available}`);
         return;
       }
     }
@@ -187,45 +264,39 @@ const DirectSaleDialog: React.FC<DirectSaleDialogProps> = ({ open, onOpenChange,
       const { data: order, error: orderErr } = await supabase
         .from('orders')
         .insert({
-          customer_id: selectedCustomer,
+          customer_id: selectedCustomerId,
           created_by: workerId!,
           assigned_worker_id: workerId!,
           branch_id: activeBranch?.id || null,
           status: 'delivered',
           payment_type: paymentType,
           payment_status: 'cash',
-          total_amount: totalAmount,
-          notes: 'بيع مباشر من الشاحنة',
+          total_amount: orderTotals.totalAmount,
+          notes: notes || 'بيع مباشر من الشاحنة',
         })
         .select()
         .single();
 
       if (orderErr) throw orderErr;
 
-      const orderItems = validItems.map(item => {
-        const unitPrice = getFinalUnitPrice(item);
-        return {
-          order_id: order.id,
-          product_id: item.product_id,
-          quantity: item.quantity,
-          unit_price: unitPrice,
-          total_price: unitPrice * item.quantity,
-        };
-      });
+      const orderItemsData = orderItems.map(item => ({
+        order_id: order.id,
+        product_id: item.productId,
+        quantity: item.quantity,
+        unit_price: item.unitPrice,
+        total_price: item.totalPrice,
+      }));
 
-      await supabase.from('order_items').insert(orderItems);
+      await supabase.from('order_items').insert(orderItemsData);
 
-      for (const item of validItems) {
-        const ws = stockItems.find(s => s.product_id === item.product_id);
+      // Deduct from worker stock & log movements
+      for (const item of orderItems) {
+        const ws = stockItems.find(s => s.product_id === item.productId);
         if (ws) {
-          await supabase
-            .from('worker_stock')
-            .update({ quantity: ws.quantity - item.quantity })
-            .eq('id', ws.id);
+          await supabase.from('worker_stock').update({ quantity: ws.quantity - item.quantity }).eq('id', ws.id);
         }
-
         await supabase.from('stock_movements').insert({
-          product_id: item.product_id,
+          product_id: item.productId,
           branch_id: activeBranch?.id || null,
           quantity: item.quantity,
           movement_type: 'delivery',
@@ -241,8 +312,7 @@ const DirectSaleDialog: React.FC<DirectSaleDialogProps> = ({ open, onOpenChange,
       queryClient.invalidateQueries({ queryKey: ['my-worker-stock'] });
       queryClient.invalidateQueries({ queryKey: ['orders'] });
       queryClient.invalidateQueries({ queryKey: ['assigned-orders'] });
-      onOpenChange(false);
-      resetForm();
+      handleClose(false);
     } catch (error: any) {
       console.error('Direct sale error:', error);
       toast.error(error.message || t('common.error'));
@@ -251,212 +321,349 @@ const DirectSaleDialog: React.FC<DirectSaleDialogProps> = ({ open, onOpenChange,
     }
   };
 
-  const resetForm = () => {
-    setSelectedCustomer('');
-    setItems([{ product_id: '', quantity: 1, price_sub_type: 'price_gros', discount: 0 }]);
-    setPaymentType('with_invoice');
-  };
-
-  const priceSubTypeLabel = (type: PriceSubType) => {
-    switch (type) {
-      case 'price_super_gros': return 'سوبر غرو';
-      case 'price_gros': return 'غرو';
-      case 'price_retail': return 'تجزئة';
-    }
-  };
-
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md max-h-[90vh] overflow-y-auto" dir="rtl">
-        <DialogHeader>
-          <DialogTitle>{t('stock.direct_sale')}</DialogTitle>
-        </DialogHeader>
+    <>
+      <Dialog open={open} onOpenChange={handleClose}>
+        <DialogContent className="max-w-lg max-h-[90vh] p-0 gap-0 overflow-hidden" dir={dir}>
+          <DialogHeader className="p-4 pb-2 border-b">
+            <DialogTitle className="flex items-center gap-2">
+              <Truck className="w-5 h-5" />
+              {t('stock.direct_sale')}
+            </DialogTitle>
+          </DialogHeader>
 
-        <div className="space-y-4">
-          {/* Customer selection */}
-          <div className="space-y-2">
-            <Label>{t('orders.select_customer')}</Label>
-            <Popover open={customerPopoverOpen} onOpenChange={setCustomerPopoverOpen}>
-              <PopoverTrigger asChild>
-                <Button variant="outline" role="combobox" aria-expanded={customerPopoverOpen} className="w-full justify-between text-right">
-                  {selectedCustomer ? selectedCustomerName : t('customers.search')}
-                  <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent className="w-[--radix-popover-trigger-width] p-0 z-[9999]" align="start" side="bottom" sideOffset={4}>
-                <Command filter={(value, search) => value.toLowerCase().includes(search.toLowerCase()) ? 1 : 0}>
-                  <CommandInput placeholder={t('customers.search')} className="text-right" dir="rtl" />
-                  <CommandList>
-                    <CommandEmpty>{t('customers.no_results')}</CommandEmpty>
-                    <CommandGroup>
-                      {customers.map(c => (
-                        <CommandItem key={c.id} value={c.name} onSelect={() => { setSelectedCustomer(c.id); setCustomerPopoverOpen(false); }} className="text-right">
-                          <Check className={cn("mr-2 h-4 w-4", selectedCustomer === c.id ? "opacity-100" : "opacity-0")} />
-                          {c.name}
-                        </CommandItem>
-                      ))}
-                    </CommandGroup>
-                  </CommandList>
-                </Command>
-              </PopoverContent>
-            </Popover>
-          </div>
+          <ScrollArea className="max-h-[calc(90vh-8rem)] px-4">
+            <div className="py-4 space-y-5">
+              {/* Customer Section */}
+              <section className="space-y-3">
+                <Label className="text-base font-semibold">{t('orders.customer')}</Label>
 
-          {/* Payment type */}
-          <div className="space-y-2">
-            <Label>{t('orders.payment_type')}</Label>
-            <Select value={paymentType} onValueChange={v => setPaymentType(v as any)}>
-              <SelectTrigger>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="with_invoice">{t('orders.with_invoice')}</SelectItem>
-                <SelectItem value="without_invoice">{t('orders.without_invoice')}</SelectItem>
-              </SelectContent>
-            </Select>
-            
-            {/* Pricing info notes */}
-            <div className="flex items-start gap-2 p-2 rounded-md bg-muted/50 text-xs text-muted-foreground">
-              <Info className="w-4 h-4 shrink-0 mt-0.5" />
-              {paymentType === 'with_invoice' ? (
-                <span>سعر الفاتورة ثابت لجميع الحالات</span>
-              ) : (
-                <span>بدون فاتورة: يشمل ثلاثة أسعار (سوبر غرو، غرو، تجزئة). سعر التجزئة هو نفسه سعر "بدون فاتورة"</span>
-              )}
-            </div>
-          </div>
-
-          {/* Products */}
-          <div className="space-y-3">
-            <Label>{t('stock.add_products')}</Label>
-            {items.map((item, index) => {
-              const available = getAvailable(item.product_id);
-              const product = item.product_id ? getEffectiveProduct(item.product_id) : null;
-              const basePrice = getUnitPrice(item);
-              const finalPrice = getFinalUnitPrice(item);
-
-              return (
-                <div key={index} className="border rounded-lg p-3 space-y-2 bg-card">
-                  {/* Product select + quantity */}
-                  <div className="flex gap-2 items-end">
-                    <div className="flex-1">
-                      <Select value={item.product_id} onValueChange={v => updateItem(index, 'product_id', v)}>
-                        <SelectTrigger>
-                          <SelectValue placeholder={t('stock.product')} />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {stockItems.map(s => (
-                            <SelectItem key={s.product_id} value={s.product_id}>
-                              {s.product?.name} ({s.quantity})
-                            </SelectItem>
+                <Popover open={customerDropdownOpen} onOpenChange={setCustomerDropdownOpen}>
+                  <PopoverTrigger asChild>
+                    <Button
+                      variant="outline"
+                      role="combobox"
+                      aria-expanded={customerDropdownOpen}
+                      className="w-full justify-between h-11"
+                      disabled={isLoadingData}
+                    >
+                      {isLoadingData ? (
+                        <span className="flex items-center gap-2 text-muted-foreground">
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                          {t('common.loading')}
+                        </span>
+                      ) : selectedCustomer ? (
+                        <span className="flex items-center gap-2">
+                          <div className="w-6 h-6 rounded-full bg-primary flex items-center justify-center text-primary-foreground text-xs font-bold">
+                            {selectedCustomer.name?.charAt(0) || '?'}
+                          </div>
+                          <span className="truncate">{selectedCustomer.name}</span>
+                          {selectedCustomer.wilaya && (
+                            <span className="text-xs text-muted-foreground">({selectedCustomer.wilaya})</span>
+                          )}
+                        </span>
+                      ) : (
+                        <span className="text-muted-foreground">{t('orders.select_customer')}</span>
+                      )}
+                      <ChevronsUpDown className="ms-2 h-4 w-4 shrink-0 opacity-50" />
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-[var(--radix-popover-trigger-width)] p-0 z-[10050]" align="start">
+                    <Command>
+                      <CommandInput placeholder={t('orders.search_customer')} className="h-10" />
+                      <CommandList>
+                        <CommandEmpty>
+                          <div className="py-4 text-center">
+                            <User className="w-8 h-8 mx-auto mb-2 opacity-50" />
+                            <p className="text-sm text-muted-foreground">{t('orders.no_customers')}</p>
+                          </div>
+                        </CommandEmpty>
+                        <CommandGroup>
+                          {customers.map((customer) => (
+                            <CommandItem
+                              key={customer.id}
+                              value={`${customer.name} ${customer.wilaya || ''} ${customer.phone || ''}`}
+                              onSelect={() => {
+                                setSelectedCustomerId(customer.id);
+                                if (customer.default_payment_type) {
+                                  setPaymentType(customer.default_payment_type as PaymentType);
+                                }
+                                if (customer.default_price_subtype) {
+                                  setPriceSubType(customer.default_price_subtype as PriceSubType);
+                                }
+                                setCustomerDropdownOpen(false);
+                              }}
+                              className="flex items-center gap-3 py-2.5"
+                            >
+                              <div className={cn(
+                                "w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold shrink-0",
+                                selectedCustomerId === customer.id
+                                  ? "bg-primary text-primary-foreground"
+                                  : "bg-muted text-muted-foreground"
+                              )}>
+                                {customer.name?.charAt(0) || '?'}
+                              </div>
+                              <div className="flex-1 min-w-0">
+                                <p className="font-medium truncate">{customer.name}</p>
+                                <p className="text-xs text-muted-foreground truncate">
+                                  {customer.wilaya}
+                                  {customer.phone && ` • ${customer.phone}`}
+                                </p>
+                              </div>
+                              <Check className={cn("h-4 w-4 shrink-0", selectedCustomerId === customer.id ? "opacity-100" : "opacity-0")} />
+                            </CommandItem>
                           ))}
-                        </SelectContent>
-                      </Select>
+                        </CommandGroup>
+                      </CommandList>
+                    </Command>
+                  </PopoverContent>
+                </Popover>
+
+                {/* Selected Customer Info */}
+                {selectedCustomer && (
+                  <div className="p-3 bg-muted/50 rounded-lg">
+                    <div className="flex items-center gap-2">
+                      <div className="w-10 h-10 rounded-full bg-primary flex items-center justify-center text-primary-foreground font-bold">
+                        {selectedCustomer.name?.charAt(0) || '?'}
+                      </div>
+                      <div>
+                        <p className="font-bold">{selectedCustomer.name}</p>
+                        <div className="flex items-center gap-1.5 mt-0.5">
+                          <p className="text-xs text-muted-foreground">
+                            {selectedCustomer.wilaya}
+                            {selectedCustomer.phone && ` • ${selectedCustomer.phone}`}
+                          </p>
+                          <Badge variant="outline" className="text-[10px] px-1.5 py-0">
+                            {selectedCustomer.default_payment_type === 'with_invoice' ? t('orders.with_invoice') :
+                              selectedCustomer.default_price_subtype === 'super_gros' ? t('products.price_super_gros') :
+                              selectedCustomer.default_price_subtype === 'retail' ? t('products.price_retail') : t('products.price_gros')
+                            }
+                          </Badge>
+                        </div>
+                      </div>
                     </div>
-                    <div className="w-20">
-                      <Input
-                        type="number"
-                        min={1}
-                        max={available}
-                        value={item.quantity}
-                        onChange={e => updateItem(index, 'quantity', parseInt(e.target.value) || 1)}
-                        className="text-center"
-                      />
+                  </div>
+                )}
+              </section>
+
+              {/* Payment Type */}
+              <section className="space-y-3">
+                <Label className="text-base font-semibold">{t('orders.purchase_method')}</Label>
+                <div className="grid grid-cols-2 gap-3">
+                  <Button
+                    type="button"
+                    variant={paymentType === 'with_invoice' ? 'default' : 'outline'}
+                    className="h-16 flex flex-col gap-1.5"
+                    onClick={() => setPaymentType('with_invoice')}
+                  >
+                    <Receipt className="w-5 h-5" />
+                    <span className="text-sm">{t('orders.with_invoice')}</span>
+                  </Button>
+                  <Button
+                    type="button"
+                    variant={paymentType === 'without_invoice' ? 'default' : 'outline'}
+                    className="h-16 flex flex-col gap-1.5"
+                    onClick={() => setPaymentType('without_invoice')}
+                  >
+                    <ReceiptText className="w-5 h-5" />
+                    <span className="text-sm">{t('orders.without_invoice')}</span>
+                  </Button>
+                </div>
+
+                {/* Price Sub-Type for without invoice */}
+                {paymentType === 'without_invoice' && (
+                  <div className="space-y-2">
+                    <Label className="text-sm font-medium">{t('orders.price_type')}</Label>
+                    <div className="grid grid-cols-3 gap-2">
+                      {([
+                        { value: 'super_gros' as PriceSubType, label: t('products.price_super_gros') },
+                        { value: 'gros' as PriceSubType, label: t('products.price_gros') },
+                        { value: 'retail' as PriceSubType, label: t('products.price_retail') },
+                      ]).map((option) => (
+                        <Button
+                          key={option.value}
+                          type="button"
+                          variant={priceSubType === option.value ? 'default' : 'outline'}
+                          size="sm"
+                          className="h-10 text-xs"
+                          onClick={() => setPriceSubType(option.value)}
+                        >
+                          {option.label}
+                        </Button>
+                      ))}
                     </div>
-                    {items.length > 1 && (
-                      <Button variant="ghost" size="icon" onClick={() => removeItem(index)} className="shrink-0">
-                        <Trash2 className="w-4 h-4 text-destructive" />
-                      </Button>
+                    {selectedCustomer?.default_price_subtype && (
+                      <p className="text-xs text-muted-foreground">
+                        ⓘ {t('orders.customer_default')}: {
+                          selectedCustomer.default_price_subtype === 'super_gros' ? t('products.price_super_gros') :
+                          selectedCustomer.default_price_subtype === 'gros' ? t('products.price_gros') :
+                          t('products.price_retail')
+                        }
+                      </p>
                     )}
                   </div>
+                )}
 
-                  {item.product_id && product && (
-                    <>
-                      {/* Price sub-type for without_invoice */}
-                      {paymentType === 'without_invoice' && (
-                        <div className="flex gap-1">
-                          {(['price_super_gros', 'price_gros', 'price_retail'] as PriceSubType[]).map(type => (
-                            <Button
-                              key={type}
-                              type="button"
-                              size="sm"
-                              variant={item.price_sub_type === type ? 'default' : 'outline'}
-                              className="flex-1 text-xs h-7 px-1"
-                              onClick={() => updateItem(index, 'price_sub_type', type)}
-                            >
-                              {priceSubTypeLabel(type)}
-                            </Button>
-                          ))}
-                        </div>
-                      )}
+                {/* Invoice Payment Method */}
+                {paymentType === 'with_invoice' && (
+                  <InvoicePaymentMethodSelect
+                    value={invoicePaymentMethod}
+                    onChange={setInvoicePaymentMethod}
+                  />
+                )}
+              </section>
 
-                      {/* Discount input */}
-                      <div className="flex items-center gap-2">
-                        <Percent className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
-                        <span className="text-xs text-muted-foreground shrink-0">تخفيض:</span>
-                        <Input
-                          type="number"
-                          min={0}
-                          max={basePrice}
-                          value={item.discount || ''}
-                          onChange={e => updateItem(index, 'discount', parseFloat(e.target.value) || 0)}
-                          placeholder="0"
-                          className="h-7 text-xs text-center w-24"
-                        />
-                        <span className="text-xs text-muted-foreground">د.ج / وحدة</span>
-                      </div>
-
-                      {/* Price details */}
-                      <div className="flex items-center justify-between text-xs">
-                        <div className="flex items-center gap-2">
-                          <span className="text-muted-foreground">{t('stock.available')}: {available}</span>
-                          {item.discount > 0 && (
-                            <Badge variant="secondary" className="text-[10px] h-4 px-1">
-                              -{item.discount} د.ج
-                            </Badge>
-                          )}
-                        </div>
-                        <div className="text-left font-semibold">
-                          {item.discount > 0 && (
-                            <span className="line-through text-muted-foreground ml-1 font-normal">{basePrice}</span>
-                          )}
-                          <span className="text-primary">{finalPrice} د.ج</span>
-                        </div>
-                      </div>
-
-                      {/* Line total */}
-                      <div className="flex justify-between text-xs border-t pt-1 border-dashed">
-                        <span className="text-muted-foreground">المجموع الفرعي:</span>
-                        <span className="font-bold">{(finalPrice * item.quantity).toLocaleString()} د.ج</span>
-                      </div>
-                    </>
-                  )}
+              {/* Products - Grid like CreateOrderDialog */}
+              <section className="space-y-3">
+                <Label className="text-base font-semibold">{t('products.title')}</Label>
+                <div className="grid grid-cols-2 gap-2">
+                  {availableProducts.map((product) => {
+                    const inCart = orderItems.find(item => item.productId === product.id);
+                    const available = getAvailable(product.id);
+                    return (
+                      <Button
+                        key={product.id}
+                        variant={inCart ? 'secondary' : 'outline'}
+                        size="sm"
+                        onClick={() => handleProductClick(product)}
+                        className="text-xs h-auto py-2.5 justify-start"
+                      >
+                        <Plus className="w-3.5 h-3.5 ms-1.5 shrink-0" />
+                        <span className="truncate">{product.name}</span>
+                        <Badge variant="outline" className="mr-auto text-[10px] px-1">
+                          {available}
+                        </Badge>
+                        {inCart && (
+                          <Badge variant="default" className="text-[10px] px-1.5">
+                            {inCart.quantity}
+                          </Badge>
+                        )}
+                      </Button>
+                    );
+                  })}
                 </div>
-              );
-            })}
-            <Button variant="outline" size="sm" onClick={addItem} className="w-full">
-              <Plus className="w-4 h-4 ml-1" />
-              {t('stock.add_products')}
+              </section>
+
+              {/* Cart / Selected Items */}
+              {orderItems.length > 0 && (
+                <section className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <Label className="text-base font-semibold">{t('orders.cart')}</Label>
+                    <Badge variant="secondary" className="text-xs">
+                      <Package className="w-3 h-3 ms-1" />
+                      {orderTotals.totalItems} {t('common.piece')}
+                    </Badge>
+                  </div>
+                  <div className="space-y-2 bg-muted/50 rounded-lg p-3">
+                    {orderItems.map((item) => (
+                      <div key={item.productId} className="flex items-center justify-between gap-2">
+                        <div className="flex-1 min-w-0">
+                          <span className="font-medium text-sm truncate block">{getProductName(item.productId)}</span>
+                          {item.unitPrice > 0 && (
+                            <span className="text-xs text-muted-foreground">
+                              {item.unitPrice.toLocaleString()} {t('common.currency')} × {item.quantity} = {item.totalPrice.toLocaleString()} {t('common.currency')}
+                            </span>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          <Button type="button" variant="outline" size="icon" className="h-7 w-7" onClick={() => handleUpdateQuantity(item.productId, -1)}>
+                            <Minus className="w-3 h-3" />
+                          </Button>
+                          <span className="w-8 text-center font-bold text-sm">{item.quantity}</span>
+                          <Button type="button" variant="outline" size="icon" className="h-7 w-7" onClick={() => handleUpdateQuantity(item.productId, 1)}>
+                            <Plus className="w-3 h-3" />
+                          </Button>
+                          <Button type="button" variant="ghost" size="icon" className="h-7 w-7 text-destructive hover:text-destructive" onClick={() => handleRemoveProduct(item.productId)}>
+                            <XCircle className="w-4 h-4" />
+                          </Button>
+                        </div>
+                      </div>
+                    ))}
+
+                    {/* Summary */}
+                    <div className="pt-3 mt-3 border-t border-border/50">
+                      <div className="flex items-center justify-between text-sm">
+                        <span className="text-muted-foreground">{t('products.total')}:</span>
+                        <span className="font-medium">{orderItems.length} {t('products.title')}</span>
+                      </div>
+                      <div className="flex items-center justify-between text-sm">
+                        <span className="text-muted-foreground">{t('common.quantity')}:</span>
+                        <span className="font-medium">{orderTotals.totalItems} {t('common.piece')}</span>
+                      </div>
+                      {orderTotals.subtotal > 0 && (
+                        <>
+                          <div className="flex items-center justify-between text-sm mt-1">
+                            <span className="text-muted-foreground">{t('orders.subtotal')}:</span>
+                            <span className="font-medium">{orderTotals.subtotal.toLocaleString()} {t('common.currency')}</span>
+                          </div>
+                          {orderTotals.stampAmount > 0 && (
+                            <div className="flex items-center justify-between text-sm text-amber-600 dark:text-amber-400">
+                              <span className="flex items-center gap-1">
+                                <Stamp className="w-3 h-3" />
+                                {t('orders.stamp_tax')}:
+                              </span>
+                              <span className="font-medium">{orderTotals.stampAmount.toLocaleString('ar-DZ', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} {t('common.currency')}</span>
+                            </div>
+                          )}
+                          <div className="flex items-center justify-between text-base font-bold mt-2 pt-2 border-t border-border/50">
+                            <span>{t('orders.grand_total')}:</span>
+                            <span className="text-primary">{orderTotals.totalAmount.toLocaleString('ar-DZ', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} {t('common.currency')}</span>
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                </section>
+              )}
+
+              {/* Notes */}
+              <section className="space-y-2">
+                <Label>{t('common.notes')} ({t('common.optional')})</Label>
+                <Textarea
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  placeholder={t('orders.add_notes')}
+                  rows={2}
+                />
+              </section>
+            </div>
+          </ScrollArea>
+
+          {/* Footer */}
+          <div className="p-4 border-t bg-background">
+            <Button
+              onClick={handleSave}
+              className="w-full h-12 text-base"
+              disabled={isSaving || !selectedCustomerId || orderItems.length === 0}
+            >
+              {isSaving ? (
+                <Loader2 className="w-5 h-5 ms-2 animate-spin" />
+              ) : (
+                <Truck className="w-5 h-5 ms-2" />
+              )}
+              {t('stock.confirm_sale')}
+              {orderTotals.totalAmount > 0 ? (
+                <Badge variant="secondary" className="mr-2 bg-primary-foreground/20">
+                  {orderTotals.totalAmount.toLocaleString()} {t('common.currency')}
+                </Badge>
+              ) : orderItems.length > 0 ? (
+                <Badge variant="secondary" className="mr-2 bg-primary-foreground/20">
+                  {orderTotals.totalItems}
+                </Badge>
+              ) : null}
             </Button>
           </div>
+        </DialogContent>
+      </Dialog>
 
-          {/* Total */}
-          {items.some(i => i.product_id) && (
-            <div className="flex justify-between items-center p-3 rounded-lg bg-primary/10 font-bold">
-              <span>الإجمالي:</span>
-              <span className="text-primary text-lg">{totalAmount.toLocaleString()} د.ج</span>
-            </div>
-          )}
-        </div>
-
-        <DialogFooter>
-          <Button onClick={handleSave} disabled={isSaving} className="w-full">
-            {isSaving ? <Loader2 className="w-4 h-4 animate-spin ml-2" /> : null}
-            {t('stock.confirm_sale')}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+      {/* Quantity Dialog */}
+      <ProductQuantityDialog
+        open={showQuantityDialog}
+        onOpenChange={setShowQuantityDialog}
+        product={selectedProduct}
+        onConfirm={handleAddProductWithQuantity}
+      />
+    </>
   );
 };
 
