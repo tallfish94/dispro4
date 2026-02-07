@@ -135,61 +135,61 @@ const WorkerHome: React.FC = () => {
             }}
           />
         </>
-      ) : hasOrdersAccess ? (
-        /* Quick Actions for Sales Rep */
+      ) : (hasOrdersAccess || hasDeliveryAccess) ? (
         <div className="p-4 space-y-4">
           <h3 className="text-lg font-bold">{t('common.quick_actions')}</h3>
           <div className="grid grid-cols-1 gap-3">
-            <Button 
-              onClick={() => navigate('/orders')}
-              className="h-24 flex flex-col items-center justify-center gap-2"
-              size="lg"
-            >
-              <ShoppingCart className="w-8 h-8" />
-              <span className="text-lg">{t('orders.manage')}</span>
-            </Button>
-            <Button 
-              onClick={() => navigate('/my-promos')}
-              className="h-24 flex flex-col items-center justify-center gap-2 bg-secondary hover:bg-secondary/90"
-              variant="secondary"
-              size="lg"
-            >
-              <Gift className="w-8 h-8" />
-              <span className="text-lg">{t('promos.add_new')}</span>
-            </Button>
-          </div>
-        </div>
-      ) : hasDeliveryAccess ? (
-        /* Quick Actions for Delivery Worker */
-        <div className="p-4 space-y-4">
-          <h3 className="text-lg font-bold">{t('common.quick_actions')}</h3>
-          <div className="grid grid-cols-1 gap-3">
-            <Button 
-              onClick={() => navigate('/my-deliveries')}
-              className="h-24 flex flex-col items-center justify-center gap-2"
-              size="lg"
-            >
-              <Truck className="w-8 h-8" />
-              <span className="text-lg">{t('deliveries.title')}</span>
-            </Button>
-            <Button 
-              onClick={() => navigate('/my-stock')}
-              className="h-24 flex flex-col items-center justify-center gap-2"
-              variant="secondary"
-              size="lg"
-            >
-              <ShoppingBag className="w-8 h-8" />
-              <span className="text-lg">{t('stock.direct_sale')}</span>
-            </Button>
-            <Button 
-              onClick={() => navigate('/my-stock')}
-              className="h-24 flex flex-col items-center justify-center gap-2"
-              variant="outline"
-              size="lg"
-            >
-              <Package className="w-8 h-8" />
-              <span className="text-lg">{t('stock.my_stock')}</span>
-            </Button>
+            {hasOrdersAccess && (
+              <Button 
+                onClick={() => navigate('/orders')}
+                className="h-24 flex flex-col items-center justify-center gap-2"
+                size="lg"
+              >
+                <ShoppingCart className="w-8 h-8" />
+                <span className="text-lg">{t('orders.manage')}</span>
+              </Button>
+            )}
+            {hasDeliveryAccess && (
+              <>
+                <Button 
+                  onClick={() => navigate('/my-deliveries')}
+                  className="h-24 flex flex-col items-center justify-center gap-2"
+                  size="lg"
+                >
+                  <Truck className="w-8 h-8" />
+                  <span className="text-lg">{t('deliveries.title')}</span>
+                </Button>
+                <Button 
+                  onClick={() => navigate('/my-stock')}
+                  className="h-24 flex flex-col items-center justify-center gap-2"
+                  variant="secondary"
+                  size="lg"
+                >
+                  <ShoppingBag className="w-8 h-8" />
+                  <span className="text-lg">{t('stock.direct_sale')}</span>
+                </Button>
+                <Button 
+                  onClick={() => navigate('/my-stock')}
+                  className="h-24 flex flex-col items-center justify-center gap-2"
+                  variant="outline"
+                  size="lg"
+                >
+                  <Package className="w-8 h-8" />
+                  <span className="text-lg">{t('stock.my_stock')}</span>
+                </Button>
+              </>
+            )}
+            {hasOrdersAccess && !hasDeliveryAccess && (
+              <Button 
+                onClick={() => navigate('/my-promos')}
+                className="h-24 flex flex-col items-center justify-center gap-2"
+                variant="secondary"
+                size="lg"
+              >
+                <Gift className="w-8 h-8" />
+                <span className="text-lg">{t('promos.add_new')}</span>
+              </Button>
+            )}
           </div>
         </div>
       ) : (
