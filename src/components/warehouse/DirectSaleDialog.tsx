@@ -117,7 +117,7 @@ const DirectSaleDialog: React.FC<DirectSaleDialogProps> = ({ open, onOpenChange,
           branch_id: activeBranch?.id || null,
           status: 'delivered',
           payment_type: paymentType,
-          payment_status: 'paid',
+          payment_status: 'cash',
           total_amount: totalAmount,
           notes: 'بيع مباشر من الشاحنة',
         })
