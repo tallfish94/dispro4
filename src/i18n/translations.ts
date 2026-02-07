@@ -311,6 +311,10 @@ export const translations: Translations = {
   'settings.available_roles': { ar: 'الصلاحيات المتاحة', fr: 'Rôles disponibles', en: 'Available Roles' },
   'settings.my_permissions': { ar: 'صلاحياتي الفعّالة', fr: 'Mes permissions actives', en: 'My Active Permissions' },
   'settings.no_permissions': { ar: 'لا توجد صلاحيات مخصصة - تواصل مع المدير', fr: 'Aucune permission personnalisée - contactez l\'administrateur', en: 'No custom permissions - contact admin' },
+  'settings.font_size': { ar: 'حجم الخط', fr: 'Taille de police', en: 'Font Size' },
+  'settings.font_small': { ar: 'صغير', fr: 'Petit', en: 'Small' },
+  'settings.font_medium': { ar: 'متوسط', fr: 'Moyen', en: 'Medium' },
+  'settings.font_large': { ar: 'كبير', fr: 'Grand', en: 'Large' },
   
   // ==================== Stats ====================
   'stats.title': { ar: 'الإحصائيات', fr: 'Statistiques', en: 'Statistics' },
