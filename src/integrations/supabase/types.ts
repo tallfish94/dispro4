@@ -312,6 +312,8 @@ export type Database = {
           branch_id: string | null
           created_at: string
           created_by: string | null
+          default_payment_type: string | null
+          default_price_subtype: string | null
           id: string
           internal_name: string | null
           is_trusted: boolean | null
@@ -328,6 +330,8 @@ export type Database = {
           branch_id?: string | null
           created_at?: string
           created_by?: string | null
+          default_payment_type?: string | null
+          default_price_subtype?: string | null
           id?: string
           internal_name?: string | null
           is_trusted?: boolean | null
@@ -344,6 +348,8 @@ export type Database = {
           branch_id?: string | null
           created_at?: string
           created_by?: string | null
+          default_payment_type?: string | null
+          default_price_subtype?: string | null
           id?: string
           internal_name?: string | null
           is_trusted?: boolean | null

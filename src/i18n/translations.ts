@@ -541,6 +541,8 @@ export const translations: Translations = {
   'orders.no_customers': { ar: 'لا يوجد عملاء', fr: 'Aucun client', en: 'No customers' },
   'orders.purchase_method': { ar: 'طريقة الشراء', fr: 'Méthode d\'achat', en: 'Purchase Method' },
   'orders.payment_method': { ar: 'طريقة الدفع', fr: 'Méthode de paiement', en: 'Payment Method' },
+  'orders.price_type': { ar: 'نوع التسعير', fr: 'Type de prix', en: 'Price Type' },
+  'orders.customer_default': { ar: 'الإعداد الافتراضي للعميل', fr: 'Paramètre par défaut du client', en: 'Customer default' },
   'orders.select_products': { ar: 'اختر المنتجات', fr: 'Sélectionner les produits', en: 'Select Products' },
   'orders.cart': { ar: 'السلة', fr: 'Panier', en: 'Cart' },
   'orders.subtotal': { ar: 'المجموع الفرعي', fr: 'Sous-total', en: 'Subtotal' },

@@ -24,6 +24,8 @@ export interface Worker {
   updated_at: string;
 }
 
+export type PriceSubType = 'super_gros' | 'gros' | 'retail';
+
 export interface Customer {
   id: string;
   name: string;
@@ -37,6 +39,8 @@ export interface Customer {
   location_type?: string | null;
   is_trusted?: boolean | null;
   trust_notes?: string | null;
+  default_payment_type?: string | null;
+  default_price_subtype?: string | null;
   created_at: string;
   created_by: string | null;
 }

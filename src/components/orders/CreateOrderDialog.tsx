@@ -18,7 +18,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useCreateOrder, useMyOrders } from '@/hooks/useOrders';
-import { Customer, Product, PaymentType } from '@/types/database';
+import { Customer, Product, PaymentType, PriceSubType } from '@/types/database';
 import { InvoicePaymentMethod, INVOICE_PAYMENT_METHODS } from '@/types/stamp';
 import { useActiveStampTiers, calculateStampAmount } from '@/hooks/useStampTiers';
 import ProductQuantityDialog from './ProductQuantityDialog';
@@ -59,6 +59,7 @@ const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({ open, onOpenChang
   const [notes, setNotes] = useState('');
   const [deliveryDate, setDeliveryDate] = useState('');
   const [paymentType, setPaymentType] = useState<PaymentType>('with_invoice');
+  const [priceSubType, setPriceSubType] = useState<PriceSubType>('gros');
   const [invoicePaymentMethod, setInvoicePaymentMethod] = useState<InvoicePaymentMethod | null>(null);
   const [selectedDeliveryWorker, setSelectedDeliveryWorker] = useState('');
   
@@ -116,6 +117,7 @@ const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({ open, onOpenChang
     setNotes('');
     setDeliveryDate('');
     setPaymentType('with_invoice');
+    setPriceSubType('gros');
     setInvoicePaymentMethod(null);
     setSelectedDeliveryWorker('');
     setCustomerDropdownOpen(false);
@@ -134,11 +136,20 @@ const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({ open, onOpenChang
     setShowQuantityDialog(true);
   };
 
-  const getProductPrice = (product: Product): number => {
-    if (paymentType === 'with_invoice') {
+  const getProductPrice = (product: Product, pt?: PaymentType, pst?: PriceSubType): number => {
+    const currentPaymentType = pt || paymentType;
+    const currentPriceSubType = pst || priceSubType;
+    
+    if (currentPaymentType === 'with_invoice') {
       return product.price_invoice || 0;
     }
-    return product.price_no_invoice || 0;
+    // Without invoice - use sub-type
+    switch (currentPriceSubType) {
+      case 'super_gros': return product.price_super_gros || 0;
+      case 'gros': return product.price_gros || 0;
+      case 'retail': return product.price_retail || 0;
+      default: return product.price_gros || 0;
+    }
   };
 
   const handleAddProductWithQuantity = (productId: string, quantity: number) => {
@@ -195,7 +206,7 @@ const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({ open, onOpenChang
         return item;
       }));
     }
-  }, [paymentType, products]);
+  }, [paymentType, priceSubType, products]);
 
   // Calculate totals including stamp price for invoice payments when cash method is selected
   const orderTotals = useMemo(() => {
@@ -337,6 +348,13 @@ const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({ open, onOpenChang
                               value={`${customer.name} ${customer.wilaya || ''} ${customer.phone || ''}`}
                               onSelect={() => {
                                 setSelectedCustomerId(customer.id);
+                                // Load customer defaults
+                                if (customer.default_payment_type) {
+                                  setPaymentType(customer.default_payment_type as PaymentType);
+                                }
+                                if (customer.default_price_subtype) {
+                                  setPriceSubType(customer.default_price_subtype as PriceSubType);
+                                }
                                 setCustomerDropdownOpen(false);
                               }}
                               className="flex items-center gap-3 py-2.5"
@@ -380,10 +398,18 @@ const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({ open, onOpenChang
                         </div>
                         <div>
                           <p className="font-bold">{selectedCustomer.name}</p>
-                          <p className="text-xs text-muted-foreground">
-                            {selectedCustomer.wilaya}
-                            {selectedCustomer.phone && ` • ${selectedCustomer.phone}`}
-                          </p>
+                          <div className="flex items-center gap-1.5 mt-0.5">
+                            <p className="text-xs text-muted-foreground">
+                              {selectedCustomer.wilaya}
+                              {selectedCustomer.phone && ` • ${selectedCustomer.phone}`}
+                            </p>
+                            <Badge variant="outline" className="text-[10px] px-1.5 py-0">
+                              {selectedCustomer.default_payment_type === 'with_invoice' ? t('orders.with_invoice') : 
+                                selectedCustomer.default_price_subtype === 'super_gros' ? t('products.price_super_gros') :
+                                selectedCustomer.default_price_subtype === 'retail' ? t('products.price_retail') : t('products.price_gros')
+                              }
+                            </Badge>
+                          </div>
                         </div>
                       </div>
                       <Button
@@ -431,6 +457,40 @@ const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({ open, onOpenChang
                     <span className="text-sm">{t('orders.without_invoice')}</span>
                   </Button>
                 </div>
+
+                {/* Price Sub-Type Selection for without invoice */}
+                {paymentType === 'without_invoice' && (
+                  <div className="space-y-2">
+                    <Label className="text-sm font-medium">{t('orders.price_type')}</Label>
+                    <div className="grid grid-cols-3 gap-2">
+                      {([
+                        { value: 'super_gros' as PriceSubType, label: t('products.price_super_gros') },
+                        { value: 'gros' as PriceSubType, label: t('products.price_gros') },
+                        { value: 'retail' as PriceSubType, label: t('products.price_retail') },
+                      ]).map((option) => (
+                        <Button
+                          key={option.value}
+                          type="button"
+                          variant={priceSubType === option.value ? 'default' : 'outline'}
+                          size="sm"
+                          className="h-10 text-xs"
+                          onClick={() => setPriceSubType(option.value)}
+                        >
+                          {option.label}
+                        </Button>
+                      ))}
+                    </div>
+                    {selectedCustomer?.default_price_subtype && (
+                      <p className="text-xs text-muted-foreground">
+                        ⓘ {t('orders.customer_default')}: {
+                          selectedCustomer.default_price_subtype === 'super_gros' ? t('products.price_super_gros') :
+                          selectedCustomer.default_price_subtype === 'gros' ? t('products.price_gros') :
+                          t('products.price_retail')
+                        }
+                      </p>
+                    )}
+                  </div>
+                )}
 
                 {/* Invoice Payment Method Selection */}
                 {paymentType === 'with_invoice' && (
