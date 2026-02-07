@@ -2,9 +2,11 @@ import React, { useState } from 'react';
 import { useExpenses } from '@/hooks/useExpenses';
 import { ExpenseWithDetails } from '@/types/expense';
 import ReviewExpenseDialog from '@/components/expenses/ReviewExpenseDialog';
+import ManageCategoriesDialog from '@/components/expenses/ManageCategoriesDialog';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
-import { Loader2, Receipt, Image, Filter } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Loader2, Receipt, Image, Filter, Tag } from 'lucide-react';
 import { format } from 'date-fns';
 import { ar } from 'date-fns/locale';
 import {
@@ -26,6 +28,7 @@ const ExpensesManagement: React.FC = () => {
   const [statusFilter, setStatusFilter] = useState<string>('pending');
   const [selectedExpense, setSelectedExpense] = useState<ExpenseWithDetails | null>(null);
   const [showReview, setShowReview] = useState(false);
+  const [showCategories, setShowCategories] = useState(false);
 
   const filtered = expenses?.filter(e =>
     statusFilter === 'all' ? true : e.status === statusFilter
@@ -37,9 +40,15 @@ const ExpensesManagement: React.FC = () => {
     <div className="p-4 space-y-4" dir="rtl">
       <div className="flex items-center justify-between">
         <h1 className="text-xl font-bold">إدارة المصاريف</h1>
-        <Badge variant="outline" className="text-base px-3 py-1">
-          {totalAmount.toLocaleString('ar-DZ')} دج
-        </Badge>
+        <div className="flex items-center gap-2">
+          <Button variant="outline" size="sm" onClick={() => setShowCategories(true)}>
+            <Tag className="w-4 h-4 ml-1" />
+            التصنيفات
+          </Button>
+          <Badge variant="outline" className="text-base px-3 py-1">
+            {totalAmount.toLocaleString('ar-DZ')} دج
+          </Badge>
+        </div>
       </div>
 
       {/* Filters */}
@@ -119,6 +128,11 @@ const ExpensesManagement: React.FC = () => {
         expense={selectedExpense}
         open={showReview}
         onOpenChange={setShowReview}
+      />
+
+      <ManageCategoriesDialog
+        open={showCategories}
+        onOpenChange={setShowCategories}
       />
     </div>
   );
