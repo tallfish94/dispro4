@@ -24,6 +24,8 @@ import NearbyStores from "./pages/admin/NearbyStores";
 import CustomerAccounts from "./pages/admin/CustomerAccounts";
 import ProductOffers from "./pages/admin/ProductOffers";
 import AvailableOffers from "./pages/AvailableOffers";
+import Expenses from "./pages/Expenses";
+import ExpensesManagement from "./pages/admin/ExpensesManagement";
 import Guide from "./pages/Guide";
 import NotFound from "./pages/NotFound";
 import { Loader2 } from "lucide-react";
@@ -202,7 +204,17 @@ const AppRoutes = () => {
         </ProtectedRoute>
       } />
 
-      {/* 404 */}
+      <Route path="/expenses" element={
+        <ProtectedRoute>
+          <Expenses />
+        </ProtectedRoute>
+      } />
+
+      <Route path="/expenses-management" element={
+        <ProtectedRoute allowedRoles={['admin', 'branch_admin']}>
+          <ExpensesManagement />
+        </ProtectedRoute>
+      } />
 
       {/* 404 */}
       <Route path="*" element={<NotFound />} />
