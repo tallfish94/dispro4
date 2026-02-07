@@ -153,61 +153,77 @@ const WorkerHome: React.FC = () => {
           />
         </>
       ) : (hasOrdersAccess || hasDeliveryAccess) ? (
-        <div className="p-4 space-y-4">
+        <div className="p-4 space-y-5">
           <h3 className="text-lg font-bold">{t('common.quick_actions')}</h3>
-          <div className="grid grid-cols-1 gap-3">
-            {hasOrdersAccess && (
-              <Button 
+          
+          {hasDeliveryAccess && (
+            <div className="grid grid-cols-2 gap-3">
+              {/* Main delivery button - full width */}
+              <button
+                onClick={() => navigate('/my-deliveries')}
+                className="col-span-2 relative overflow-hidden rounded-2xl bg-gradient-to-l from-primary to-primary/85 text-primary-foreground p-5 flex items-center gap-4 shadow-lg hover:shadow-xl transition-all duration-300 active:scale-[0.98] group"
+              >
+                <div className="bg-primary-foreground/20 rounded-xl p-3 group-hover:scale-110 transition-transform duration-300">
+                  <Truck className="w-7 h-7" />
+                </div>
+                <div className="text-right flex-1">
+                  <span className="text-lg font-bold block">{t('deliveries.title')}</span>
+                  <span className="text-xs text-primary-foreground/70">{t('deliveries.manage_deliveries')}</span>
+                </div>
+              </button>
+
+              {/* Direct sale button */}
+              <button
+                onClick={() => setShowDirectSaleDialog(true)}
+                className="relative overflow-hidden rounded-2xl bg-secondary text-secondary-foreground p-4 flex flex-col items-center justify-center gap-3 shadow-md hover:shadow-lg transition-all duration-300 active:scale-[0.97] group min-h-[120px]"
+              >
+                <div className="bg-primary/20 rounded-xl p-3 group-hover:scale-110 transition-transform duration-300">
+                  <ShoppingBag className="w-6 h-6 text-primary" />
+                </div>
+                <span className="text-sm font-bold">{t('stock.direct_sale')}</span>
+              </button>
+
+              {/* My stock button */}
+              <button
+                onClick={() => navigate('/my-stock')}
+                className="relative overflow-hidden rounded-2xl border-2 border-border bg-card text-card-foreground p-4 flex flex-col items-center justify-center gap-3 shadow-md hover:shadow-lg transition-all duration-300 active:scale-[0.97] group min-h-[120px]"
+              >
+                <div className="bg-muted rounded-xl p-3 group-hover:scale-110 transition-transform duration-300">
+                  <Package className="w-6 h-6 text-foreground" />
+                </div>
+                <span className="text-sm font-bold">{t('stock.my_stock')}</span>
+              </button>
+            </div>
+          )}
+
+          {hasOrdersAccess && (
+            <div className={`grid ${hasDeliveryAccess ? 'grid-cols-2' : 'grid-cols-1'} gap-3`}>
+              <button
                 onClick={() => navigate('/orders')}
-                className="h-24 flex flex-col items-center justify-center gap-2"
-                size="lg"
+                className={`${hasDeliveryAccess ? '' : 'col-span-1'} relative overflow-hidden rounded-2xl bg-gradient-to-l from-primary to-primary/85 text-primary-foreground p-5 flex items-center gap-4 shadow-lg hover:shadow-xl transition-all duration-300 active:scale-[0.98] group`}
               >
-                <ShoppingCart className="w-8 h-8" />
-                <span className="text-lg">{t('orders.manage')}</span>
-              </Button>
-            )}
-            {hasDeliveryAccess && (
-              <>
-                <Button 
-                  onClick={() => navigate('/my-deliveries')}
-                  className="h-24 flex flex-col items-center justify-center gap-2"
-                  size="lg"
+                <div className="bg-primary-foreground/20 rounded-xl p-3 group-hover:scale-110 transition-transform duration-300">
+                  <ShoppingCart className="w-7 h-7" />
+                </div>
+                <div className="text-right flex-1">
+                  <span className="text-lg font-bold block">{t('orders.manage')}</span>
+                </div>
+              </button>
+              {!hasDeliveryAccess && (
+                <button
+                  onClick={() => navigate('/my-promos')}
+                  className="relative overflow-hidden rounded-2xl bg-secondary text-secondary-foreground p-5 flex items-center gap-4 shadow-md hover:shadow-lg transition-all duration-300 active:scale-[0.98] group"
                 >
-                  <Truck className="w-8 h-8" />
-                  <span className="text-lg">{t('deliveries.title')}</span>
-                </Button>
-                <Button 
-                  onClick={() => setShowDirectSaleDialog(true)}
-                  className="h-24 flex flex-col items-center justify-center gap-2"
-                  variant="secondary"
-                  size="lg"
-                >
-                  <ShoppingBag className="w-8 h-8" />
-                  <span className="text-lg">{t('stock.direct_sale')}</span>
-                </Button>
-                <Button 
-                  onClick={() => navigate('/my-stock')}
-                  className="h-24 flex flex-col items-center justify-center gap-2"
-                  variant="outline"
-                  size="lg"
-                >
-                  <Package className="w-8 h-8" />
-                  <span className="text-lg">{t('stock.my_stock')}</span>
-                </Button>
-              </>
-            )}
-            {hasOrdersAccess && !hasDeliveryAccess && (
-              <Button 
-                onClick={() => navigate('/my-promos')}
-                className="h-24 flex flex-col items-center justify-center gap-2"
-                variant="secondary"
-                size="lg"
-              >
-                <Gift className="w-8 h-8" />
-                <span className="text-lg">{t('promos.add_new')}</span>
-              </Button>
-            )}
-          </div>
+                  <div className="bg-primary/20 rounded-xl p-3 group-hover:scale-110 transition-transform duration-300">
+                    <Gift className="w-7 h-7 text-primary" />
+                  </div>
+                  <div className="text-right flex-1">
+                    <span className="text-lg font-bold block">{t('promos.add_new')}</span>
+                  </div>
+                </button>
+              )}
+            </div>
+          )}
         </div>
       ) : (
         /* No specific permissions */
