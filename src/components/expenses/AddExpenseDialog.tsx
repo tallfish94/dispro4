@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -10,6 +10,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { Loader2, Upload, X } from 'lucide-react';
 import { format } from 'date-fns';
 import { useLanguage } from '@/contexts/LanguageContext';
+import { useAuth } from '@/contexts/AuthContext';
 import { getCategoryName } from '@/utils/categoryName';
 
 interface AddExpenseDialogProps {
@@ -21,6 +22,23 @@ const AddExpenseDialog: React.FC<AddExpenseDialogProps> = ({ open, onOpenChange 
   const { data: categories } = useExpenseCategories();
   const createExpense = useCreateExpense();
   const { language, t, dir } = useLanguage();
+  const { role, activeRole } = useAuth();
+
+  // Filter categories based on user's active role
+  const filteredCategories = useMemo(() => {
+    if (!categories) return [];
+    // Admin and branch_admin see all categories
+    if (role === 'admin' || role === 'branch_admin') return categories;
+    
+    const userRoleCode = activeRole?.custom_role_code;
+    return categories.filter(cat => {
+      const visibleRoles = (cat as any).visible_to_roles as string[] | null;
+      // NULL or empty = visible to all
+      if (!visibleRoles || visibleRoles.length === 0) return true;
+      // Check if user's role is in the list
+      return userRoleCode ? visibleRoles.includes(userRoleCode) : true;
+    });
+  }, [categories, role, activeRole]);
 
   const [categoryId, setCategoryId] = useState('');
   const [amount, setAmount] = useState('');
@@ -99,7 +117,7 @@ const AddExpenseDialog: React.FC<AddExpenseDialogProps> = ({ open, onOpenChange 
                 <SelectValue placeholder={t('expenses.select_category')} />
               </SelectTrigger>
               <SelectContent>
-                {categories?.map(cat => (
+                {filteredCategories.map(cat => (
                   <SelectItem key={cat.id} value={cat.id}>
                     {getCategoryName(cat as any, language)}
                   </SelectItem>

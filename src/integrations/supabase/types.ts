@@ -388,6 +388,7 @@ export type Database = {
           name: string
           name_en: string | null
           name_fr: string | null
+          visible_to_roles: string[] | null
         }
         Insert: {
           created_at?: string | null
@@ -397,6 +398,7 @@ export type Database = {
           name: string
           name_en?: string | null
           name_fr?: string | null
+          visible_to_roles?: string[] | null
         }
         Update: {
           created_at?: string | null
@@ -406,6 +408,7 @@ export type Database = {
           name?: string
           name_en?: string | null
           name_fr?: string | null
+          visible_to_roles?: string[] | null
         }
         Relationships: []
       }
