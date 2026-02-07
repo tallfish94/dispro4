@@ -43,7 +43,8 @@ const Customers: React.FC = () => {
   const [isSaving, setIsSaving] = useState(false);
   const [isTrusted, setIsTrusted] = useState(false);
   const [trustNotes, setTrustNotes] = useState('');
-  
+  const [defaultPaymentType, setDefaultPaymentType] = useState<string>('without_invoice');
+  const [defaultPriceSubtype, setDefaultPriceSubtype] = useState<string>('gros');
   // Edit state
   const [editingCustomer, setEditingCustomer] = useState<Customer | null>(null);
   const [showEditDialog, setShowEditDialog] = useState(false);
@@ -134,6 +135,8 @@ const Customers: React.FC = () => {
           longitude: longitude,
           is_trusted: isTrusted,
           trust_notes: trustNotes.trim() || null,
+          default_payment_type: defaultPaymentType,
+          default_price_subtype: defaultPriceSubtype,
         })
         .eq('id', editingCustomer.id);
 
@@ -175,6 +178,8 @@ const Customers: React.FC = () => {
     setLongitude(customer.longitude);
     setIsTrusted(customer.is_trusted || false);
     setTrustNotes(customer.trust_notes || '');
+    setDefaultPaymentType(customer.default_payment_type || 'without_invoice');
+    setDefaultPriceSubtype(customer.default_price_subtype || 'gros');
     setShowMap(false);
     setShowEditDialog(true);
   };
@@ -191,6 +196,8 @@ const Customers: React.FC = () => {
     setShowMap(false);
     setIsTrusted(false);
     setTrustNotes('');
+    setDefaultPaymentType('without_invoice');
+    setDefaultPriceSubtype('gros');
   };
 
   const handleDeleteCustomer = async () => {
@@ -291,6 +298,12 @@ const Customers: React.FC = () => {
                           {t('customers.trusted')}
                         </Badge>
                       )}
+                      <Badge variant="outline" className="text-xs">
+                        {customer.default_payment_type === 'with_invoice' ? 'فاتورة' : 
+                          customer.default_price_subtype === 'super_gros' ? 'سوبر غرو' :
+                          customer.default_price_subtype === 'retail' ? 'تجزئة' : 'غرو'
+                        }
+                      </Badge>
                     </div>
                     {customer.phone && (
                       <div className="flex items-center gap-1 text-sm text-muted-foreground mt-1">
@@ -472,6 +485,69 @@ const Customers: React.FC = () => {
                   placeholder="ملاحظات حول حالة الثقة (اختياري)"
                   className="text-right"
                 />
+              )}
+            </div>
+
+            {/* Pricing Preferences Section */}
+            <div className="border rounded-lg p-4 space-y-3">
+              <Label className="font-semibold flex items-center gap-2">
+                <Tag className="w-4 h-4 text-primary" />
+                تفضيلات التسعير
+              </Label>
+              <div className="space-y-2">
+                <Label className="text-sm">نوع الشراء الافتراضي</Label>
+                <div className="grid grid-cols-2 gap-2">
+                  <Button
+                    type="button"
+                    variant={defaultPaymentType === 'with_invoice' ? 'default' : 'outline'}
+                    size="sm"
+                    onClick={() => setDefaultPaymentType('with_invoice')}
+                  >
+                    بفاتورة
+                  </Button>
+                  <Button
+                    type="button"
+                    variant={defaultPaymentType === 'without_invoice' ? 'default' : 'outline'}
+                    size="sm"
+                    onClick={() => setDefaultPaymentType('without_invoice')}
+                  >
+                    بدون فاتورة
+                  </Button>
+                </div>
+              </div>
+              {defaultPaymentType === 'without_invoice' && (
+                <div className="space-y-2">
+                  <Label className="text-sm">تسعير بدون فاتورة</Label>
+                  <div className="grid grid-cols-3 gap-2">
+                    <Button
+                      type="button"
+                      variant={defaultPriceSubtype === 'super_gros' ? 'default' : 'outline'}
+                      size="sm"
+                      className="text-xs"
+                      onClick={() => setDefaultPriceSubtype('super_gros')}
+                    >
+                      سوبر غرو
+                    </Button>
+                    <Button
+                      type="button"
+                      variant={defaultPriceSubtype === 'gros' ? 'default' : 'outline'}
+                      size="sm"
+                      className="text-xs"
+                      onClick={() => setDefaultPriceSubtype('gros')}
+                    >
+                      غرو
+                    </Button>
+                    <Button
+                      type="button"
+                      variant={defaultPriceSubtype === 'retail' ? 'default' : 'outline'}
+                      size="sm"
+                      className="text-xs"
+                      onClick={() => setDefaultPriceSubtype('retail')}
+                    >
+                      تجزئة
+                    </Button>
+                  </div>
+                </div>
               )}
             </div>
 
