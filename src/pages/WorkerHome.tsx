@@ -153,73 +153,63 @@ const WorkerHome: React.FC = () => {
           />
         </>
       ) : (hasOrdersAccess || hasDeliveryAccess) ? (
-        <div className="p-4 space-y-5">
-          <h3 className="text-lg font-bold">{t('common.quick_actions')}</h3>
+        <div className="p-4 space-y-4">
+          <h3 className="text-base font-bold">{t('common.quick_actions')}</h3>
           
           {hasDeliveryAccess && (
-            <div className="grid grid-cols-2 gap-3">
-              {/* Main delivery button - full width */}
+            <div className="grid grid-cols-3 gap-2">
               <button
                 onClick={() => navigate('/my-deliveries')}
-                className="col-span-2 relative overflow-hidden rounded-2xl bg-gradient-to-l from-primary to-primary/85 text-primary-foreground p-5 flex items-center gap-4 shadow-lg hover:shadow-xl transition-all duration-300 active:scale-[0.98] group"
+                className="rounded-xl bg-gradient-to-l from-primary to-primary/85 text-primary-foreground p-3 flex flex-col items-center justify-center gap-2 shadow-md active:scale-[0.97] transition-all duration-200 group"
               >
-                <div className="bg-primary-foreground/20 rounded-xl p-3 group-hover:scale-110 transition-transform duration-300">
-                  <Truck className="w-7 h-7" />
+                <div className="bg-primary-foreground/20 rounded-lg p-2 group-hover:scale-110 transition-transform duration-200">
+                  <Truck className="w-5 h-5" />
                 </div>
-                <div className="text-right flex-1">
-                  <span className="text-lg font-bold block">{t('deliveries.title')}</span>
-                  <span className="text-xs text-primary-foreground/70">{t('deliveries.manage_deliveries')}</span>
-                </div>
+                <span className="text-xs font-bold">{t('deliveries.title')}</span>
               </button>
 
-              {/* Direct sale button */}
               <button
                 onClick={() => setShowDirectSaleDialog(true)}
-                className="relative overflow-hidden rounded-2xl bg-secondary text-secondary-foreground p-4 flex flex-col items-center justify-center gap-3 shadow-md hover:shadow-lg transition-all duration-300 active:scale-[0.97] group min-h-[120px]"
+                className="rounded-xl bg-secondary text-secondary-foreground p-3 flex flex-col items-center justify-center gap-2 shadow-md active:scale-[0.97] transition-all duration-200 group"
               >
-                <div className="bg-primary/20 rounded-xl p-3 group-hover:scale-110 transition-transform duration-300">
-                  <ShoppingBag className="w-6 h-6 text-primary" />
+                <div className="bg-primary/20 rounded-lg p-2 group-hover:scale-110 transition-transform duration-200">
+                  <ShoppingBag className="w-5 h-5 text-primary" />
                 </div>
-                <span className="text-sm font-bold">{t('stock.direct_sale')}</span>
+                <span className="text-xs font-bold">{t('stock.direct_sale')}</span>
               </button>
 
-              {/* My stock button */}
               <button
                 onClick={() => navigate('/my-stock')}
-                className="relative overflow-hidden rounded-2xl border-2 border-border bg-card text-card-foreground p-4 flex flex-col items-center justify-center gap-3 shadow-md hover:shadow-lg transition-all duration-300 active:scale-[0.97] group min-h-[120px]"
+                className="rounded-xl border border-border bg-card text-card-foreground p-3 flex flex-col items-center justify-center gap-2 shadow-md active:scale-[0.97] transition-all duration-200 group"
               >
-                <div className="bg-muted rounded-xl p-3 group-hover:scale-110 transition-transform duration-300">
-                  <Package className="w-6 h-6 text-foreground" />
+                <div className="bg-muted rounded-lg p-2 group-hover:scale-110 transition-transform duration-200">
+                  <Package className="w-5 h-5 text-foreground" />
                 </div>
-                <span className="text-sm font-bold">{t('stock.my_stock')}</span>
+                <span className="text-xs font-bold">{t('stock.my_stock')}</span>
               </button>
             </div>
           )}
 
           {hasOrdersAccess && (
-            <div className={`grid ${hasDeliveryAccess ? 'grid-cols-2' : 'grid-cols-1'} gap-3`}>
+            <div className="grid grid-cols-2 gap-2">
               <button
                 onClick={() => navigate('/orders')}
-                className={`${hasDeliveryAccess ? '' : 'col-span-1'} relative overflow-hidden rounded-2xl bg-gradient-to-l from-primary to-primary/85 text-primary-foreground p-5 flex items-center gap-4 shadow-lg hover:shadow-xl transition-all duration-300 active:scale-[0.98] group`}
+                className="rounded-xl bg-gradient-to-l from-primary to-primary/85 text-primary-foreground p-3 flex flex-col items-center justify-center gap-2 shadow-md active:scale-[0.97] transition-all duration-200 group"
               >
-                <div className="bg-primary-foreground/20 rounded-xl p-3 group-hover:scale-110 transition-transform duration-300">
-                  <ShoppingCart className="w-7 h-7" />
+                <div className="bg-primary-foreground/20 rounded-lg p-2 group-hover:scale-110 transition-transform duration-200">
+                  <ShoppingCart className="w-5 h-5" />
                 </div>
-                <div className="text-right flex-1">
-                  <span className="text-lg font-bold block">{t('orders.manage')}</span>
-                </div>
+                <span className="text-xs font-bold">{t('orders.manage')}</span>
               </button>
               {!hasDeliveryAccess && (
                 <button
                   onClick={() => navigate('/my-promos')}
-                  className="relative overflow-hidden rounded-2xl bg-secondary text-secondary-foreground p-5 flex items-center gap-4 shadow-md hover:shadow-lg transition-all duration-300 active:scale-[0.98] group"
+                  className="rounded-xl bg-secondary text-secondary-foreground p-3 flex flex-col items-center justify-center gap-2 shadow-md active:scale-[0.97] transition-all duration-200 group"
                 >
-                  <div className="bg-primary/20 rounded-xl p-3 group-hover:scale-110 transition-transform duration-300">
-                    <Gift className="w-7 h-7 text-primary" />
+                  <div className="bg-primary/20 rounded-lg p-2 group-hover:scale-110 transition-transform duration-200">
+                    <Gift className="w-5 h-5 text-primary" />
                   </div>
-                  <div className="text-right flex-1">
-                    <span className="text-lg font-bold block">{t('promos.add_new')}</span>
-                  </div>
+                  <span className="text-xs font-bold">{t('promos.add_new')}</span>
                 </button>
               )}
             </div>
