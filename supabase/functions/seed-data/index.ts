@@ -127,6 +127,33 @@ serve(async (req) => {
       );
     }
 
+    // Action: translate-categories
+    if (action === "translate-categories") {
+      const translations = [
+        { name: 'التخفيض', name_fr: 'Réduction', name_en: 'Discount' },
+        { name: 'العروض', name_fr: 'Promotions', name_en: 'Promotions' },
+        { name: 'قطع غيار', name_fr: 'Pièces de rechange', name_en: 'Spare Parts' },
+        { name: 'كلارك', name_fr: 'Chariot élévateur', name_en: 'Forklift' },
+        { name: 'مازوت', name_fr: 'Gasoil', name_en: 'Diesel' },
+        { name: 'مسبق اجرة', name_fr: 'Avance sur salaire', name_en: 'Salary Advance' },
+        { name: 'مكانيكي', name_fr: 'Mécanicien', name_en: 'Mechanic' },
+      ];
+
+      const results = [];
+      for (const t of translations) {
+        const { error } = await supabase
+          .from('expense_categories')
+          .update({ name_fr: t.name_fr, name_en: t.name_en })
+          .eq('name', t.name);
+        results.push({ name: t.name, error: error?.message || null });
+      }
+
+      return new Response(
+        JSON.stringify({ success: true, results }),
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
     return new Response(
       JSON.stringify({ error: "Invalid action" }),
       { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
