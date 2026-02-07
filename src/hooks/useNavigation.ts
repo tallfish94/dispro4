@@ -37,8 +37,8 @@ export const useNavigation = () => {
           { path: '/my-promos', icon: BarChart3, label: t('nav.my_promos') },
           { path: '/product-offers', icon: Gift, label: t('nav.product_offers') },
           { path: '/customer-accounts', icon: UserCog, label: t('nav.customer_accounts') },
-          { path: '/expenses', icon: Wallet, label: 'مصاريفي' },
-          { path: '/expenses-management', icon: Wallet, label: 'إدارة المصاريف' },
+          { path: '/expenses', icon: Wallet, label: t('expenses.my_expenses') },
+          { path: '/expenses-management', icon: Wallet, label: t('expenses.title') },
           { path: '/activity-logs', icon: Activity, label: t('nav.activity_logs') },
           { path: '/nearby-stores', icon: Store, label: t('nav.nearby_stores') },
           { path: '/branches', icon: Building2, label: t('nav.branches') },
@@ -82,8 +82,8 @@ export const useNavigation = () => {
           { path: '/my-promos', icon: BarChart3, label: t('nav.my_promos') },
           { path: '/product-offers', icon: Gift, label: t('nav.product_offers') },
           { path: '/customer-accounts', icon: UserCog, label: t('nav.customer_accounts') },
-          { path: '/expenses', icon: Wallet, label: 'مصاريفي' },
-          { path: '/expenses-management', icon: Wallet, label: 'إدارة المصاريف' },
+          { path: '/expenses', icon: Wallet, label: t('expenses.my_expenses') },
+          { path: '/expenses-management', icon: Wallet, label: t('expenses.title') },
           { path: '/activity-logs', icon: Activity, label: t('nav.activity_logs') },
           { path: '/nearby-stores', icon: Store, label: t('nav.nearby_stores') },
           { path: '/branches', icon: Building2, label: t('nav.branches') },
@@ -129,7 +129,7 @@ export const useNavigation = () => {
     }
 
     // Expenses - always available for workers
-    moreItems.push({ path: '/expenses', icon: Wallet, label: 'مصاريفي' });
+    moreItems.push({ path: '/expenses', icon: Wallet, label: t('expenses.my_expenses') });
 
     // Guide page - always available for workers
     moreItems.push({ path: '/guide', icon: BookOpen, label: t('nav.guide') });
