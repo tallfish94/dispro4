@@ -828,4 +828,16 @@ export const translations: Translations = {
   'stock.direct_sale': { ar: 'بيع مباشر', fr: 'Vente directe', en: 'Direct Sale' },
   'stock.direct_sale_success': { ar: 'تم تسجيل البيع المباشر بنجاح', fr: 'Vente directe enregistrée', en: 'Direct sale recorded successfully' },
   'stock.confirm_sale': { ar: 'تأكيد البيع', fr: 'Confirmer la vente', en: 'Confirm Sale' },
+
+  // Stock Alerts
+  'stock.alerts_title': { ar: 'تنبيهات المخزون', fr: 'Alertes de stock', en: 'Stock Alerts' },
+  'stock.workers_with_deficit': { ar: 'عمال بحاجة لشحن', fr: 'employés en déficit', en: 'workers need loading' },
+  'stock.no_alerts': { ar: 'لا توجد تنبيهات', fr: 'Aucune alerte', en: 'No alerts' },
+  'stock.all_balanced': { ar: 'مخزون العمال متوازن مع الطلبات', fr: 'Stock des employés équilibré', en: 'Worker stock balanced with orders' },
+  'stock.deficit_items': { ar: 'منتجات ناقصة', fr: 'produits en déficit', en: 'deficit items' },
+  'stock.in_truck': { ar: 'في الشاحنة', fr: 'Dans le camion', en: 'In truck' },
+  'stock.needed': { ar: 'مطلوب', fr: 'Requis', en: 'Needed' },
+  'stock.orders_need': { ar: 'طلبات', fr: 'Commandes', en: 'Orders' },
+  'stock.needs_loading': { ar: 'يحتاج شحن منتجات', fr: 'Nécessite un chargement', en: 'Needs loading' },
+  'stock.stock_sufficient': { ar: 'المخزون كافٍ للطلبات', fr: 'Stock suffisant', en: 'Stock sufficient' },
 };

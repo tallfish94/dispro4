@@ -1,0 +1,196 @@
+import { useQuery } from '@tanstack/react-query';
+import { supabase } from '@/integrations/supabase/client';
+import { useAuth } from '@/contexts/AuthContext';
+
+export interface StockAlert {
+  worker_id: string;
+  worker_name: string;
+  product_id: string;
+  product_name: string;
+  current_stock: number;
+  required_quantity: number;
+  deficit: number;
+}
+
+export interface WorkerLoadSuggestion {
+  product_id: string;
+  product_name: string;
+  current_stock: number;
+  pending_orders_quantity: number;
+  suggested_load: number;
+}
+
+export const useStockAlerts = () => {
+  const { activeBranch, role } = useAuth();
+  const branchId = activeBranch?.id;
+  const isAdmin = role === 'admin' || role === 'branch_admin';
+
+  return useQuery({
+    queryKey: ['stock-alerts', branchId],
+    queryFn: async () => {
+      // 1. Get all pending/assigned orders with items
+      let ordersQuery = supabase
+        .from('orders')
+        .select(`
+          id,
+          assigned_worker_id,
+          order_items:order_items(product_id, quantity)
+        `)
+        .in('status', ['pending', 'assigned', 'in_progress']);
+
+      if (branchId) {
+        ordersQuery = ordersQuery.eq('branch_id', branchId);
+      }
+
+      const { data: orders, error: ordersError } = await ordersQuery;
+      if (ordersError) throw ordersError;
+
+      // 2. Get all worker stocks
+      let stockQuery = supabase
+        .from('worker_stock')
+        .select('worker_id, product_id, quantity');
+
+      if (branchId) {
+        stockQuery = stockQuery.eq('branch_id', branchId);
+      }
+
+      const { data: workerStocks, error: stockError } = await stockQuery;
+      if (stockError) throw stockError;
+
+      // 3. Get workers info
+      let workersQuery = supabase
+        .from('workers_safe')
+        .select('id, full_name')
+        .eq('is_active', true);
+
+      if (branchId) {
+        workersQuery = workersQuery.eq('branch_id', branchId);
+      }
+
+      // 4. Get products
+      const { data: products } = await supabase
+        .from('products')
+        .select('id, name')
+        .eq('is_active', true);
+
+      const { data: workers } = await workersQuery;
+
+      const productMap = new Map((products || []).map(p => [p.id, p.name]));
+      const workerMap = new Map((workers || []).map(w => [w.id!, w.full_name!]));
+
+      // Calculate required quantities per worker per product
+      const requiredByWorker: Record<string, Record<string, number>> = {};
+
+      for (const order of orders || []) {
+        const workerId = order.assigned_worker_id;
+        if (!workerId) continue;
+
+        if (!requiredByWorker[workerId]) requiredByWorker[workerId] = {};
+
+        for (const item of (order as any).order_items || []) {
+          requiredByWorker[workerId][item.product_id] =
+            (requiredByWorker[workerId][item.product_id] || 0) + item.quantity;
+        }
+      }
+
+      // Calculate stock per worker per product
+      const stockByWorker: Record<string, Record<string, number>> = {};
+      for (const ws of workerStocks || []) {
+        if (!stockByWorker[ws.worker_id]) stockByWorker[ws.worker_id] = {};
+        stockByWorker[ws.worker_id][ws.product_id] = ws.quantity;
+      }
+
+      // Find deficits
+      const alerts: StockAlert[] = [];
+
+      for (const [workerId, products] of Object.entries(requiredByWorker)) {
+        for (const [productId, required] of Object.entries(products)) {
+          const currentStock = stockByWorker[workerId]?.[productId] || 0;
+          if (currentStock < required) {
+            alerts.push({
+              worker_id: workerId,
+              worker_name: workerMap.get(workerId) || '',
+              product_id: productId,
+              product_name: productMap.get(productId) || '',
+              current_stock: currentStock,
+              required_quantity: required,
+              deficit: required - currentStock,
+            });
+          }
+        }
+      }
+
+      return alerts;
+    },
+    enabled: isAdmin,
+    refetchInterval: 60000, // Refresh every minute
+  });
+};
+
+export const useWorkerLoadSuggestions = (workerId: string | null) => {
+  const { activeBranch } = useAuth();
+  const branchId = activeBranch?.id;
+
+  return useQuery({
+    queryKey: ['worker-load-suggestions', workerId, branchId],
+    queryFn: async () => {
+      if (!workerId) return [];
+
+      // Get pending/assigned orders for this worker
+      const { data: orders } = await supabase
+        .from('orders')
+        .select(`
+          id,
+          order_items:order_items(product_id, quantity)
+        `)
+        .eq('assigned_worker_id', workerId)
+        .in('status', ['assigned', 'in_progress']);
+
+      // Get worker's current stock
+      const { data: workerStock } = await supabase
+        .from('worker_stock')
+        .select('product_id, quantity')
+        .eq('worker_id', workerId);
+
+      // Get products
+      const { data: products } = await supabase
+        .from('products')
+        .select('id, name')
+        .eq('is_active', true);
+
+      const productMap = new Map((products || []).map(p => [p.id, p.name]));
+      const stockMap = new Map((workerStock || []).map(s => [s.product_id, s.quantity]));
+
+      // Calculate required per product
+      const required: Record<string, number> = {};
+      for (const order of orders || []) {
+        for (const item of (order as any).order_items || []) {
+          required[item.product_id] = (required[item.product_id] || 0) + item.quantity;
+        }
+      }
+
+      // Build suggestions
+      const suggestions: WorkerLoadSuggestion[] = [];
+      const allProductIds = new Set([...Object.keys(required), ...(workerStock || []).map(s => s.product_id)]);
+
+      for (const productId of allProductIds) {
+        const currentStock = stockMap.get(productId) || 0;
+        const pendingQuantity = required[productId] || 0;
+        const suggested = Math.max(0, pendingQuantity - currentStock);
+
+        if (pendingQuantity > 0 || currentStock > 0) {
+          suggestions.push({
+            product_id: productId,
+            product_name: productMap.get(productId) || '',
+            current_stock: currentStock,
+            pending_orders_quantity: pendingQuantity,
+            suggested_load: suggested,
+          });
+        }
+      }
+
+      return suggestions.sort((a, b) => b.suggested_load - a.suggested_load);
+    },
+    enabled: !!workerId,
+  });
+};

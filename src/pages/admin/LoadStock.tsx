@@ -1,13 +1,15 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Plus, Loader2, Trash2, Truck } from 'lucide-react';
+import { Plus, Loader2, Trash2, Truck, AlertTriangle, Package, CheckCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { useWarehouseStock } from '@/hooks/useWarehouseStock';
+import { useWorkerLoadSuggestions } from '@/hooks/useStockAlerts';
 
 interface LoadItem {
   product_id: string;
@@ -21,6 +23,25 @@ const LoadStock: React.FC = () => {
   const [selectedWorker, setSelectedWorker] = useState('');
   const [items, setItems] = useState<LoadItem[]>([{ product_id: '', quantity: 1 }]);
   const [isSaving, setIsSaving] = useState(false);
+
+  const { data: suggestions = [], isLoading: suggestionsLoading } = useWorkerLoadSuggestions(
+    selectedWorker || null
+  );
+
+  // Auto-fill items from suggestions when worker is selected
+  useEffect(() => {
+    if (selectedWorker && suggestions.length > 0) {
+      const autoItems = suggestions
+        .filter(s => s.suggested_load > 0)
+        .map(s => ({ product_id: s.product_id, quantity: s.suggested_load }));
+      
+      if (autoItems.length > 0) {
+        setItems(autoItems);
+      } else {
+        setItems([{ product_id: '', quantity: 1 }]);
+      }
+    }
+  }, [selectedWorker, suggestions]);
 
   const addItem = () => {
     setItems(prev => [...prev, { product_id: '', quantity: 1 }]);
@@ -38,6 +59,10 @@ const LoadStock: React.FC = () => {
 
   const getAvailableQuantity = (productId: string) => {
     return warehouseStock.find(s => s.product_id === productId)?.quantity || 0;
+  };
+
+  const getSuggestion = (productId: string) => {
+    return suggestions.find(s => s.product_id === productId);
   };
 
   const handleLoad = async () => {
@@ -65,6 +90,10 @@ const LoadStock: React.FC = () => {
       setIsSaving(false);
     }
   };
+
+  // Summary of suggestions
+  const hasDeficit = suggestions.some(s => s.suggested_load > 0);
+  const totalDeficit = suggestions.reduce((sum, s) => sum + s.suggested_load, 0);
 
   if (isLoading) {
     return (
@@ -110,10 +139,65 @@ const LoadStock: React.FC = () => {
             </Select>
           </div>
 
+          {/* Worker Stock Summary */}
+          {selectedWorker && !suggestionsLoading && suggestions.length > 0 && (
+            <Card className={hasDeficit ? 'border-destructive/50 bg-destructive/5' : 'border-green-500/50 bg-green-50 dark:bg-green-950/20'}>
+              <CardContent className="p-3 space-y-2">
+                <div className="flex items-center gap-2">
+                  {hasDeficit ? (
+                    <AlertTriangle className="w-4 h-4 text-destructive" />
+                  ) : (
+                    <CheckCircle className="w-4 h-4 text-green-600" />
+                  )}
+                  <span className="font-semibold text-sm">
+                    {hasDeficit ? t('stock.needs_loading') : t('stock.stock_sufficient')}
+                  </span>
+                  {hasDeficit && (
+                    <Badge variant="destructive" className="ms-auto text-xs">
+                      {totalDeficit} {t('stock.boxes')}
+                    </Badge>
+                  )}
+                </div>
+
+                <div className="space-y-1">
+                  {suggestions.map(s => (
+                    <div key={s.product_id} className="flex items-center justify-between text-xs">
+                      <span className="font-medium">{s.product_name}</span>
+                      <div className="flex items-center gap-3">
+                        <span className="text-muted-foreground">
+                          {t('stock.in_truck')}: <strong>{s.current_stock}</strong>
+                        </span>
+                        <span className="text-muted-foreground">
+                          {t('stock.orders_need')}: <strong>{s.pending_orders_quantity}</strong>
+                        </span>
+                        {s.suggested_load > 0 ? (
+                          <Badge variant="destructive" className="text-xs">
+                            +{s.suggested_load}
+                          </Badge>
+                        ) : (
+                          <Badge variant="outline" className="text-xs text-green-600 border-green-300">
+                            ✓
+                          </Badge>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+          )}
+
+          {suggestionsLoading && selectedWorker && (
+            <div className="flex items-center justify-center py-3">
+              <Loader2 className="w-5 h-5 animate-spin text-primary" />
+            </div>
+          )}
+
           <div className="space-y-2">
             <Label>{t('stock.load_products')}</Label>
             {items.map((item, index) => {
               const available = getAvailableQuantity(item.product_id);
+              const suggestion = getSuggestion(item.product_id);
               return (
                 <div key={index} className="space-y-1">
                   <div className="flex gap-2 items-end">
@@ -148,9 +232,17 @@ const LoadStock: React.FC = () => {
                     )}
                   </div>
                   {item.product_id && (
-                    <p className="text-xs text-muted-foreground">
-                      {t('stock.available')}: {available}
-                    </p>
+                    <div className="flex items-center gap-3 text-xs text-muted-foreground">
+                      <span>{t('stock.available')}: {available}</span>
+                      {suggestion && (
+                        <>
+                          <span>|</span>
+                          <span>{t('stock.in_truck')}: {suggestion.current_stock}</span>
+                          <span>|</span>
+                          <span>{t('stock.orders_need')}: {suggestion.pending_orders_quantity}</span>
+                        </>
+                      )}
+                    </div>
                   )}
                 </div>
               );
