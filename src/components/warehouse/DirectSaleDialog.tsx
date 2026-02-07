@@ -55,13 +55,14 @@ const DirectSaleDialog: React.FC<DirectSaleDialogProps> = ({ open, onOpenChange,
       .from('customers')
       .select('id, name')
       .order('name')
-      .limit(200);
+      .limit(500);
     
-    if (activeBranch?.id) {
+    if (activeBranch) {
       query = query.eq('branch_id', activeBranch.id);
     }
     
-    const { data } = await query;
+    const { data, error } = await query;
+    if (error) console.error('Error fetching customers:', error);
     setCustomers(data || []);
   };
 
