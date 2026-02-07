@@ -36,6 +36,8 @@ const ManageCategoriesDialog: React.FC<ManageCategoriesDialogProps> = ({ open, o
   const [editVisibleRoles, setEditVisibleRoles] = useState<string[]>([]);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [expandedRolesId, setExpandedRolesId] = useState<string | null>(null);
+  const [expandedRoles, setExpandedRoles] = useState<string[]>([]);
+  const [savingRolesId, setSavingRolesId] = useState<string | null>(null);
 
   // Fetch custom roles
   const { data: customRoles } = useQuery({
@@ -123,8 +125,10 @@ const ManageCategoriesDialog: React.FC<ManageCategoriesDialogProps> = ({ open, o
   };
 
   const handleRolesUpdate = async (catId: string, roles: string[]) => {
+    // If all selectable roles are selected or none, save as null (visible to all)
+    const allSelected = roles.length >= selectableRoles.length || roles.length === 0;
     const { error } = await supabase.from('expense_categories').update({
-      visible_to_roles: roles.length > 0 ? roles : null,
+      visible_to_roles: allSelected ? null : roles,
     }).eq('id', catId);
 
     if (error) {
@@ -261,7 +265,14 @@ const ManageCategoriesDialog: React.FC<ManageCategoriesDialogProps> = ({ open, o
                             <Button
                               size="sm"
                               variant="ghost"
-                              onClick={() => setExpandedRolesId(isExpanded ? null : cat.id)}
+                              onClick={() => {
+                                if (isExpanded) {
+                                  setExpandedRolesId(null);
+                                } else {
+                                  setExpandedRolesId(cat.id);
+                                  setExpandedRoles(catRoles || []);
+                                }
+                              }}
                               className="h-7 w-7 p-0"
                             >
                               {isExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
@@ -314,19 +325,23 @@ const ManageCategoriesDialog: React.FC<ManageCategoriesDialogProps> = ({ open, o
 
                         {/* Expandable role checkboxes for quick edit */}
                         {isExpanded && (
-                          <div className="border-t pt-2 mt-1">
+                          <div className="border-t pt-2 mt-1 space-y-2">
                             <span className="text-xs font-medium text-muted-foreground">{t('expenses.visible_to_roles')}</span>
                             <div className="grid grid-cols-2 gap-1.5 mt-1">
                               {selectableRoles.map(role => (
                                 <label key={role.code} className="flex items-center gap-1.5 text-xs cursor-pointer p-1 rounded hover:bg-muted">
                                   <Checkbox
-                                    checked={!catRoles || catRoles.length === 0 || catRoles.includes(role.code)}
+                                    checked={expandedRoles.length === 0 || expandedRoles.includes(role.code)}
                                     onCheckedChange={() => {
-                                      const current = catRoles || [];
-                                      const updated = current.includes(role.code)
-                                        ? current.filter(r => r !== role.code)
-                                        : [...current, role.code];
-                                      handleRolesUpdate(cat.id, updated);
+                                      setExpandedRoles(prev => {
+                                        if (prev.length === 0) {
+                                          // Was "all" -> now select only the others (deselect this one)
+                                          return selectableRoles.filter(r => r.code !== role.code).map(r => r.code);
+                                        }
+                                        return prev.includes(role.code)
+                                          ? prev.filter(r => r !== role.code)
+                                          : [...prev, role.code];
+                                      });
                                     }}
                                     className="h-3.5 w-3.5"
                                   />
@@ -334,6 +349,25 @@ const ManageCategoriesDialog: React.FC<ManageCategoriesDialogProps> = ({ open, o
                                 </label>
                               ))}
                             </div>
+                            <Button
+                              size="sm"
+                              className="w-full"
+                              disabled={savingRolesId === cat.id}
+                              onClick={async () => {
+                                setSavingRolesId(cat.id);
+                                await handleRolesUpdate(cat.id, expandedRoles);
+                                setSavingRolesId(null);
+                                setExpandedRolesId(null);
+                                toast.success(t('expenses.category_updated'));
+                              }}
+                            >
+                              {savingRolesId === cat.id ? (
+                                <Loader2 className="w-4 h-4 animate-spin me-1" />
+                              ) : (
+                                <Check className="w-4 h-4 me-1" />
+                              )}
+                              {t('common.save')}
+                            </Button>
                           </div>
                         )}
                       </div>
