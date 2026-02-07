@@ -14,13 +14,9 @@ interface LoadItem {
   quantity: number;
 }
 
-interface Props {
-  stockData: ReturnType<typeof useWarehouseStock>;
-}
-
-const LoadStockTab: React.FC<Props> = ({ stockData }) => {
+const LoadStock: React.FC = () => {
   const { t } = useLanguage();
-  const { warehouseStock, workers, loadToWorker, isLoading, branchId } = stockData;
+  const { warehouseStock, workers, loadToWorker, isLoading, branchId } = useWarehouseStock();
 
   const [selectedWorker, setSelectedWorker] = useState('');
   const [items, setItems] = useState<LoadItem[]>([{ product_id: '', quantity: 1 }]);
@@ -80,24 +76,26 @@ const LoadStockTab: React.FC<Props> = ({ stockData }) => {
 
   if (!branchId) {
     return (
-      <Card>
-        <CardContent className="py-6 text-center text-muted-foreground">
-          {t('branches.select_branch')}
-        </CardContent>
-      </Card>
+      <div className="p-4">
+        <h2 className="text-xl font-bold mb-4">{t('stock.load_to_worker')}</h2>
+        <Card>
+          <CardContent className="py-6 text-center text-muted-foreground">
+            {t('branches.select_branch')}
+          </CardContent>
+        </Card>
+      </div>
     );
   }
 
   return (
-    <div className="space-y-4">
-      <h3 className="text-lg font-semibold flex items-center gap-2">
+    <div className="p-4 space-y-4">
+      <h2 className="text-xl font-bold flex items-center gap-2">
         <Truck className="w-5 h-5 text-primary" />
         {t('stock.load_to_worker')}
-      </h3>
+      </h2>
 
       <Card>
         <CardContent className="p-4 space-y-4">
-          {/* Worker Selection */}
           <div className="space-y-2">
             <Label>{t('stock.select_worker')}</Label>
             <Select value={selectedWorker} onValueChange={setSelectedWorker}>
@@ -112,7 +110,6 @@ const LoadStockTab: React.FC<Props> = ({ stockData }) => {
             </Select>
           </div>
 
-          {/* Products */}
           <div className="space-y-2">
             <Label>{t('stock.load_products')}</Label>
             {items.map((item, index) => {
@@ -174,4 +171,4 @@ const LoadStockTab: React.FC<Props> = ({ stockData }) => {
   );
 };
 
-export default LoadStockTab;
+export default LoadStock;
