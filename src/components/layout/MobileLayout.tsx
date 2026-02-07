@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { LogOut, MoreHorizontal, Globe } from 'lucide-react';
+import { LogOut, MoreHorizontal } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useLanguage, Language } from '@/contexts/LanguageContext';
 import { cn } from '@/lib/utils';
@@ -94,7 +94,9 @@ const MobileLayout: React.FC<MobileLayoutProps> = ({ children }) => {
                   className="flex items-center justify-center w-10 h-10 rounded-lg bg-primary/10 hover:bg-primary/20 transition-colors"
                   title={t('settings.language')}
                 >
-                  <Globe className="w-5 h-5 text-primary" />
+                  <span className="text-sm font-bold text-primary">
+                    {language === 'ar' ? 'AR' : language === 'fr' ? 'FR' : 'EN'}
+                  </span>
                 </button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-40">
