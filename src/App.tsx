@@ -27,7 +27,9 @@ import AvailableOffers from "./pages/AvailableOffers";
 import Expenses from "./pages/Expenses";
 import ExpensesManagement from "./pages/admin/ExpensesManagement";
 import Guide from "./pages/Guide";
-import Warehouse from "./pages/admin/Warehouse";
+import WarehouseStock from "./pages/admin/WarehouseStock";
+import StockReceipts from "./pages/admin/StockReceipts";
+import LoadStock from "./pages/admin/LoadStock";
 import NotFound from "./pages/NotFound";
 import { Loader2 } from "lucide-react";
 
@@ -219,7 +221,19 @@ const AppRoutes = () => {
 
       <Route path="/warehouse" element={
         <ProtectedRoute allowedRoles={['admin', 'branch_admin']}>
-          <Warehouse />
+          <WarehouseStock />
+        </ProtectedRoute>
+      } />
+
+      <Route path="/stock-receipts" element={
+        <ProtectedRoute allowedRoles={['admin', 'branch_admin']}>
+          <StockReceipts />
+        </ProtectedRoute>
+      } />
+
+      <Route path="/load-stock" element={
+        <ProtectedRoute allowedRoles={['admin', 'branch_admin']}>
+          <LoadStock />
         </ProtectedRoute>
       } />
 

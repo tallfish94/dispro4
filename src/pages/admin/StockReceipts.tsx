@@ -18,14 +18,10 @@ interface ReceiptItem {
   quantity: number;
 }
 
-interface Props {
-  stockData: ReturnType<typeof useWarehouseStock>;
-}
-
-const StockReceiptsTab: React.FC<Props> = ({ stockData }) => {
+const StockReceipts: React.FC = () => {
   const { t, language } = useLanguage();
   const { activeBranch } = useAuth();
-  const { receipts, products, createReceipt, isLoading, branchId } = stockData;
+  const { receipts, products, createReceipt, isLoading, branchId } = useWarehouseStock();
 
   const [showDialog, setShowDialog] = useState(false);
   const [invoiceNumber, setInvoiceNumber] = useState('');
@@ -73,7 +69,6 @@ const StockReceiptsTab: React.FC<Props> = ({ stockData }) => {
     try {
       let photoUrl: string | undefined;
       
-      // Upload photo if provided
       if (invoicePhoto) {
         const ext = invoicePhoto.name.split('.').pop();
         const fileName = `invoice_${Date.now()}.${ext}`;
@@ -123,12 +118,12 @@ const StockReceiptsTab: React.FC<Props> = ({ stockData }) => {
   }
 
   return (
-    <div className="space-y-4">
+    <div className="p-4 space-y-4">
       <div className="flex items-center justify-between">
-        <h3 className="text-lg font-semibold flex items-center gap-2">
+        <h2 className="text-xl font-bold flex items-center gap-2">
           <ClipboardList className="w-5 h-5 text-primary" />
           {t('stock.receipts')}
-        </h3>
+        </h2>
         <Button size="sm" onClick={() => setShowDialog(true)} disabled={!branchId}>
           <Plus className="w-4 h-4 ml-1" />
           {t('stock.new_receipt')}
@@ -193,7 +188,6 @@ const StockReceiptsTab: React.FC<Props> = ({ stockData }) => {
               />
             </div>
 
-            {/* Invoice Photo */}
             <div className="space-y-2">
               <Label>{t('stock.invoice_photo')}</Label>
               <div className="flex flex-col gap-2">
@@ -214,7 +208,6 @@ const StockReceiptsTab: React.FC<Props> = ({ stockData }) => {
               </div>
             </div>
 
-            {/* Products */}
             <div className="space-y-2">
               <Label>{t('stock.add_products')}</Label>
               {items.map((item, index) => (
@@ -276,4 +269,4 @@ const StockReceiptsTab: React.FC<Props> = ({ stockData }) => {
   );
 };
 
-export default StockReceiptsTab;
+export default StockReceipts;

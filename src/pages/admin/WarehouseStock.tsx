@@ -1,16 +1,12 @@
 import React from 'react';
 import { useLanguage } from '@/contexts/LanguageContext';
-import { Card, CardContent } from '@/components/ui/card';
 import { Package, Users, Loader2 } from 'lucide-react';
+import { Card, CardContent } from '@/components/ui/card';
 import { useWarehouseStock } from '@/hooks/useWarehouseStock';
 
-interface Props {
-  stockData: ReturnType<typeof useWarehouseStock>;
-}
-
-const WarehouseStockTab: React.FC<Props> = ({ stockData }) => {
+const WarehouseStock: React.FC = () => {
   const { t } = useLanguage();
-  const { warehouseStock, workerStocksByWorker, isLoading } = stockData;
+  const { warehouseStock, workerStocksByWorker, isLoading } = useWarehouseStock();
 
   if (isLoading) {
     return (
@@ -21,7 +17,9 @@ const WarehouseStockTab: React.FC<Props> = ({ stockData }) => {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="p-4 space-y-6">
+      <h2 className="text-xl font-bold">{t('stock.warehouse_stock')}</h2>
+
       {/* Warehouse Stock */}
       <div>
         <h3 className="text-lg font-semibold flex items-center gap-2 mb-3">
@@ -86,4 +84,4 @@ const WarehouseStockTab: React.FC<Props> = ({ stockData }) => {
   );
 };
 
-export default WarehouseStockTab;
+export default WarehouseStock;

@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { Home, Users, Package, BarChart3, Settings, FileSpreadsheet, UserCheck, Building2, Shield, ShoppingCart, Truck, Activity, Store, BookOpen, UserCog, Gift, Wallet, Warehouse } from 'lucide-react';
+import { Home, Users, Package, BarChart3, Settings, FileSpreadsheet, UserCheck, Building2, Shield, ShoppingCart, Truck, Activity, Store, BookOpen, UserCog, Gift, Wallet, Warehouse, ClipboardList } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useWorkerPermissions } from '@/hooks/usePermissions';
 import { useLanguage } from '@/contexts/LanguageContext';
@@ -37,7 +37,9 @@ export const useNavigation = () => {
           { path: '/my-promos', icon: BarChart3, label: t('nav.my_promos') },
           { path: '/product-offers', icon: Gift, label: t('nav.product_offers') },
           { path: '/customer-accounts', icon: UserCog, label: t('nav.customer_accounts') },
-          { path: '/warehouse', icon: Warehouse, label: t('stock.title') },
+          { path: '/warehouse', icon: Warehouse, label: t('stock.warehouse_stock') },
+          { path: '/stock-receipts', icon: ClipboardList, label: t('stock.receipts') },
+          { path: '/load-stock', icon: Truck, label: t('stock.load_to_worker') },
           { path: '/expenses', icon: Wallet, label: t('expenses.my_expenses') },
           { path: '/expenses-management', icon: Wallet, label: t('expenses.title') },
           { path: '/activity-logs', icon: Activity, label: t('nav.activity_logs') },
@@ -83,7 +85,9 @@ export const useNavigation = () => {
           { path: '/my-promos', icon: BarChart3, label: t('nav.my_promos') },
           { path: '/product-offers', icon: Gift, label: t('nav.product_offers') },
           { path: '/customer-accounts', icon: UserCog, label: t('nav.customer_accounts') },
-          { path: '/warehouse', icon: Warehouse, label: t('stock.title') },
+          { path: '/warehouse', icon: Warehouse, label: t('stock.warehouse_stock') },
+          { path: '/stock-receipts', icon: ClipboardList, label: t('stock.receipts') },
+          { path: '/load-stock', icon: Truck, label: t('stock.load_to_worker') },
           { path: '/expenses', icon: Wallet, label: t('expenses.my_expenses') },
           { path: '/expenses-management', icon: Wallet, label: t('expenses.title') },
           { path: '/activity-logs', icon: Activity, label: t('nav.activity_logs') },
