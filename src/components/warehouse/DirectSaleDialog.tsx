@@ -6,9 +6,12 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Plus, Loader2, Trash2, Search } from 'lucide-react';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Command, CommandInput, CommandList, CommandEmpty, CommandGroup, CommandItem } from '@/components/ui/command';
+import { Plus, Loader2, Trash2, Check, ChevronsUpDown } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
+import { cn } from '@/lib/utils';
 import { useQueryClient } from '@tanstack/react-query';
 
 interface SaleItem {
@@ -35,8 +38,8 @@ const DirectSaleDialog: React.FC<DirectSaleDialogProps> = ({ open, onOpenChange,
   const queryClient = useQueryClient();
 
   const [customers, setCustomers] = useState<{ id: string; name: string }[]>([]);
-  const [customerSearch, setCustomerSearch] = useState('');
   const [selectedCustomer, setSelectedCustomer] = useState('');
+  const [customerPopoverOpen, setCustomerPopoverOpen] = useState(false);
   const [items, setItems] = useState<SaleItem[]>([{ product_id: '', quantity: 1 }]);
   const [paymentType, setPaymentType] = useState<'with_invoice' | 'without_invoice'>('with_invoice');
   const [isSaving, setIsSaving] = useState(false);
@@ -56,9 +59,7 @@ const DirectSaleDialog: React.FC<DirectSaleDialogProps> = ({ open, onOpenChange,
     setCustomers(data || []);
   };
 
-  const filteredCustomers = customers.filter(c =>
-    c.name.toLowerCase().includes(customerSearch.toLowerCase())
-  );
+  const selectedCustomerName = customers.find(c => c.id === selectedCustomer)?.name || '';
 
   const addItem = () => setItems(prev => [...prev, { product_id: '', quantity: 1 }]);
 
@@ -174,7 +175,6 @@ const DirectSaleDialog: React.FC<DirectSaleDialogProps> = ({ open, onOpenChange,
 
   const resetForm = () => {
     setSelectedCustomer('');
-    setCustomerSearch('');
     setItems([{ product_id: '', quantity: 1 }]);
     setPaymentType('with_invoice');
   };
@@ -187,39 +187,46 @@ const DirectSaleDialog: React.FC<DirectSaleDialogProps> = ({ open, onOpenChange,
         </DialogHeader>
 
         <div className="space-y-4">
-          {/* Customer selection */}
+          {/* Customer selection - Combobox */}
           <div className="space-y-2">
             <Label>{t('orders.select_customer')}</Label>
-            <div className="relative">
-              <Search className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-              <Input
-                value={customerSearch}
-                onChange={e => setCustomerSearch(e.target.value)}
-                placeholder={t('customers.search')}
-                className="pr-9 text-right"
-              />
-            </div>
-            {customerSearch && !selectedCustomer && (
-              <div className="max-h-32 overflow-y-auto border rounded-md">
-                {filteredCustomers.slice(0, 10).map(c => (
-                  <button
-                    key={c.id}
-                    className="w-full text-right px-3 py-2 text-sm hover:bg-muted transition-colors"
-                    onClick={() => {
-                      setSelectedCustomer(c.id);
-                      setCustomerSearch(c.name);
-                    }}
-                  >
-                    {c.name}
-                  </button>
-                ))}
-              </div>
-            )}
-            {selectedCustomer && (
-              <Button variant="ghost" size="sm" onClick={() => { setSelectedCustomer(''); setCustomerSearch(''); }}>
-                {t('common.change')}
-              </Button>
-            )}
+            <Popover open={customerPopoverOpen} onOpenChange={setCustomerPopoverOpen}>
+              <PopoverTrigger asChild>
+                <Button
+                  variant="outline"
+                  role="combobox"
+                  aria-expanded={customerPopoverOpen}
+                  className="w-full justify-between text-right"
+                >
+                  {selectedCustomer ? selectedCustomerName : t('customers.search')}
+                  <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-[--radix-popover-trigger-width] p-0" align="start">
+                <Command>
+                  <CommandInput placeholder={t('customers.search')} className="text-right" dir="rtl" />
+                  <CommandList>
+                    <CommandEmpty>{t('customers.no_results')}</CommandEmpty>
+                    <CommandGroup>
+                      {customers.map(c => (
+                        <CommandItem
+                          key={c.id}
+                          value={c.name}
+                          onSelect={() => {
+                            setSelectedCustomer(c.id);
+                            setCustomerPopoverOpen(false);
+                          }}
+                          className="text-right"
+                        >
+                          <Check className={cn("mr-2 h-4 w-4", selectedCustomer === c.id ? "opacity-100" : "opacity-0")} />
+                          {c.name}
+                        </CommandItem>
+                      ))}
+                    </CommandGroup>
+                  </CommandList>
+                </Command>
+              </PopoverContent>
+            </Popover>
           </div>
 
           {/* Payment type */}
