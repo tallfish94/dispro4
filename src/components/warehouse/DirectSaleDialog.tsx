@@ -48,7 +48,7 @@ const DirectSaleDialog: React.FC<DirectSaleDialogProps> = ({ open, onOpenChange,
     if (open) {
       fetchCustomers();
     }
-  }, [open]);
+  }, [open, activeBranch]);
 
   const fetchCustomers = async () => {
     let query = supabase
@@ -209,8 +209,11 @@ const DirectSaleDialog: React.FC<DirectSaleDialogProps> = ({ open, onOpenChange,
                   <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                 </Button>
               </PopoverTrigger>
-              <PopoverContent className="w-[--radix-popover-trigger-width] p-0" align="start">
-                <Command>
+              <PopoverContent className="w-[--radix-popover-trigger-width] p-0 z-[9999]" align="start" side="bottom" sideOffset={4}>
+                <Command filter={(value, search) => {
+                  if (value.toLowerCase().includes(search.toLowerCase())) return 1;
+                  return 0;
+                }}>
                   <CommandInput placeholder={t('customers.search')} className="text-right" dir="rtl" />
                   <CommandList>
                     <CommandEmpty>{t('customers.no_results')}</CommandEmpty>
