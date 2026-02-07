@@ -785,6 +785,9 @@ export const translations: Translations = {
   'expenses.category_added': { ar: 'تم إضافة التصنيف', fr: 'Catégorie ajoutée', en: 'Category added' },
   'expenses.category_updated': { ar: 'تم تعديل التصنيف', fr: 'Catégorie modifiée', en: 'Category updated' },
   'expenses.category_deleted': { ar: 'تم حذف التصنيف', fr: 'Catégorie supprimée', en: 'Category deleted' },
+  'expenses.visible_to_roles': { ar: 'مرئي للأدوار', fr: 'Visible pour les rôles', en: 'Visible to roles' },
+  'expenses.visible_to_roles_hint': { ar: 'اترك الكل محدد ليظهر لجميع الأدوار', fr: 'Laissez tout coché pour tous les rôles', en: 'Leave all checked for all roles' },
+  'expenses.all_roles': { ar: 'جميع الأدوار', fr: 'Tous les rôles', en: 'All roles' },
   'expenses.total_amount': { ar: 'المبلغ الإجمالي', fr: 'Montant total', en: 'Total Amount' },
   'expenses.receipt_image': { ar: 'صورة', fr: 'Image', en: 'Image' },
 

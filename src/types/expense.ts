@@ -5,6 +5,7 @@ export interface ExpenseCategory {
   name_en: string | null;
   icon: string;
   is_active: boolean;
+  visible_to_roles: string[] | null;
   created_at: string;
 }
 
