@@ -6,14 +6,16 @@ import { useLanguage } from '@/contexts/LanguageContext';
 import { useWorkerPermissions } from '@/hooks/usePermissions';
 import ProductGrid from '@/components/promo/ProductGrid';
 import AddPromoDialog from '@/components/promo/AddPromoDialog';
+import DirectSaleDialog from '@/components/warehouse/DirectSaleDialog';
 import { toast } from 'sonner';
 import { ShoppingCart, Gift, Loader2, ShoppingBag, Truck, Package } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 
 const WorkerHome: React.FC = () => {
-  const { user } = useAuth();
+  const { user, workerId } = useAuth();
   const { t } = useLanguage();
   const navigate = useNavigate();
   const { data: permissions = [], isLoading: permissionsLoading } = useWorkerPermissions();
@@ -21,6 +23,21 @@ const WorkerHome: React.FC = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [showPromoDialog, setShowPromoDialog] = useState(false);
+  const [showDirectSaleDialog, setShowDirectSaleDialog] = useState(false);
+
+  const { data: stockItems } = useQuery({
+    queryKey: ['my-worker-stock', workerId],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('worker_stock')
+        .select('*, product:products(*)')
+        .eq('worker_id', workerId!)
+        .gt('quantity', 0);
+      if (error) throw error;
+      return data;
+    },
+    enabled: !!workerId,
+  });
 
   // Check permissions
   const hasPromoAccess = permissions.some(p => 
@@ -160,7 +177,7 @@ const WorkerHome: React.FC = () => {
                   <span className="text-lg">{t('deliveries.title')}</span>
                 </Button>
                 <Button 
-                  onClick={() => navigate('/my-stock')}
+                  onClick={() => setShowDirectSaleDialog(true)}
                   className="h-24 flex flex-col items-center justify-center gap-2"
                   variant="secondary"
                   size="lg"
@@ -200,6 +217,17 @@ const WorkerHome: React.FC = () => {
           <p className="text-sm">{t('common.contact_admin')}</p>
         </div>
       )}
+
+      <DirectSaleDialog
+        open={showDirectSaleDialog}
+        onOpenChange={setShowDirectSaleDialog}
+        stockItems={(stockItems || []).map(s => ({
+          id: s.id,
+          product_id: s.product_id,
+          quantity: s.quantity,
+          product: (s as any).product,
+        }))}
+      />
     </div>
   );
 };
