@@ -419,6 +419,7 @@ export const translations: Translations = {
   
   // ==================== My Deliveries ====================
   'deliveries.title': { ar: 'طلبياتي', fr: 'Mes livraisons', en: 'My Deliveries' },
+  'deliveries.manage_deliveries': { ar: 'تتبع وإدارة التوصيلات', fr: 'Suivre et gérer les livraisons', en: 'Track and manage deliveries' },
   'deliveries.assigned': { ar: 'المعينة', fr: 'Assignées', en: 'Assigned' },
   'deliveries.no_deliveries': { ar: 'لا توجد طلبات معينة لك', fr: 'Aucune commande assignée', en: 'No assigned orders' },
   'deliveries.start_delivery': { ar: 'بدء التوصيل', fr: 'Commencer la livraison', en: 'Start Delivery' },
