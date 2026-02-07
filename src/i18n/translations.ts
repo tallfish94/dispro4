@@ -819,4 +819,6 @@ export const translations: Translations = {
   'stock.nav_warehouse': { ar: 'المخزن', fr: 'Entrepôt', en: 'Warehouse' },
   'stock.nav_receipts': { ar: 'الاستلام', fr: 'Réceptions', en: 'Receipts' },
   'stock.nav_load': { ar: 'الشحن', fr: 'Chargement', en: 'Loading' },
+  'stock.my_stock': { ar: 'رصيدي من المنتجات', fr: 'Mon stock', en: 'My Stock' },
+  'stock.deducted_on_delivery': { ar: 'تم خصم المنتجات من رصيدك', fr: 'Produits déduits de votre stock', en: 'Products deducted from your stock' },
 };

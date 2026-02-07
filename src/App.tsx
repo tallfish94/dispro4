@@ -11,6 +11,7 @@ import Index from "./pages/Index";
 import MyPromos from "./pages/MyPromos";
 import Orders from "./pages/Orders";
 import MyDeliveries from "./pages/MyDeliveries";
+import MyStock from "./pages/MyStock";
 import Workers from "./pages/admin/Workers";
 import Products from "./pages/admin/Products";
 import Customers from "./pages/admin/Customers";
@@ -186,6 +187,12 @@ const AppRoutes = () => {
       <Route path="/my-deliveries" element={
         <ProtectedRoute>
           <MyDeliveries />
+        </ProtectedRoute>
+      } />
+
+      <Route path="/my-stock" element={
+        <ProtectedRoute>
+          <MyStock />
         </ProtectedRoute>
       } />
 
