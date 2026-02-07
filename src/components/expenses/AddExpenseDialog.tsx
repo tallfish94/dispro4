@@ -27,16 +27,20 @@ const AddExpenseDialog: React.FC<AddExpenseDialogProps> = ({ open, onOpenChange 
   // Filter categories based on user's active role
   const filteredCategories = useMemo(() => {
     if (!categories) return [];
-    // Admin and branch_admin see all categories
-    if (role === 'admin' || role === 'branch_admin') return categories;
+    // Admin always sees all categories
+    if (role === 'admin') return categories;
     
     const userRoleCode = activeRole?.custom_role_code;
+    const userSystemRole = role; // 'branch_admin', 'supervisor', 'worker'
+    
     return categories.filter(cat => {
       const visibleRoles = (cat as any).visible_to_roles as string[] | null;
       // NULL or empty = visible to all
       if (!visibleRoles || visibleRoles.length === 0) return true;
-      // Check if user's role is in the list
-      return userRoleCode ? visibleRoles.includes(userRoleCode) : true;
+      // Check system role (branch_admin, supervisor)
+      if (userSystemRole && visibleRoles.includes(userSystemRole)) return true;
+      // Check functional role
+      return userRoleCode ? visibleRoles.includes(userRoleCode) : false;
     });
   }, [categories, role, activeRole]);
 

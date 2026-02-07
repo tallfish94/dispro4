@@ -50,10 +50,17 @@ const ManageCategoriesDialog: React.FC<ManageCategoriesDialogProps> = ({ open, o
     },
   });
 
-  // Filter out admin/branch_admin roles (they always see everything)
-  const selectableRoles = (customRoles || []).filter(
-    r => !['admin', 'branch_admin'].includes(r.code)
-  );
+  // System roles that can be toggled for visibility
+  const systemRoles = [
+    { code: 'branch_admin', name_ar: t('workers.role_branch_admin') },
+    { code: 'supervisor', name_ar: t('workers.role_supervisor') },
+  ];
+
+  // Combine system roles + custom functional roles (exclude admin - always sees everything)
+  const selectableRoles = [
+    ...systemRoles,
+    ...(customRoles || []).filter(r => !['admin', 'branch_admin', 'supervisor'].includes(r.code)),
+  ];
 
   const handleAdd = async () => {
     if (!newNameAr.trim() && !newNameFr.trim() && !newNameEn.trim()) return;
