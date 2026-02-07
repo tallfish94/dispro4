@@ -122,6 +122,7 @@ export const useNavigation = () => {
     // My Deliveries page - for delivery workers
     if (hasPermission('view_assigned_orders') || hasPermission('update_order_status')) {
       mainItems.push({ path: '/my-deliveries', icon: Truck, label: t('nav.my_deliveries') });
+      moreItems.push({ path: '/my-stock', icon: Package, label: t('stock.my_stock') });
     }
 
     // Customers page
