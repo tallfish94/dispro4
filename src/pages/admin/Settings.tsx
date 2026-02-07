@@ -3,8 +3,9 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/contexts/AuthContext';
 import { useLanguage } from '@/contexts/LanguageContext';
+import { useFontSize, FontSize } from '@/contexts/FontSizeContext';
 import { useWorkerPermissions } from '@/hooks/usePermissions';
-import { Users, Coffee, LogOut, Info, Globe, Shield, Building2, RefreshCw, Key, Loader2 } from 'lucide-react';
+import { Users, Coffee, LogOut, Info, Globe, Shield, Building2, RefreshCw, Key, Loader2, Type } from 'lucide-react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
 import icon from '@/assets/icon.png';
@@ -15,6 +16,7 @@ import PrintSettingsCard from '@/components/settings/PrintSettingsCard';
 const Settings: React.FC = () => {
   const { user, logout, role, activeBranch, availableRoles, switchRole, switchBranch, showRoleSelection, showBranchSelection, selectRole, selectBranch } = useAuth();
   const { language, setLanguage, t } = useLanguage();
+  const { fontSize, setFontSize } = useFontSize();
   const { data: myPermissions, isLoading: permissionsLoading } = useWorkerPermissions();
 
   const getRoleLabel = (roleValue: string) => {
@@ -164,7 +166,30 @@ const Settings: React.FC = () => {
         </CardContent>
       </Card>
 
-      {/* Print Settings - Only for admin and branch_admin */}
+      {/* Font Size */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-lg">
+            <Type className="w-5 h-5" />
+            {t('settings.font_size')}
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="flex gap-2">
+            {(['small', 'medium', 'large'] as FontSize[]).map((size) => (
+              <Button
+                key={size}
+                variant={fontSize === size ? 'default' : 'outline'}
+                className="flex-1"
+                size="sm"
+                onClick={() => setFontSize(size)}
+              >
+                {t(`settings.font_${size}`)}
+              </Button>
+            ))}
+          </div>
+        </CardContent>
+      </Card>
       {(role === 'admin' || role === 'branch_admin') && (
         <PrintSettingsCard />
       )}

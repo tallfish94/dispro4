@@ -2,6 +2,7 @@ import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useNavigation } from '@/hooks/useNavigation';
 import { useLanguage } from '@/contexts/LanguageContext';
+import { useFontSize } from '@/contexts/FontSizeContext';
 
 // Color mapping by path for semantic meaning
 const pathColors: Record<string, { bg: string; icon: string; border: string }> = {
@@ -30,17 +31,23 @@ const pathColors: Record<string, { bg: string; icon: string; border: string }> =
 
 const defaultColor = { bg: 'bg-muted/30', icon: 'text-primary', border: 'border-border' };
 
+const gridColsClass: Record<number, string> = {
+  3: 'grid-cols-3',
+  4: 'grid-cols-4',
+};
+
 const AdminHome: React.FC = () => {
   const navigate = useNavigate();
   const { main, more } = useNavigation();
   const { t } = useLanguage();
+  const { gridCols } = useFontSize();
 
   const allItems = [...main, ...more].filter(item => item.path !== '/');
 
   return (
     <div className="p-4 space-y-4">
       <h2 className="text-xl font-bold">{t('nav.home')}</h2>
-      <div className="grid grid-cols-4 gap-2">
+      <div className={`grid ${gridColsClass[gridCols] || 'grid-cols-4'} gap-2`}>
         {allItems.map((item) => {
           const colors = pathColors[item.path] || defaultColor;
           return (
