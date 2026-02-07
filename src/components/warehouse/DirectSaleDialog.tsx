@@ -51,11 +51,17 @@ const DirectSaleDialog: React.FC<DirectSaleDialogProps> = ({ open, onOpenChange,
   }, [open]);
 
   const fetchCustomers = async () => {
-    const { data } = await supabase
+    let query = supabase
       .from('customers')
       .select('id, name')
       .order('name')
       .limit(200);
+    
+    if (activeBranch?.id) {
+      query = query.eq('branch_id', activeBranch.id);
+    }
+    
+    const { data } = await query;
     setCustomers(data || []);
   };
 
