@@ -821,4 +821,7 @@ export const translations: Translations = {
   'stock.nav_load': { ar: 'الشحن', fr: 'Chargement', en: 'Loading' },
   'stock.my_stock': { ar: 'رصيدي من المنتجات', fr: 'Mon stock', en: 'My Stock' },
   'stock.deducted_on_delivery': { ar: 'تم خصم المنتجات من رصيدك', fr: 'Produits déduits de votre stock', en: 'Products deducted from your stock' },
+  'stock.direct_sale': { ar: 'بيع مباشر', fr: 'Vente directe', en: 'Direct Sale' },
+  'stock.direct_sale_success': { ar: 'تم تسجيل البيع المباشر بنجاح', fr: 'Vente directe enregistrée', en: 'Direct sale recorded successfully' },
+  'stock.confirm_sale': { ar: 'تأكيد البيع', fr: 'Confirmer la vente', en: 'Confirm Sale' },
 };

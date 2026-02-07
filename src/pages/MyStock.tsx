@@ -1,14 +1,17 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { Card, CardContent } from '@/components/ui/card';
-import { Package, Loader2 } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Package, Loader2, ShoppingBag } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
+import DirectSaleDialog from '@/components/warehouse/DirectSaleDialog';
 
 const MyStock: React.FC = () => {
   const { t } = useLanguage();
   const { workerId } = useAuth();
+  const [showSaleDialog, setShowSaleDialog] = useState(false);
 
   const { data: stockItems, isLoading } = useQuery({
     queryKey: ['my-worker-stock', workerId],
@@ -33,14 +36,24 @@ const MyStock: React.FC = () => {
     );
   }
 
+  const hasStock = stockItems && stockItems.length > 0;
+
   return (
     <div className="p-4 space-y-4">
-      <h2 className="text-xl font-bold flex items-center gap-2">
-        <Package className="w-5 h-5 text-primary" />
-        {t('stock.my_stock')}
-      </h2>
+      <div className="flex items-center justify-between">
+        <h2 className="text-xl font-bold flex items-center gap-2">
+          <Package className="w-5 h-5 text-primary" />
+          {t('stock.my_stock')}
+        </h2>
+        {hasStock && (
+          <Button size="sm" onClick={() => setShowSaleDialog(true)}>
+            <ShoppingBag className="w-4 h-4 ml-1" />
+            {t('stock.direct_sale')}
+          </Button>
+        )}
+      </div>
 
-      {(!stockItems || stockItems.length === 0) ? (
+      {!hasStock ? (
         <Card>
           <CardContent className="py-12 text-center text-muted-foreground">
             <Package className="w-12 h-12 mx-auto mb-3 opacity-50" />
@@ -59,6 +72,17 @@ const MyStock: React.FC = () => {
           ))}
         </div>
       )}
+
+      <DirectSaleDialog
+        open={showSaleDialog}
+        onOpenChange={setShowSaleDialog}
+        stockItems={(stockItems || []).map(s => ({
+          id: s.id,
+          product_id: s.product_id,
+          quantity: s.quantity,
+          product: (s as any).product,
+        }))}
+      />
     </div>
   );
 };
