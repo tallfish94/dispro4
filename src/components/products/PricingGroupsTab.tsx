@@ -9,7 +9,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { Checkbox } from '@/components/ui/checkbox';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { Plus, Loader2, Trash2, Package, Layers, Pencil } from 'lucide-react';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Plus, Loader2, Trash2, Package, Layers, Pencil, Copy } from 'lucide-react';
 import { toast } from 'sonner';
 import { Product } from '@/types/database';
 
@@ -41,6 +42,11 @@ const PricingGroupsTab: React.FC = () => {
   // Delete dialog
   const [groupToDelete, setGroupToDelete] = useState<PricingGroup | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+  
+  // Sync prices dialog
+  const [syncGroup, setSyncGroup] = useState<PricingGroup | null>(null);
+  const [syncSourceProductId, setSyncSourceProductId] = useState<string>('');
+  const [isSyncing, setIsSyncing] = useState(false);
 
   useEffect(() => {
     fetchData();
@@ -193,6 +199,48 @@ const PricingGroupsTab: React.FC = () => {
     }
   };
 
+  const openSyncDialog = (group: PricingGroup) => {
+    setSyncGroup(group);
+    setSyncSourceProductId(group.products?.[0]?.id || '');
+  };
+
+  const handleSyncPrices = async () => {
+    if (!syncGroup || !syncSourceProductId) return;
+    const sourceProduct = syncGroup.products?.find(p => p.id === syncSourceProductId);
+    if (!sourceProduct) return;
+
+    const targetIds = syncGroup.products?.filter(p => p.id !== syncSourceProductId).map(p => p.id) || [];
+    if (targetIds.length === 0) {
+      toast.info('لا توجد منتجات أخرى لتحديثها');
+      return;
+    }
+
+    setIsSyncing(true);
+    try {
+      const { error } = await supabase
+        .from('products')
+        .update({
+          price_super_gros: sourceProduct.price_super_gros,
+          price_gros: sourceProduct.price_gros,
+          price_invoice: sourceProduct.price_invoice,
+          price_retail: sourceProduct.price_retail,
+          price_no_invoice: sourceProduct.price_no_invoice,
+        })
+        .in('id', targetIds);
+
+      if (error) throw error;
+
+      toast.success(`تم توحيد أسعار ${targetIds.length + 1} منتج`);
+      setSyncGroup(null);
+      fetchData();
+    } catch (error: any) {
+      console.error('Error syncing prices:', error);
+      toast.error(error.message || 'فشل توحيد الأسعار');
+    } finally {
+      setIsSyncing(false);
+    }
+  };
+
   const toggleProduct = (productId: string, list: string[], setList: (val: string[]) => void) => {
     if (list.includes(productId)) {
       setList(list.filter(id => id !== productId));
@@ -315,6 +363,16 @@ const PricingGroupsTab: React.FC = () => {
                   <Button
                     variant="ghost"
                     size="icon"
+                    className="h-8 w-8 text-primary hover:text-primary"
+                    onClick={() => openSyncDialog(group)}
+                    title="توحيد الأسعار"
+                    disabled={!group.products || group.products.length < 2}
+                  >
+                    <Copy className="w-4 h-4" />
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="icon"
                     className="h-8 w-8"
                     onClick={() => openEditDialog(group)}
                   >
@@ -425,6 +483,76 @@ const PricingGroupsTab: React.FC = () => {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {/* Sync Prices Dialog */}
+      <Dialog open={!!syncGroup} onOpenChange={(open) => !open && setSyncGroup(null)}>
+        <DialogContent className="max-w-md" dir="rtl">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Copy className="w-5 h-5" />
+              توحيد أسعار المجموعة "{syncGroup?.name}"
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <p className="text-sm text-muted-foreground">
+              اختر المنتج المرجعي لنسخ أسعاره إلى باقي منتجات المجموعة:
+            </p>
+            <Select value={syncSourceProductId} onValueChange={setSyncSourceProductId}>
+              <SelectTrigger>
+                <SelectValue placeholder="اختر المنتج المرجعي" />
+              </SelectTrigger>
+              <SelectContent>
+                {syncGroup?.products?.map((product) => (
+                  <SelectItem key={product.id} value={product.id}>
+                    {product.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+
+            {syncSourceProductId && (() => {
+              const src = syncGroup?.products?.find(p => p.id === syncSourceProductId);
+              if (!src) return null;
+              return (
+                <div className="p-3 bg-muted/50 rounded-lg space-y-1 text-sm">
+                  <p className="font-medium mb-2">أسعار المنتج المرجعي:</p>
+                  <div className="grid grid-cols-2 gap-1 text-xs">
+                    <span className="text-muted-foreground">سبر غرو:</span>
+                    <span className="font-medium">{src.price_super_gros || 0} دج</span>
+                    <span className="text-muted-foreground">غرو:</span>
+                    <span className="font-medium">{src.price_gros || 0} دج</span>
+                    <span className="text-muted-foreground">فاتورة:</span>
+                    <span className="font-medium">{src.price_invoice || 0} دج</span>
+                    <span className="text-muted-foreground">تجزئة:</span>
+                    <span className="font-medium">{src.price_retail || 0} دج</span>
+                    <span className="text-muted-foreground">بدون فاتورة:</span>
+                    <span className="font-medium">{src.price_no_invoice || 0} دج</span>
+                  </div>
+                </div>
+              );
+            })()}
+
+            <div className="flex gap-2">
+              <Button variant="outline" className="flex-1" onClick={() => setSyncGroup(null)}>
+                إلغاء
+              </Button>
+              <Button className="flex-1" onClick={handleSyncPrices} disabled={isSyncing || !syncSourceProductId}>
+                {isSyncing ? (
+                  <>
+                    <Loader2 className="w-4 h-4 ml-2 animate-spin" />
+                    جاري التوحيد...
+                  </>
+                ) : (
+                  <>
+                    <Copy className="w-4 h-4 ml-2" />
+                    توحيد الأسعار
+                  </>
+                )}
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };
