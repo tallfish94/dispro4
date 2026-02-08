@@ -95,18 +95,25 @@ const ProductStockSummary: React.FC<ProductStockSummaryProps> = ({
     queryFn: async (): Promise<WorkerStockRow[]> => {
       const { data } = await supabase
         .from('worker_stock')
-        .select('quantity, product:products(name, price_gros)')
+        .select('quantity, product:products(name, price_gros, price_no_invoice, price_invoice, price_retail)')
         .eq('worker_id', workerId)
         .gt('quantity', 0);
 
       if (!data) return [];
 
-      return data.map((item: any) => ({
-        product_name: item.product?.name || '',
-        quantity: item.quantity,
-        unit_price: Number(item.product?.price_gros || 0),
-        total_value: item.quantity * Number(item.product?.price_gros || 0),
-      })).filter((r: WorkerStockRow) => r.quantity > 0);
+      const getPrice = (p: any) => {
+        return Number(p?.price_gros || p?.price_no_invoice || p?.price_invoice || p?.price_retail || 0);
+      };
+
+      return data.map((item: any) => {
+        const price = getPrice(item.product);
+        return {
+          product_name: item.product?.name || '',
+          quantity: item.quantity,
+          unit_price: price,
+          total_value: item.quantity * price,
+        };
+      }).filter((r: WorkerStockRow) => r.quantity > 0);
     },
     enabled: !!workerId,
   });
