@@ -45,6 +45,14 @@ export interface Customer {
   created_by: string | null;
 }
 
+export type PricingUnit = 'box' | 'kg' | 'unit';
+
+// Helper to cast Supabase string to PricingUnit
+export const asPricingUnit = (val: string | null | undefined): PricingUnit => {
+  if (val === 'kg' || val === 'unit') return val;
+  return 'box';
+};
+
 export interface Product {
   id: string;
   name: string;
@@ -53,6 +61,8 @@ export interface Product {
   created_at: string;
   created_by: string | null;
   // Pricing
+  pricing_unit: string;
+  weight_per_box: number | null;
   price_super_gros: number | null;
   price_gros: number | null;
   price_invoice: number | null;
