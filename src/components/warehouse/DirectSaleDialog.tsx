@@ -160,13 +160,22 @@ const DirectSaleDialog: React.FC<DirectSaleDialogProps> = ({ open, onOpenChange,
 
   const getProductPrice = useCallback((product: Product): number => {
     const effective = getEffectiveProduct(product.id) || product;
-    if (paymentType === 'with_invoice') return effective.price_invoice || 0;
-    switch (priceSubType) {
-      case 'super_gros': return effective.price_super_gros || 0;
-      case 'gros': return effective.price_gros || 0;
-      case 'retail': return effective.price_retail || 0;
-      default: return effective.price_gros || 0;
+    let basePrice = 0;
+    if (paymentType === 'with_invoice') {
+      basePrice = effective.price_invoice || 0;
+    } else {
+      switch (priceSubType) {
+        case 'super_gros': basePrice = effective.price_super_gros || 0; break;
+        case 'gros': basePrice = effective.price_gros || 0; break;
+        case 'retail': basePrice = effective.price_retail || 0; break;
+        default: basePrice = effective.price_gros || 0;
+      }
     }
+    // If pricing is per kg, multiply by weight_per_box to get box price
+    if (effective.pricing_unit === 'kg' && effective.weight_per_box) {
+      return basePrice * effective.weight_per_box;
+    }
+    return basePrice;
   }, [paymentType, priceSubType, getEffectiveProduct]);
 
   const getAvailable = (productId: string) =>
@@ -552,19 +561,25 @@ const DirectSaleDialog: React.FC<DirectSaleDialogProps> = ({ open, onOpenChange,
                   {availableProducts.map((product) => {
                     const inCart = orderItems.find(item => item.productId === product.id);
                     const available = getAvailable(product.id);
+                    const price = getProductPrice(product);
                     return (
                       <Button
                         key={product.id}
                         variant={inCart ? 'secondary' : 'outline'}
                         size="sm"
                         onClick={() => handleProductClick(product)}
-                        className="text-xs h-auto py-2.5 justify-start"
+                        className="text-xs h-auto py-2.5 justify-start flex-wrap"
                       >
                         <Plus className="w-3.5 h-3.5 ms-1.5 shrink-0" />
                         <span className="truncate">{product.name}</span>
                         <Badge variant="outline" className="mr-auto text-[10px] px-1">
                           {available}
                         </Badge>
+                        {price > 0 && (
+                          <Badge variant="outline" className="text-[10px] px-1 text-primary">
+                            {price.toLocaleString()} {t('common.currency')}
+                          </Badge>
+                        )}
                         {inCart && (
                           <Badge variant="default" className="text-[10px] px-1.5">
                             {inCart.quantity}

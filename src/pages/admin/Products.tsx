@@ -11,7 +11,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, Dialog
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { Switch } from '@/components/ui/switch';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Plus, Package, Loader2, Trash2, Box, Pencil, Stamp, Layers } from 'lucide-react';
+import { Plus, Package, Loader2, Trash2, Box, Pencil, Stamp, Layers, Weight, Scale } from 'lucide-react';
 import { toast } from 'sonner';
 import StampTiersDialog from '@/components/products/StampTiersDialog';
 import PricingGroupsTab from '@/components/products/PricingGroupsTab';
@@ -36,6 +36,8 @@ const Products: React.FC = () => {
   const [priceInvoice, setPriceInvoice] = useState<number>(0);
   const [priceRetail, setPriceRetail] = useState<number>(0);
   const [priceNoInvoice, setPriceNoInvoice] = useState<number>(0);
+  const [pricingUnit, setPricingUnit] = useState<string>('box');
+  const [weightPerBox, setWeightPerBox] = useState<number>(0);
   const [isSaving, setIsSaving] = useState(false);
   const [productToDelete, setProductToDelete] = useState<Product | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -49,6 +51,8 @@ const Products: React.FC = () => {
   const [editPriceInvoice, setEditPriceInvoice] = useState<number>(0);
   const [editPriceRetail, setEditPriceRetail] = useState<number>(0);
   const [editPriceNoInvoice, setEditPriceNoInvoice] = useState<number>(0);
+  const [editPricingUnit, setEditPricingUnit] = useState<string>('box');
+  const [editWeightPerBox, setEditWeightPerBox] = useState<number>(0);
   const [isUpdating, setIsUpdating] = useState(false);
   const [showStampPriceDialog, setShowStampPriceDialog] = useState(false);
   const [activeTab, setActiveTab] = useState('products');
@@ -108,6 +112,8 @@ const Products: React.FC = () => {
       const { error } = await supabase.from('products').insert({
         name: productName.trim(),
         pieces_per_box: piecesPerBox,
+        pricing_unit: pricingUnit,
+        weight_per_box: pricingUnit === 'kg' ? weightPerBox : null,
         price_super_gros: priceSuperGros,
         price_gros: priceGros,
         price_invoice: priceInvoice,
@@ -127,6 +133,8 @@ const Products: React.FC = () => {
       setPriceInvoice(0);
       setPriceRetail(0);
       setPriceNoInvoice(0);
+      setPricingUnit('box');
+      setWeightPerBox(0);
       fetchProducts();
     } catch (error: any) {
       console.error('Error adding product:', error);
@@ -160,6 +168,8 @@ const Products: React.FC = () => {
     setEditingProduct(product);
     setEditProductName(product.name);
     setEditPiecesPerBox(product.pieces_per_box);
+    setEditPricingUnit(product.pricing_unit || 'box');
+    setEditWeightPerBox(product.weight_per_box || 0);
     setEditPriceSuperGros(product.price_super_gros || 0);
     setEditPriceGros(product.price_gros || 0);
     setEditPriceInvoice(product.price_invoice || 0);
@@ -241,6 +251,8 @@ const Products: React.FC = () => {
         .update({
           name: editProductName.trim(),
           pieces_per_box: editPiecesPerBox,
+          pricing_unit: editPricingUnit,
+          weight_per_box: editPricingUnit === 'kg' ? editWeightPerBox : null,
           price_super_gros: editPriceSuperGros,
           price_gros: editPriceGros,
           price_invoice: editPriceInvoice,
@@ -310,6 +322,8 @@ const Products: React.FC = () => {
         .update({
           name: editProductName.trim(),
           pieces_per_box: editPiecesPerBox,
+          pricing_unit: editPricingUnit,
+          weight_per_box: editPricingUnit === 'kg' ? editWeightPerBox : null,
           price_super_gros: editPriceSuperGros,
           price_gros: editPriceGros,
           price_invoice: editPriceInvoice,
@@ -426,6 +440,48 @@ const Products: React.FC = () => {
                   className="text-right"
                 />
               </div>
+
+              {/* Pricing Unit */}
+              <div className="space-y-2">
+                <Label className="flex items-center gap-2">
+                  <Scale className="w-4 h-4" />
+                  {t('products.pricing_unit')}
+                </Label>
+                <div className="grid grid-cols-3 gap-2">
+                  {(['box', 'kg', 'unit'] as const).map((unit) => (
+                    <Button
+                      key={unit}
+                      type="button"
+                      variant={pricingUnit === unit ? 'default' : 'outline'}
+                      size="sm"
+                      className="h-10"
+                      onClick={() => setPricingUnit(unit)}
+                    >
+                      {t(`products.pricing_unit_${unit}`)}
+                    </Button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Weight per box (for kg pricing) */}
+              {pricingUnit === 'kg' && (
+                <div className="space-y-2">
+                  <Label className="text-sm">{t('products.weight_per_box')}</Label>
+                  <Input
+                    type="number"
+                    min={0}
+                    step="0.01"
+                    value={weightPerBox}
+                    onChange={(e) => setWeightPerBox(parseFloat(e.target.value) || 0)}
+                    className="text-right"
+                  />
+                  {weightPerBox > 0 && piecesPerBox > 0 && (
+                    <p className="text-xs text-muted-foreground">
+                      {t('products.weight_per_unit')}: {(weightPerBox / piecesPerBox).toFixed(3)} كغ
+                    </p>
+                  )}
+                </div>
+              )}
               
               {/* Pricing Section */}
               <div className="pt-2 border-t">
@@ -487,6 +543,19 @@ const Products: React.FC = () => {
                     />
                   </div>
                 </div>
+
+                {/* Computed box price for kg pricing */}
+                {pricingUnit === 'kg' && weightPerBox > 0 && (
+                  <div className="bg-muted/50 rounded-lg p-3 space-y-1">
+                    <p className="text-xs font-medium text-muted-foreground">{t('products.box_price_calculated')}:</p>
+                    <div className="grid grid-cols-2 gap-2 text-xs">
+                      {priceInvoice > 0 && <p>{t('products.price_invoice')}: <span className="font-bold">{(priceInvoice * weightPerBox).toLocaleString()} {t('common.currency')}</span></p>}
+                      {priceGros > 0 && <p>{t('products.price_gros')}: <span className="font-bold">{(priceGros * weightPerBox).toLocaleString()} {t('common.currency')}</span></p>}
+                      {priceSuperGros > 0 && <p>{t('products.price_super_gros')}: <span className="font-bold">{(priceSuperGros * weightPerBox).toLocaleString()} {t('common.currency')}</span></p>}
+                      {priceRetail > 0 && <p>{t('products.price_retail')}: <span className="font-bold">{(priceRetail * weightPerBox).toLocaleString()} {t('common.currency')}</span></p>}
+                    </div>
+                  </div>
+                )}
               </div>
               
               <Button type="submit" className="w-full" disabled={isSaving}>
@@ -561,6 +630,14 @@ const Products: React.FC = () => {
                     <p className="text-xs text-muted-foreground flex items-center gap-1">
                       <Box className="w-3 h-3" />
                       {product.pieces_per_box} قطعة/علبة
+                      {product.pricing_unit === 'kg' && product.weight_per_box && (
+                        <span className="text-primary ms-1">• {product.weight_per_box} كغ</span>
+                      )}
+                      {product.pricing_unit !== 'box' && (
+                        <span className="bg-primary/10 text-primary text-[10px] px-1.5 rounded-full ms-1">
+                          {t(`products.pricing_unit_${product.pricing_unit}`)}
+                        </span>
+                      )}
                     </p>
                   </div>
                 </div>
@@ -651,6 +728,47 @@ const Products: React.FC = () => {
                 className="text-right"
               />
             </div>
+
+            {/* Pricing Unit */}
+            <div className="space-y-2">
+              <Label className="flex items-center gap-2">
+                <Scale className="w-4 h-4" />
+                {t('products.pricing_unit')}
+              </Label>
+              <div className="grid grid-cols-3 gap-2">
+                {(['box', 'kg', 'unit'] as const).map((unit) => (
+                  <Button
+                    key={unit}
+                    type="button"
+                    variant={editPricingUnit === unit ? 'default' : 'outline'}
+                    size="sm"
+                    className="h-10"
+                    onClick={() => setEditPricingUnit(unit)}
+                  >
+                    {t(`products.pricing_unit_${unit}`)}
+                  </Button>
+                ))}
+              </div>
+            </div>
+
+            {editPricingUnit === 'kg' && (
+              <div className="space-y-2">
+                <Label className="text-sm">{t('products.weight_per_box')}</Label>
+                <Input
+                  type="number"
+                  min={0}
+                  step="0.01"
+                  value={editWeightPerBox}
+                  onChange={(e) => setEditWeightPerBox(parseFloat(e.target.value) || 0)}
+                  className="text-right"
+                />
+                {editWeightPerBox > 0 && editPiecesPerBox > 0 && (
+                  <p className="text-xs text-muted-foreground">
+                    {t('products.weight_per_unit')}: {(editWeightPerBox / editPiecesPerBox).toFixed(3)} كغ
+                  </p>
+                )}
+              </div>
+            )}
             
             {/* Pricing Section */}
             <div className="pt-2 border-t">
@@ -712,7 +830,20 @@ const Products: React.FC = () => {
                   />
                 </div>
               </div>
-            </div>
+
+                {/* Computed box price for kg pricing */}
+                {editPricingUnit === 'kg' && editWeightPerBox > 0 && (
+                  <div className="bg-muted/50 rounded-lg p-3 space-y-1">
+                    <p className="text-xs font-medium text-muted-foreground">{t('products.box_price_calculated')}:</p>
+                    <div className="grid grid-cols-2 gap-2 text-xs">
+                      {editPriceInvoice > 0 && <p>{t('products.price_invoice')}: <span className="font-bold">{(editPriceInvoice * editWeightPerBox).toLocaleString()} {t('common.currency')}</span></p>}
+                      {editPriceGros > 0 && <p>{t('products.price_gros')}: <span className="font-bold">{(editPriceGros * editWeightPerBox).toLocaleString()} {t('common.currency')}</span></p>}
+                      {editPriceSuperGros > 0 && <p>{t('products.price_super_gros')}: <span className="font-bold">{(editPriceSuperGros * editWeightPerBox).toLocaleString()} {t('common.currency')}</span></p>}
+                      {editPriceRetail > 0 && <p>{t('products.price_retail')}: <span className="font-bold">{(editPriceRetail * editWeightPerBox).toLocaleString()} {t('common.currency')}</span></p>}
+                    </div>
+                  </div>
+                )}
+              </div>
             
             {/* Group indicator */}
             {productGroup && (

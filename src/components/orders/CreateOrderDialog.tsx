@@ -140,16 +140,23 @@ const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({ open, onOpenChang
     const currentPaymentType = pt || paymentType;
     const currentPriceSubType = pst || priceSubType;
     
+    let basePrice = 0;
     if (currentPaymentType === 'with_invoice') {
-      return product.price_invoice || 0;
+      basePrice = product.price_invoice || 0;
+    } else {
+      switch (currentPriceSubType) {
+        case 'super_gros': basePrice = product.price_super_gros || 0; break;
+        case 'gros': basePrice = product.price_gros || 0; break;
+        case 'retail': basePrice = product.price_retail || 0; break;
+        default: basePrice = product.price_gros || 0;
+      }
     }
-    // Without invoice - use sub-type
-    switch (currentPriceSubType) {
-      case 'super_gros': return product.price_super_gros || 0;
-      case 'gros': return product.price_gros || 0;
-      case 'retail': return product.price_retail || 0;
-      default: return product.price_gros || 0;
+    
+    // If pricing is per kg, multiply by weight_per_box to get box price
+    if (product.pricing_unit === 'kg' && product.weight_per_box) {
+      return basePrice * product.weight_per_box;
     }
+    return basePrice;
   };
 
   const handleAddProductWithQuantity = (productId: string, quantity: number) => {
@@ -504,21 +511,27 @@ const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({ open, onOpenChang
               {/* Products */}
               <section className="space-y-3">
                 <Label className="text-base font-semibold">{t('products.title')}</Label>
-                <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-2 gap-2">
                   {products.map((product) => {
                     const inCart = orderItems.find(item => item.productId === product.id);
+                    const price = getProductPrice(product);
                     return (
                       <Button
                         key={product.id}
                         variant={inCart ? 'secondary' : 'outline'}
                         size="sm"
                         onClick={() => handleProductClick(product)}
-                        className="text-xs h-auto py-2.5 justify-start"
+                        className="text-xs h-auto py-2.5 justify-start flex-wrap"
                       >
                         <Plus className="w-3.5 h-3.5 ms-1.5 shrink-0" />
                         <span className="truncate">{product.name}</span>
+                        {price > 0 && (
+                          <Badge variant="outline" className="mr-auto text-[10px] px-1 text-primary">
+                            {price.toLocaleString()} {t('common.currency')}
+                          </Badge>
+                        )}
                         {inCart && (
-                          <Badge variant="default" className="mr-auto text-[10px] px-1.5">
+                          <Badge variant="default" className="text-[10px] px-1.5">
                             {inCart.quantity}
                           </Badge>
                         )}

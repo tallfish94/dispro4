@@ -1262,6 +1262,8 @@ export type Database = {
           price_no_invoice: number | null
           price_retail: number | null
           price_super_gros: number | null
+          pricing_unit: string
+          weight_per_box: number | null
         }
         Insert: {
           created_at?: string
@@ -1275,6 +1277,8 @@ export type Database = {
           price_no_invoice?: number | null
           price_retail?: number | null
           price_super_gros?: number | null
+          pricing_unit?: string
+          weight_per_box?: number | null
         }
         Update: {
           created_at?: string
@@ -1288,6 +1292,8 @@ export type Database = {
           price_no_invoice?: number | null
           price_retail?: number | null
           price_super_gros?: number | null
+          pricing_unit?: string
+          weight_per_box?: number | null
         }
         Relationships: [
           {

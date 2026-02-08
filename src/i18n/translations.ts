@@ -214,6 +214,13 @@ export const translations: Translations = {
   'products.choose': { ar: 'اختر منتج لتسجيل برومو جديد', fr: 'Choisissez un produit pour enregistrer une promo', en: 'Choose a product to record a new promo' },
   'products.loading_failed': { ar: 'فشل تحميل المنتجات', fr: 'Échec du chargement des produits', en: 'Failed to load products' },
   'products.piece_per_box': { ar: 'قطعة/صندوق', fr: 'pièces/boîte', en: 'pcs/box' },
+  'products.pricing_unit': { ar: 'معيار التسعير', fr: 'Unité de tarification', en: 'Pricing Unit' },
+  'products.pricing_unit_box': { ar: 'صندوق', fr: 'Boîte', en: 'Box' },
+  'products.pricing_unit_kg': { ar: 'كيلوغرام', fr: 'Kilogramme', en: 'Kilogram' },
+  'products.pricing_unit_unit': { ar: 'علبة', fr: 'Unité', en: 'Unit' },
+  'products.weight_per_box': { ar: 'وزن الصندوق (كغ)', fr: 'Poids par boîte (kg)', en: 'Weight per Box (kg)' },
+  'products.weight_per_unit': { ar: 'وزن العلبة', fr: 'Poids par unité', en: 'Weight per Unit' },
+  'products.box_price_calculated': { ar: 'سعر الصندوق المحسوب', fr: 'Prix boîte calculé', en: 'Calculated Box Price' },
   
   // ==================== Promos ====================
   'promos.title': { ar: 'العروض الترويجية', fr: 'Promotions', en: 'Promotions' },
