@@ -12,24 +12,22 @@ import {
 import { toast } from 'sonner';
 import { useAssignedOrders, useOrderItems, useUpdateOrderStatus } from '@/hooks/useOrders';
 import { useLogActivity } from '@/hooks/useActivityLogs';
-import { useCreateDebt } from '@/hooks/useCustomerDebts';
 import { useLanguage, Language } from '@/contexts/LanguageContext';
-import { useAuth } from '@/contexts/AuthContext';
 import { OrderStatus, OrderWithDetails } from '@/types/database';
 import { format } from 'date-fns';
 import { ar, fr, enUS } from 'date-fns/locale';
 import LazyCustomerLocationView from '@/components/map/LazyCustomerLocationView';
 import OrderSearchDialog from '@/components/orders/OrderSearchDialog';
-import DeliveryPaymentDialog from '@/components/orders/DeliveryPaymentDialog';
 import ModifyOrderDialog from '@/components/orders/ModifyOrderDialog';
+import DeliverySaleDialog from '@/components/orders/DeliverySaleDialog';
 
 const MyDeliveries: React.FC = () => {
   const { t, language } = useLanguage();
-  const { workerId, activeBranch } = useAuth();
+  
   const [showDetailsDialog, setShowDetailsDialog] = useState(false);
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
   const [showSearchDialog, setShowSearchDialog] = useState(false);
-  const [showPaymentDialog, setShowPaymentDialog] = useState(false);
+  const [showDeliverySaleDialog, setShowDeliverySaleDialog] = useState(false);
   const [pendingDeliveryOrder, setPendingDeliveryOrder] = useState<OrderWithDetails | null>(null);
   const [modifyOrder, setModifyOrder] = useState<OrderWithDetails | null>(null);
   
@@ -37,7 +35,7 @@ const MyDeliveries: React.FC = () => {
   const { data: selectedOrderItems } = useOrderItems(selectedOrderId);
   const updateStatus = useUpdateOrderStatus();
   const logActivity = useLogActivity();
-  const createDebt = useCreateDebt();
+  
   
   const getDateLocale = (lang: Language) => {
     switch (lang) {
@@ -57,59 +55,10 @@ const MyDeliveries: React.FC = () => {
 
   const handleDeliverClick = (order: OrderWithDetails) => {
     setPendingDeliveryOrder(order);
-    setShowPaymentDialog(true);
+    setShowDeliverySaleDialog(true);
   };
 
-  const handlePaymentConfirm = async (data: {
-    paidAmount: number;
-    remainingAmount: number;
-    paymentMethod: string;
-    notes?: string;
-    isFullPayment: boolean;
-  }) => {
-    if (!pendingDeliveryOrder) return;
-    const order = pendingDeliveryOrder;
-
-    try {
-      await updateStatus.mutateAsync({
-        orderId: order.id,
-        status: 'delivered',
-      });
-
-      // If partial payment, create debt record
-      if (!data.isFullPayment && data.remainingAmount > 0) {
-        await createDebt.mutateAsync({
-          customer_id: order.customer_id,
-          order_id: order.id,
-          worker_id: workerId!,
-          branch_id: order.branch_id || activeBranch?.id,
-          total_amount: Number(order.total_amount) || 0,
-          paid_amount: data.paidAmount,
-          notes: data.notes,
-        });
-        toast.success(t('debts.debt_recorded'));
-      } else {
-        toast.success(t('debts.payment_success'));
-      }
-
-      // Log activity
-      await logActivity.mutateAsync({
-        actionType: 'status_change',
-        entityType: 'order',
-        entityId: order.id,
-        details: {
-          الحالة_الجديدة: STATUS_CONFIG.delivered.label,
-          المبلغ_المدفوع: data.paidAmount,
-          الدين: data.remainingAmount,
-        },
-      });
-
-      setShowPaymentDialog(false);
-      setPendingDeliveryOrder(null);
-    } catch (error: any) {
-      toast.error(error.message);
-    }
-  };
+  // DeliverySaleDialog handles all delivery logic now
 
   const handleUpdateStatus = async (orderId: string, status: OrderStatus) => {
     try {
@@ -419,14 +368,17 @@ const MyDeliveries: React.FC = () => {
           </div>
         </DialogContent>
       </Dialog>
-      {/* Delivery Payment Dialog */}
-      <DeliveryPaymentDialog
-        open={showPaymentDialog}
-        onOpenChange={setShowPaymentDialog}
-        orderTotal={Number(pendingDeliveryOrder?.total_amount) || 0}
-        customerName={pendingDeliveryOrder?.customer?.name || ''}
-        onConfirm={handlePaymentConfirm}
-      />
+      {/* Delivery Sale Dialog */}
+      {pendingDeliveryOrder && (
+        <DeliverySaleDialog
+          open={showDeliverySaleDialog}
+          onOpenChange={(open) => {
+            setShowDeliverySaleDialog(open);
+            if (!open) setPendingDeliveryOrder(null);
+          }}
+          order={pendingDeliveryOrder}
+        />
+      )}
       {/* Modify Order Dialog */}
       {modifyOrder && (
         <ModifyOrderWithItems
