@@ -14,6 +14,7 @@ import {
 import BranchSelectionDialog from '@/components/auth/BranchSelectionDialog';
 import OffersNotification from '@/components/offers/OffersNotification';
 import StockAlertsNotification from '@/components/stock/StockAlertsNotification';
+import TasksPopover from '@/components/tasks/TasksPopover';
 import { ALGERIAN_WILAYAS } from '@/data/algerianWilayas';
 import { useNavigation } from '@/hooks/useNavigation';
 import { useNavbarPreferences } from '@/hooks/useNavbarPreferences';
@@ -100,6 +101,9 @@ const MobileLayout: React.FC<MobileLayoutProps> = ({ children }) => {
           </div>
           
           <div className="flex items-center gap-2">
+            {/* Tasks */}
+            <TasksPopover />
+            
             {/* Stock Alerts Notification */}
             <StockAlertsNotification />
             
