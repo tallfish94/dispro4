@@ -897,4 +897,10 @@ export const translations: Translations = {
   'accounting.status_completed': { ar: 'مكتملة', fr: 'Terminée', en: 'Completed' },
   'accounting.status_disputed': { ar: 'متنازع عليها', fr: 'Contestée', en: 'Disputed' },
   'accounting.no_sessions': { ar: 'لا توجد جلسات محاسبة', fr: 'Aucune session comptable', en: 'No Accounting Sessions' },
+
+  // ==================== Navbar Customization ====================
+  'settings.navbar_customization': { ar: 'تخصيص شريط التنقل', fr: 'Personnaliser la barre de navigation', en: 'Customize Navigation Bar' },
+  'settings.navbar_description': { ar: 'اختر التبويبات التي تظهر في شريط التنقل السفلي', fr: 'Choisissez les onglets affichés dans la barre de navigation', en: 'Choose tabs shown in the bottom navigation bar' },
+  'settings.max_tabs_reached': { ar: 'الحد الأقصى 5 تبويبات', fr: 'Maximum 5 onglets', en: 'Maximum 5 tabs' },
+  'settings.reset_default': { ar: 'إعادة الافتراضي', fr: 'Réinitialiser', en: 'Reset Default' },
 };
