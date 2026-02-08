@@ -1837,6 +1837,7 @@ export type Database = {
           priority: Database["public"]["Enums"]["task_priority"]
           status: Database["public"]["Enums"]["task_status"]
           title: string
+          type: Database["public"]["Enums"]["task_type"]
           updated_at: string
         }
         Insert: {
@@ -1851,6 +1852,7 @@ export type Database = {
           priority?: Database["public"]["Enums"]["task_priority"]
           status?: Database["public"]["Enums"]["task_status"]
           title: string
+          type?: Database["public"]["Enums"]["task_type"]
           updated_at?: string
         }
         Update: {
@@ -1865,6 +1867,7 @@ export type Database = {
           priority?: Database["public"]["Enums"]["task_priority"]
           status?: Database["public"]["Enums"]["task_status"]
           title?: string
+          type?: Database["public"]["Enums"]["task_type"]
           updated_at?: string
         }
         Relationships: [
@@ -2261,6 +2264,7 @@ export type Database = {
       app_role: "admin" | "worker" | "supervisor" | "branch_admin"
       task_priority: "low" | "medium" | "high" | "urgent"
       task_status: "todo" | "doing" | "done"
+      task_type: "task" | "request"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -2391,6 +2395,7 @@ export const Constants = {
       app_role: ["admin", "worker", "supervisor", "branch_admin"],
       task_priority: ["low", "medium", "high", "urgent"],
       task_status: ["todo", "doing", "done"],
+      task_type: ["task", "request"],
     },
   },
 } as const
