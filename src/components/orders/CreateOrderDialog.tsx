@@ -694,6 +694,7 @@ const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({ open, onOpenChang
         onOpenChange={setShowQuantityDialog}
         product={selectedProduct}
         onConfirm={handleAddProductWithQuantity}
+        unitPrice={selectedProduct ? getProductPrice(selectedProduct) : 0}
       />
 
       <AddCustomerDialog

@@ -709,6 +709,7 @@ const DirectSaleDialog: React.FC<DirectSaleDialogProps> = ({ open, onOpenChange,
         onOpenChange={setShowQuantityDialog}
         product={selectedProduct}
         onConfirm={handleAddProductWithQuantity}
+        unitPrice={selectedProduct ? getProductPrice(selectedProduct) : 0}
       />
 
       {/* Payment Dialog */}
