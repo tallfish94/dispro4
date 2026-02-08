@@ -219,6 +219,12 @@ const MyDeliveries: React.FC = () => {
                       {STATUS_CONFIG[order.status]?.label}
                     </Badge>
                     
+                    {order.total_amount && Number(order.total_amount) > 0 && (
+                      <Badge variant="outline" className="font-bold text-primary">
+                        {Number(order.total_amount).toLocaleString()} دج
+                      </Badge>
+                    )}
+                    
                     {order.delivery_date && (
                       <div className="flex items-center gap-2 mt-2 text-sm text-muted-foreground">
                         <Calendar className="w-4 h-4" />
@@ -368,10 +374,23 @@ const MyDeliveries: React.FC = () => {
               <p className="font-bold">{t('nav.products')}:</p>
               {selectedOrderItems?.map((item) => (
                 <div key={item.id} className="flex items-center justify-between p-3 bg-muted/50 rounded-lg">
-                  <span className="font-medium">{item.product?.name}</span>
+                  <div className="flex-1 min-w-0">
+                    <span className="font-medium">{item.product?.name}</span>
+                    {(item.unit_price || 0) > 0 && (
+                      <p className="text-xs text-muted-foreground">
+                        {Number(item.unit_price).toLocaleString()} دج × {item.quantity} = {Number(item.total_price || 0).toLocaleString()} دج
+                      </p>
+                    )}
+                  </div>
                   <Badge variant="secondary">{item.quantity} {t('common.box')}</Badge>
                 </div>
               ))}
+              {selectedOrder?.total_amount && Number(selectedOrder.total_amount) > 0 && (
+                <div className="flex items-center justify-between p-3 bg-primary/10 rounded-lg font-bold">
+                  <span>{t('orders.grand_total')}</span>
+                  <span className="text-primary">{Number(selectedOrder.total_amount).toLocaleString()} دج</span>
+                </div>
+              )}
               {(!selectedOrderItems || selectedOrderItems.length === 0) && (
                 <p className="text-center text-muted-foreground py-4">{t('orders.no_products')}</p>
               )}
