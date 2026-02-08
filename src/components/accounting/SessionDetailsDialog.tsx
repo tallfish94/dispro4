@@ -7,6 +7,7 @@ import { useLanguage } from '@/contexts/LanguageContext';
 import { useSessionItems, AccountingSession } from '@/hooks/useAccountingSessions';
 import { format } from 'date-fns';
 import ProductStockSummary from './ProductStockSummary';
+import SalesDetailsSummary from './SalesDetailsSummary';
 
 interface SessionDetailsDialogProps {
   open: boolean;
@@ -114,6 +115,14 @@ const SessionDetailsDialog: React.FC<SessionDetailsDialogProps> = ({ open, onOpe
             ) : (
               <p className="text-center text-muted-foreground py-4">لا توجد بنود</p>
             )}
+            {/* Sales Details */}
+            <div className="border rounded-lg p-3">
+              <SalesDetailsSummary
+                workerId={session.worker_id}
+                periodStart={session.period_start}
+                periodEnd={session.period_end}
+              />
+            </div>
 
             {/* Product Stock Tracking */}
             <div className="border rounded-lg p-3">
