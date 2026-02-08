@@ -300,7 +300,7 @@ const PricingGroupsTab: React.FC = () => {
                 
                 <div className="space-y-2 flex-1 overflow-hidden flex flex-col">
                   <Label>المنتجات ({selectedProducts.length} محدد)</Label>
-                  <ScrollArea className="flex-1 border rounded-md p-2">
+                  <ScrollArea className="h-[40vh] border rounded-md p-2">
                     <div className="space-y-2">
                       {products.map((product) => (
                         <label
@@ -431,7 +431,7 @@ const PricingGroupsTab: React.FC = () => {
               
               <div className="space-y-2 flex-1 overflow-hidden flex flex-col">
                 <Label>المنتجات ({editSelectedProducts.length} محدد)</Label>
-                <ScrollArea className="flex-1 border rounded-md p-2">
+                <ScrollArea className="h-[40vh] border rounded-md p-2">
                   <div className="space-y-2">
                     {products.map((product) => (
                       <label
