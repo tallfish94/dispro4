@@ -2,7 +2,7 @@ import React from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useLanguage } from '@/contexts/LanguageContext';
-import { Loader2, Package } from 'lucide-react';
+import { Loader2, Package, Truck } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 
 interface ProductStockSummaryProps {
@@ -20,15 +20,22 @@ interface ProductMovementRow {
   remaining: number;
 }
 
+interface WorkerStockRow {
+  product_name: string;
+  quantity: number;
+  unit_price: number;
+  total_value: number;
+}
+
 const ProductStockSummary: React.FC<ProductStockSummaryProps> = ({
   workerId, branchId, periodStart, periodEnd,
 }) => {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
 
+  // Movement tracking for the period
   const { data: rows, isLoading } = useQuery({
     queryKey: ['product-stock-summary', workerId, periodStart, periodEnd],
     queryFn: async (): Promise<ProductMovementRow[]> => {
-      // 1. Products loaded to worker in period
       const { data: loadMovements } = await supabase
         .from('stock_movements')
         .select('product_id, quantity, product:products(name)')
@@ -38,7 +45,6 @@ const ProductStockSummary: React.FC<ProductStockSummaryProps> = ({
         .gte('created_at', periodStart)
         .lte('created_at', periodEnd + 'T23:59:59');
 
-      // 2. Products delivered (sold) in period
       const { data: deliveryMovements } = await supabase
         .from('stock_movements')
         .select('product_id, quantity, product:products(name)')
@@ -48,7 +54,6 @@ const ProductStockSummary: React.FC<ProductStockSummaryProps> = ({
         .gte('created_at', periodStart)
         .lte('created_at', periodEnd + 'T23:59:59');
 
-      // 3. Returns in period
       const { data: returnMovements } = await supabase
         .from('stock_movements')
         .select('product_id, quantity, product:products(name)')
@@ -58,7 +63,6 @@ const ProductStockSummary: React.FC<ProductStockSummaryProps> = ({
         .gte('created_at', periodStart)
         .lte('created_at', periodEnd + 'T23:59:59');
 
-      // Aggregate by product
       const productMap: Record<string, ProductMovementRow> = {};
 
       const addToMap = (items: any[] | null, field: 'loaded' | 'sold' | 'returned') => {
@@ -77,7 +81,6 @@ const ProductStockSummary: React.FC<ProductStockSummaryProps> = ({
       addToMap(deliveryMovements, 'sold');
       addToMap(returnMovements, 'returned');
 
-      // Calculate remaining
       return Object.values(productMap).map(row => ({
         ...row,
         remaining: row.loaded - row.sold - row.returned,
@@ -86,7 +89,32 @@ const ProductStockSummary: React.FC<ProductStockSummaryProps> = ({
     enabled: !!workerId && !!periodStart && !!periodEnd,
   });
 
-  if (isLoading) {
+  // Current worker stock (truck inventory)
+  const { data: truckStock, isLoading: truckLoading } = useQuery({
+    queryKey: ['worker-truck-stock', workerId],
+    queryFn: async (): Promise<WorkerStockRow[]> => {
+      const { data } = await supabase
+        .from('worker_stock')
+        .select('quantity, product:products(name, price_gros)')
+        .eq('worker_id', workerId)
+        .gt('quantity', 0);
+
+      if (!data) return [];
+
+      return data.map((item: any) => ({
+        product_name: item.product?.name || '',
+        quantity: item.quantity,
+        unit_price: Number(item.product?.price_gros || 0),
+        total_value: item.quantity * Number(item.product?.price_gros || 0),
+      })).filter((r: WorkerStockRow) => r.quantity > 0);
+    },
+    enabled: !!workerId,
+  });
+
+  const totalTruckValue = truckStock?.reduce((s, r) => s + r.total_value, 0) || 0;
+  const totalTruckQty = truckStock?.reduce((s, r) => s + r.quantity, 0) || 0;
+
+  if (isLoading && truckLoading) {
     return (
       <div className="flex justify-center py-4">
         <Loader2 className="w-5 h-5 animate-spin text-primary" />
@@ -94,54 +122,94 @@ const ProductStockSummary: React.FC<ProductStockSummaryProps> = ({
     );
   }
 
-  if (!rows || rows.length === 0) {
-    return (
-      <p className="text-center text-muted-foreground py-3 text-sm">
-        {t('accounting.no_product_movements')}
-      </p>
-    );
-  }
-
   return (
-    <div className="space-y-2">
-      <div className="flex items-center gap-2 mb-2">
-        <Package className="w-4 h-4 text-primary" />
-        <span className="font-semibold text-sm">{t('accounting.product_tracking')}</span>
-      </div>
+    <div className="space-y-4">
+      {/* Current Truck Stock */}
+      {truckStock && truckStock.length > 0 && (
+        <div className="space-y-2">
+          <div className="flex items-center gap-2 mb-2">
+            <Truck className="w-4 h-4 text-primary" />
+            <span className="font-semibold text-sm">{t('accounting.truck_stock')}</span>
+          </div>
 
-      {/* Header */}
-      <div className="grid grid-cols-5 gap-1 text-xs text-muted-foreground text-center font-medium border-b pb-1">
-        <span className="text-start">{t('stock.product')}</span>
-        <span>{t('accounting.loaded')}</span>
-        <span>{t('accounting.sold')}</span>
-        <span>{t('accounting.returned')}</span>
-        <span>{t('accounting.remaining')}</span>
-      </div>
+          <div className="grid grid-cols-4 gap-1 text-xs text-muted-foreground text-center font-medium border-b pb-1">
+            <span className="text-start">{t('stock.product')}</span>
+            <span>{t('stock.quantity')}</span>
+            <span>{t('accounting.unit_price')}</span>
+            <span>{t('accounting.total_value')}</span>
+          </div>
 
-      {/* Rows */}
-      {rows.map((row) => (
-        <div key={row.product_name} className="grid grid-cols-5 gap-1 text-xs text-center items-center py-1 border-b border-dashed last:border-0">
-          <span className="text-start font-medium truncate">{row.product_name}</span>
-          <span>{row.loaded}</span>
-          <span className="text-green-600 font-bold">{row.sold}</span>
-          <span className="text-orange-600">{row.returned}</span>
-          <Badge
-            variant="secondary"
-            className={`text-xs justify-center ${row.remaining < 0 ? 'bg-destructive/10 text-destructive' : ''}`}
-          >
-            {row.remaining}
-          </Badge>
+          {truckStock.map((row) => (
+            <div key={row.product_name} className="grid grid-cols-4 gap-1 text-xs text-center items-center py-1 border-b border-dashed last:border-0">
+              <span className="text-start font-medium truncate">{row.product_name}</span>
+              <span className="font-bold">{row.quantity}</span>
+              <span>{row.unit_price.toLocaleString()}</span>
+              <span className="font-bold">{row.total_value.toLocaleString()}</span>
+            </div>
+          ))}
+
+          {/* Truck totals */}
+          <div className="grid grid-cols-4 gap-1 text-xs text-center font-bold border-t-2 pt-1 bg-primary/5 rounded p-1.5">
+            <span className="text-start">{t('common.total')}</span>
+            <span>{totalTruckQty}</span>
+            <span>-</span>
+            <span className="text-primary">{totalTruckValue.toLocaleString()} DA</span>
+          </div>
         </div>
-      ))}
+      )}
 
-      {/* Totals */}
-      <div className="grid grid-cols-5 gap-1 text-xs text-center font-bold border-t pt-1 bg-muted/30 rounded p-1">
-        <span className="text-start">{t('common.total')}</span>
-        <span>{rows.reduce((s, r) => s + r.loaded, 0)}</span>
-        <span className="text-green-600">{rows.reduce((s, r) => s + r.sold, 0)}</span>
-        <span className="text-orange-600">{rows.reduce((s, r) => s + r.returned, 0)}</span>
-        <span>{rows.reduce((s, r) => s + r.remaining, 0)}</span>
-      </div>
+      {truckStock && truckStock.length === 0 && (
+        <p className="text-center text-muted-foreground py-2 text-xs">
+          {t('accounting.no_truck_stock')}
+        </p>
+      )}
+
+      {/* Period Movement Tracking */}
+      {rows && rows.length > 0 && (
+        <div className="space-y-2">
+          <div className="flex items-center gap-2 mb-2">
+            <Package className="w-4 h-4 text-primary" />
+            <span className="font-semibold text-sm">{t('accounting.product_tracking')}</span>
+          </div>
+
+          <div className="grid grid-cols-5 gap-1 text-xs text-muted-foreground text-center font-medium border-b pb-1">
+            <span className="text-start">{t('stock.product')}</span>
+            <span>{t('accounting.loaded')}</span>
+            <span>{t('accounting.sold')}</span>
+            <span>{t('accounting.returned')}</span>
+            <span>{t('accounting.remaining')}</span>
+          </div>
+
+          {rows.map((row) => (
+            <div key={row.product_name} className="grid grid-cols-5 gap-1 text-xs text-center items-center py-1 border-b border-dashed last:border-0">
+              <span className="text-start font-medium truncate">{row.product_name}</span>
+              <span>{row.loaded}</span>
+              <span className="font-bold">{row.sold}</span>
+              <span>{row.returned}</span>
+              <Badge
+                variant="secondary"
+                className={`text-xs justify-center ${row.remaining < 0 ? 'bg-destructive/10 text-destructive' : ''}`}
+              >
+                {row.remaining}
+              </Badge>
+            </div>
+          ))}
+
+          <div className="grid grid-cols-5 gap-1 text-xs text-center font-bold border-t pt-1 bg-muted/30 rounded p-1">
+            <span className="text-start">{t('common.total')}</span>
+            <span>{rows.reduce((s, r) => s + r.loaded, 0)}</span>
+            <span>{rows.reduce((s, r) => s + r.sold, 0)}</span>
+            <span>{rows.reduce((s, r) => s + r.returned, 0)}</span>
+            <span>{rows.reduce((s, r) => s + r.remaining, 0)}</span>
+          </div>
+        </div>
+      )}
+
+      {(!rows || rows.length === 0) && !isLoading && (
+        <p className="text-center text-muted-foreground py-3 text-sm">
+          {t('accounting.no_product_movements')}
+        </p>
+      )}
     </div>
   );
 };

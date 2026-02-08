@@ -907,6 +907,10 @@ export const translations: Translations = {
   'accounting.returned': { ar: 'مرتجع', fr: 'Retourné', en: 'Returned' },
   'accounting.remaining': { ar: 'متبقي', fr: 'Restant', en: 'Remaining' },
   'accounting.no_product_movements': { ar: 'لا توجد حركة منتجات في هذه الفترة', fr: 'Aucun mouvement de produits', en: 'No product movements in this period' },
+  'accounting.truck_stock': { ar: 'رصيد الشاحنة', fr: 'Stock camion', en: 'Truck Stock' },
+  'accounting.unit_price': { ar: 'سعر الوحدة', fr: 'Prix unitaire', en: 'Unit Price' },
+  'accounting.total_value': { ar: 'القيمة الإجمالية', fr: 'Valeur totale', en: 'Total Value' },
+  'accounting.no_truck_stock': { ar: 'لا يوجد مخزون في الشاحنة', fr: 'Aucun stock dans le camion', en: 'No truck stock' },
 
   // ==================== Navbar Customization ====================
   'settings.navbar_customization': { ar: 'تخصيص شريط التنقل', fr: 'Personnaliser la barre de navigation', en: 'Customize Navigation Bar' },
