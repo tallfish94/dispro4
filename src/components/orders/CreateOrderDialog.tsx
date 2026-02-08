@@ -145,10 +145,10 @@ const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({ open, onOpenChang
       basePrice = product.price_invoice || 0;
     } else {
       switch (currentPriceSubType) {
-        case 'super_gros': basePrice = product.price_super_gros || 0; break;
-        case 'gros': basePrice = product.price_gros || 0; break;
-        case 'retail': basePrice = product.price_retail || 0; break;
-        default: basePrice = product.price_gros || 0;
+        case 'super_gros': basePrice = product.price_super_gros || product.price_no_invoice || 0; break;
+        case 'gros': basePrice = product.price_gros || product.price_no_invoice || 0; break;
+        case 'retail': basePrice = product.price_retail || product.price_no_invoice || 0; break;
+        default: basePrice = product.price_gros || product.price_no_invoice || 0;
       }
     }
     
