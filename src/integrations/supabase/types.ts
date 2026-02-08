@@ -14,6 +14,125 @@ export type Database = {
   }
   public: {
     Tables: {
+      accounting_session_items: {
+        Row: {
+          actual_amount: number
+          created_at: string
+          difference: number | null
+          expected_amount: number
+          id: string
+          item_type: string
+          notes: string | null
+          session_id: string
+        }
+        Insert: {
+          actual_amount?: number
+          created_at?: string
+          difference?: number | null
+          expected_amount?: number
+          id?: string
+          item_type: string
+          notes?: string | null
+          session_id: string
+        }
+        Update: {
+          actual_amount?: number
+          created_at?: string
+          difference?: number | null
+          expected_amount?: number
+          id?: string
+          item_type?: string
+          notes?: string | null
+          session_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "accounting_session_items_session_id_fkey"
+            columns: ["session_id"]
+            isOneToOne: false
+            referencedRelation: "accounting_sessions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      accounting_sessions: {
+        Row: {
+          branch_id: string | null
+          completed_at: string | null
+          created_at: string
+          id: string
+          manager_id: string
+          notes: string | null
+          period_end: string
+          period_start: string
+          session_date: string
+          status: string
+          worker_id: string
+        }
+        Insert: {
+          branch_id?: string | null
+          completed_at?: string | null
+          created_at?: string
+          id?: string
+          manager_id: string
+          notes?: string | null
+          period_end: string
+          period_start: string
+          session_date?: string
+          status?: string
+          worker_id: string
+        }
+        Update: {
+          branch_id?: string | null
+          completed_at?: string | null
+          created_at?: string
+          id?: string
+          manager_id?: string
+          notes?: string | null
+          period_end?: string
+          period_start?: string
+          session_date?: string
+          status?: string
+          worker_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "accounting_sessions_branch_id_fkey"
+            columns: ["branch_id"]
+            isOneToOne: false
+            referencedRelation: "branches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "accounting_sessions_manager_id_fkey"
+            columns: ["manager_id"]
+            isOneToOne: false
+            referencedRelation: "workers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "accounting_sessions_manager_id_fkey"
+            columns: ["manager_id"]
+            isOneToOne: false
+            referencedRelation: "workers_safe"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "accounting_sessions_worker_id_fkey"
+            columns: ["worker_id"]
+            isOneToOne: false
+            referencedRelation: "workers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "accounting_sessions_worker_id_fkey"
+            columns: ["worker_id"]
+            isOneToOne: false
+            referencedRelation: "workers_safe"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       activity_logs: {
         Row: {
           action_type: string
