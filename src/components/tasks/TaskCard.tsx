@@ -65,6 +65,16 @@ const TaskCard: React.FC<{
           >
             {t(`${translationPrefix}.move_to_${nextStatus[task.status]}`)}
           </Button>
+          {task.status === 'todo' && (
+            <Button
+              size="sm"
+              variant="ghost"
+              className="h-6 px-2 text-xs text-green-600 hover:text-green-700"
+              onClick={() => onStatusChange(task.id, 'done')}
+            >
+              {t(`${translationPrefix}.move_to_done`)}
+            </Button>
+          )}
           <Button
             size="sm"
             variant="ghost"
