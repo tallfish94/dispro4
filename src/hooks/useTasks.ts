@@ -37,7 +37,7 @@ export interface CreateTaskInput {
   type?: TaskType;
 }
 
-const fetchTasksWithWorkers = async (activeBranchId: string | undefined, taskType: TaskType) => {
+const fetchTasksWithWorkers = async (activeBranchId: string | undefined, taskType: TaskType, userId: string | undefined, userRole: string | null) => {
   let query = supabase
     .from('tasks')
     .select('*')
@@ -46,6 +46,11 @@ const fetchTasksWithWorkers = async (activeBranchId: string | undefined, taskTyp
 
   if (activeBranchId) {
     query = query.or(`branch_id.eq.${activeBranchId},branch_id.is.null`);
+  }
+
+  // Admins/branch_admins see all tasks; others see only their own or general
+  if (userId && userRole !== 'admin' && userRole !== 'branch_admin') {
+    query = query.or(`assigned_to.eq.${userId},created_by.eq.${userId},assigned_to.is.null`);
   }
 
   const { data, error } = await query;
@@ -76,13 +81,13 @@ const fetchTasksWithWorkers = async (activeBranchId: string | undefined, taskTyp
 };
 
 export const useTasks = (taskType: TaskType = 'task') => {
-  const { user, activeBranch } = useAuth();
+  const { user, activeBranch, role } = useAuth();
   const { t } = useLanguage();
   const queryClient = useQueryClient();
 
   const { data: tasks = [], isLoading } = useQuery({
-    queryKey: ['tasks', taskType, user?.id, activeBranch?.id],
-    queryFn: () => fetchTasksWithWorkers(activeBranch?.id, taskType),
+    queryKey: ['tasks', taskType, user?.id, activeBranch?.id, role],
+    queryFn: () => fetchTasksWithWorkers(activeBranch?.id, taskType, user?.id, role),
     enabled: !!user?.id,
   });
 
