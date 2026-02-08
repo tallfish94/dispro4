@@ -50,6 +50,16 @@ const PricingGroupsTab: React.FC = () => {
 
   useEffect(() => {
     fetchData();
+
+    // Realtime for products, pricing_groups, product_pricing_groups
+    const channel = supabase
+      .channel('pricing-groups-realtime')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'products' }, () => fetchData())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'pricing_groups' }, () => fetchData())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'product_pricing_groups' }, () => fetchData())
+      .subscribe();
+
+    return () => { supabase.removeChannel(channel); };
   }, []);
 
   const fetchData = async () => {

@@ -61,6 +61,16 @@ const Products: React.FC = () => {
 
   useEffect(() => {
     fetchProducts();
+
+    // Realtime subscription for products
+    const channel = supabase
+      .channel('products-realtime')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'products' }, () => {
+        fetchProducts();
+      })
+      .subscribe();
+
+    return () => { supabase.removeChannel(channel); };
   }, []);
 
   const fetchProducts = async () => {
