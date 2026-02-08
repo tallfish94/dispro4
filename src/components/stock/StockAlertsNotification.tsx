@@ -35,8 +35,8 @@ const StockAlertsNotification: React.FC = () => {
   return (
     <Popover open={isOpen} onOpenChange={setIsOpen}>
       <PopoverTrigger asChild>
-        <Button variant="ghost" size="icon" className="relative">
-          <AlertTriangle className={`w-5 h-5 ${alerts.length > 0 ? 'text-destructive' : 'text-muted-foreground'}`} />
+        <Button variant="ghost" size="icon" className="relative w-8 h-8">
+          <AlertTriangle className={`w-4 h-4 ${alerts.length > 0 ? 'text-destructive' : 'text-muted-foreground'}`} />
           {alerts.length > 0 && (
             <Badge
               className="absolute -top-1 -end-1 h-5 min-w-5 flex items-center justify-center p-0 text-xs bg-destructive text-destructive-foreground border-0"
