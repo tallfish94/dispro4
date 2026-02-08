@@ -7,7 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { 
   ShoppingCart, Loader2, Package, User, Calendar, 
-  CheckCircle, Clock, Truck, XCircle, UserCheck, Phone, MapPin, ChevronDown, ChevronUp, Navigation, Search
+  CheckCircle, Clock, Truck, XCircle, UserCheck, Phone, MapPin, ChevronDown, ChevronUp, Navigation, Search, Edit2
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAssignedOrders, useOrderItems, useUpdateOrderStatus } from '@/hooks/useOrders';
@@ -21,6 +21,7 @@ import { ar, fr, enUS } from 'date-fns/locale';
 import LazyCustomerLocationView from '@/components/map/LazyCustomerLocationView';
 import OrderSearchDialog from '@/components/orders/OrderSearchDialog';
 import DeliveryPaymentDialog from '@/components/orders/DeliveryPaymentDialog';
+import ModifyOrderDialog from '@/components/orders/ModifyOrderDialog';
 
 const MyDeliveries: React.FC = () => {
   const { t, language } = useLanguage();
@@ -30,6 +31,7 @@ const MyDeliveries: React.FC = () => {
   const [showSearchDialog, setShowSearchDialog] = useState(false);
   const [showPaymentDialog, setShowPaymentDialog] = useState(false);
   const [pendingDeliveryOrder, setPendingDeliveryOrder] = useState<OrderWithDetails | null>(null);
+  const [modifyOrder, setModifyOrder] = useState<OrderWithDetails | null>(null);
   
   const { data: orders, isLoading } = useAssignedOrders();
   const { data: selectedOrderItems } = useOrderItems(selectedOrderId);
@@ -248,17 +250,33 @@ const MyDeliveries: React.FC = () => {
                     </Button>
                     
                     {order.status === 'assigned' && (
-                      <Button
-                        size="sm"
-                        onClick={() => handleUpdateStatus(order.id, 'in_progress')}
-                        disabled={updateStatus.isPending}
-                      >
-                        <Truck className="w-4 h-4" />
-                      </Button>
+                      <>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => setModifyOrder(order)}
+                        >
+                          <Edit2 className="w-4 h-4" />
+                        </Button>
+                        <Button
+                          size="sm"
+                          onClick={() => handleUpdateStatus(order.id, 'in_progress')}
+                          disabled={updateStatus.isPending}
+                        >
+                          <Truck className="w-4 h-4" />
+                        </Button>
+                      </>
                     )}
                     
                     {order.status === 'in_progress' && (
                       <>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => setModifyOrder(order)}
+                        >
+                          <Edit2 className="w-4 h-4" />
+                        </Button>
                         <Button
                           size="sm"
                           className="bg-green-600 hover:bg-green-700"
@@ -390,7 +408,27 @@ const MyDeliveries: React.FC = () => {
         customerName={pendingDeliveryOrder?.customer?.name || ''}
         onConfirm={handlePaymentConfirm}
       />
+      {/* Modify Order Dialog */}
+      {modifyOrder && (
+        <ModifyOrderWithItems
+          order={modifyOrder}
+          onClose={() => setModifyOrder(null)}
+        />
+      )}
     </div>
+  );
+};
+
+// Wrapper to fetch order items for ModifyOrderDialog
+const ModifyOrderWithItems: React.FC<{ order: OrderWithDetails; onClose: () => void }> = ({ order, onClose }) => {
+  const { data: items } = useOrderItems(order.id);
+  return (
+    <ModifyOrderDialog
+      open={true}
+      onOpenChange={(open) => !open && onClose()}
+      order={order}
+      orderItems={items || []}
+    />
   );
 };
 

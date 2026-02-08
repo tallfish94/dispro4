@@ -291,6 +291,10 @@ export const translations: Translations = {
   'orders.add_to_order': { ar: 'إضافة للطلبية', fr: 'Ajouter à la commande', en: 'Add to Order' },
   'orders.customer_gets': { ar: 'سيحصل العميل على', fr: 'Le client reçoit', en: 'Customer gets' },
   'orders.pays_for': { ar: 'يدفع ثمن', fr: 'Paie pour', en: 'Pays for' },
+  'orders.modify_order': { ar: 'تعديل الطلبية', fr: 'Modifier la commande', en: 'Modify Order' },
+  'orders.order_modified': { ar: 'تم تعديل الطلبية بنجاح', fr: 'Commande modifiée', en: 'Order modified successfully' },
+  'orders.save_changes': { ar: 'حفظ التعديلات', fr: 'Enregistrer les modifications', en: 'Save Changes' },
+  'orders.product_already_added': { ar: 'المنتج موجود بالفعل', fr: 'Produit déjà ajouté', en: 'Product already added' },
   
   // ==================== Settings ====================
   'settings.title': { ar: 'الإعدادات', fr: 'Paramètres', en: 'Settings' },
@@ -897,6 +901,12 @@ export const translations: Translations = {
   'accounting.status_completed': { ar: 'مكتملة', fr: 'Terminée', en: 'Completed' },
   'accounting.status_disputed': { ar: 'متنازع عليها', fr: 'Contestée', en: 'Disputed' },
   'accounting.no_sessions': { ar: 'لا توجد جلسات محاسبة', fr: 'Aucune session comptable', en: 'No Accounting Sessions' },
+  'accounting.product_tracking': { ar: 'تتبع المنتجات', fr: 'Suivi des produits', en: 'Product Tracking' },
+  'accounting.loaded': { ar: 'مشحون', fr: 'Chargé', en: 'Loaded' },
+  'accounting.sold': { ar: 'مباع', fr: 'Vendu', en: 'Sold' },
+  'accounting.returned': { ar: 'مرتجع', fr: 'Retourné', en: 'Returned' },
+  'accounting.remaining': { ar: 'متبقي', fr: 'Restant', en: 'Remaining' },
+  'accounting.no_product_movements': { ar: 'لا توجد حركة منتجات في هذه الفترة', fr: 'Aucun mouvement de produits', en: 'No product movements in this period' },
 
   // ==================== Navbar Customization ====================
   'settings.navbar_customization': { ar: 'تخصيص شريط التنقل', fr: 'Personnaliser la barre de navigation', en: 'Customize Navigation Bar' },
