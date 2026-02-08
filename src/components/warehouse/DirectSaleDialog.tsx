@@ -165,10 +165,10 @@ const DirectSaleDialog: React.FC<DirectSaleDialogProps> = ({ open, onOpenChange,
       basePrice = effective.price_invoice || 0;
     } else {
       switch (priceSubType) {
-        case 'super_gros': basePrice = effective.price_super_gros || 0; break;
-        case 'gros': basePrice = effective.price_gros || 0; break;
-        case 'retail': basePrice = effective.price_retail || 0; break;
-        default: basePrice = effective.price_gros || 0;
+        case 'super_gros': basePrice = effective.price_super_gros || effective.price_no_invoice || 0; break;
+        case 'gros': basePrice = effective.price_gros || effective.price_no_invoice || 0; break;
+        case 'retail': basePrice = effective.price_retail || effective.price_no_invoice || 0; break;
+        default: basePrice = effective.price_gros || effective.price_no_invoice || 0;
       }
     }
     // If pricing is per kg, multiply by weight_per_box to get box price
