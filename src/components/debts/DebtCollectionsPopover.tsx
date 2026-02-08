@@ -51,10 +51,10 @@ const DebtCollectionsPopover: React.FC = () => {
       <Popover>
         <PopoverTrigger asChild>
           <button
-            className="relative flex items-center justify-center w-8 h-8 rounded-lg bg-primary/10 hover:bg-primary/20 transition-colors"
+            className="relative flex items-center justify-center w-8 h-8 rounded-lg bg-orange-500/10 hover:bg-orange-500/20 transition-colors"
             title="استحقاق الديون"
           >
-            <Landmark className="w-4 h-4 text-primary" />
+            <Landmark className="w-4 h-4 text-orange-500" />
             {totalCount > 0 && (
               <span className="absolute -top-1 -right-1 bg-destructive text-destructive-foreground text-[10px] font-bold rounded-full min-w-[18px] h-[18px] flex items-center justify-center px-1">
                 {totalCount}
