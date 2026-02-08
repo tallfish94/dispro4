@@ -911,6 +911,11 @@ export const translations: Translations = {
   'accounting.unit_price': { ar: 'سعر الوحدة', fr: 'Prix unitaire', en: 'Unit Price' },
   'accounting.total_value': { ar: 'القيمة الإجمالية', fr: 'Valeur totale', en: 'Total Value' },
   'accounting.no_truck_stock': { ar: 'لا يوجد مخزون في الشاحنة', fr: 'Aucun stock dans le camion', en: 'No truck stock' },
+  'accounting.sales_details': { ar: 'تفاصيل المبيعات', fr: 'Détails des ventes', en: 'Sales Details' },
+  'accounting.orders_count': { ar: 'طلبية', fr: 'commande(s)', en: 'order(s)' },
+  'accounting.no_sales_details': { ar: 'لا توجد مبيعات في هذه الفترة', fr: 'Aucune vente dans cette période', en: 'No sales in this period' },
+  'accounting.pieces': { ar: 'قطعة', fr: 'pièce(s)', en: 'piece(s)' },
+  'accounting.no_items': { ar: 'لا توجد منتجات', fr: 'Aucun produit', en: 'No items' },
 
   // ==================== Navbar Customization ====================
   'settings.navbar_customization': { ar: 'تخصيص شريط التنقل', fr: 'Personnaliser la barre de navigation', en: 'Customize Navigation Bar' },
