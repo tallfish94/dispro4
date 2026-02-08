@@ -271,6 +271,7 @@ const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({ open, onOpenChang
         deliveryDate: deliveryDate || undefined,
         paymentType,
         invoicePaymentMethod: paymentType === 'with_invoice' ? invoicePaymentMethod : undefined,
+        totalAmount: orderTotals.totalAmount > 0 ? orderTotals.totalAmount : undefined,
       });
       
       toast.success(t('orders.created_success'));

@@ -122,7 +122,8 @@ export const useCreateOrder = () => {
       deliveryDate,
       paymentType = 'with_invoice',
       invoicePaymentMethod,
-      assignedWorkerId
+      assignedWorkerId,
+      totalAmount
     }: { 
       customerId: string; 
       items: { productId: string; quantity: number }[];
@@ -131,6 +132,7 @@ export const useCreateOrder = () => {
       paymentType?: 'with_invoice' | 'without_invoice';
       invoicePaymentMethod?: 'receipt' | 'check' | 'cash' | 'transfer' | null;
       assignedWorkerId?: string;
+      totalAmount?: number;
     }) => {
       // Create order
       const { data: order, error: orderError } = await supabase
@@ -145,6 +147,7 @@ export const useCreateOrder = () => {
           invoice_payment_method: invoicePaymentMethod || null,
           status: assignedWorkerId ? 'assigned' : 'pending',
           assigned_worker_id: assignedWorkerId || null,
+          total_amount: totalAmount || null,
         })
         .select()
         .single();
