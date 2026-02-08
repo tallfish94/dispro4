@@ -16,6 +16,7 @@ import OffersNotification from '@/components/offers/OffersNotification';
 import StockAlertsNotification from '@/components/stock/StockAlertsNotification';
 import TasksPopover from '@/components/tasks/TasksPopover';
 import RequestsPopover from '@/components/tasks/RequestsPopover';
+import DebtCollectionsPopover from '@/components/debts/DebtCollectionsPopover';
 import { ALGERIAN_WILAYAS } from '@/data/algerianWilayas';
 import { useNavigation } from '@/hooks/useNavigation';
 import { useNavbarPreferences } from '@/hooks/useNavbarPreferences';
@@ -104,6 +105,7 @@ const MobileLayout: React.FC<MobileLayoutProps> = ({ children }) => {
           <div className="flex items-center gap-1 shrink-0">
             <RequestsPopover />
             <TasksPopover />
+            <DebtCollectionsPopover />
             <StockAlertsNotification />
             <OffersNotification />
             

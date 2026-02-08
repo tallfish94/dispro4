@@ -1,0 +1,187 @@
+import React, { useState } from 'react';
+import { Landmark, Check, X, Clock } from 'lucide-react';
+import { useLanguage } from '@/contexts/LanguageContext';
+import { useAuth } from '@/contexts/AuthContext';
+import { useDueDebts, usePendingCollections, useApproveCollection, DueDebt } from '@/hooks/useDebtCollections';
+import {
+  Popover, PopoverContent, PopoverTrigger,
+} from '@/components/ui/popover';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { ScrollArea } from '@/components/ui/scroll-area';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { format } from 'date-fns';
+import { toast } from 'sonner';
+import DebtCollectionDialog from './DebtCollectionDialog';
+
+const DebtCollectionsPopover: React.FC = () => {
+  const { t } = useLanguage();
+  const { role } = useAuth();
+  const { data: dueDebts = [] } = useDueDebts();
+  const { data: pendingCollections = [] } = usePendingCollections();
+  const approveCollection = useApproveCollection();
+
+  const [selectedDebt, setSelectedDebt] = useState<DueDebt | null>(null);
+
+  const isAdmin = role === 'admin' || role === 'branch_admin';
+  const totalCount = dueDebts.length + (isAdmin ? pendingCollections.length : 0);
+
+  const handleApprove = async (collectionId: string) => {
+    try {
+      await approveCollection.mutateAsync({ collectionId, approved: true });
+      toast.success('تمت الموافقة');
+    } catch (e: any) {
+      toast.error(e.message);
+    }
+  };
+
+  const handleReject = async (collectionId: string) => {
+    try {
+      await approveCollection.mutateAsync({ collectionId, approved: false, rejectionReason: 'مرفوض' });
+      toast.success('تم الرفض');
+    } catch (e: any) {
+      toast.error(e.message);
+    }
+  };
+
+  if (totalCount === 0 && !isAdmin) return null;
+
+  return (
+    <>
+      <Popover>
+        <PopoverTrigger asChild>
+          <button
+            className="relative flex items-center justify-center w-8 h-8 rounded-lg bg-primary/10 hover:bg-primary/20 transition-colors"
+            title="استحقاق الديون"
+          >
+            <Landmark className="w-4 h-4 text-primary" />
+            {totalCount > 0 && (
+              <span className="absolute -top-1 -right-1 bg-destructive text-destructive-foreground text-[10px] font-bold rounded-full min-w-[18px] h-[18px] flex items-center justify-center px-1">
+                {totalCount}
+              </span>
+            )}
+          </button>
+        </PopoverTrigger>
+        <PopoverContent align="end" className="w-80 p-0 max-h-[70vh] flex flex-col">
+          {isAdmin ? (
+            <Tabs defaultValue="due" className="flex flex-col h-full">
+              <TabsList className="w-full rounded-none border-b">
+                <TabsTrigger value="due" className="flex-1 gap-1">
+                  ديون مستحقة
+                  {dueDebts.length > 0 && <Badge variant="destructive" className="text-[10px] px-1">{dueDebts.length}</Badge>}
+                </TabsTrigger>
+                <TabsTrigger value="pending" className="flex-1 gap-1">
+                  في الانتظار
+                  {pendingCollections.length > 0 && <Badge variant="secondary" className="text-[10px] px-1">{pendingCollections.length}</Badge>}
+                </TabsTrigger>
+              </TabsList>
+              <TabsContent value="due" className="m-0 flex-1">
+                <DueDebtsList debts={dueDebts} onSelect={setSelectedDebt} />
+              </TabsContent>
+              <TabsContent value="pending" className="m-0 flex-1">
+                <PendingCollectionsList
+                  collections={pendingCollections}
+                  onApprove={handleApprove}
+                  onReject={handleReject}
+                  isLoading={approveCollection.isPending}
+                />
+              </TabsContent>
+            </Tabs>
+          ) : (
+            <>
+              <div className="p-3 border-b font-bold text-sm">ديون مستحقة</div>
+              <DueDebtsList debts={dueDebts} onSelect={setSelectedDebt} />
+            </>
+          )}
+        </PopoverContent>
+      </Popover>
+
+      {selectedDebt && (
+        <DebtCollectionDialog
+          open={!!selectedDebt}
+          onOpenChange={(open) => !open && setSelectedDebt(null)}
+          debt={selectedDebt}
+        />
+      )}
+    </>
+  );
+};
+
+const DueDebtsList: React.FC<{ debts: DueDebt[]; onSelect: (d: DueDebt) => void }> = ({ debts, onSelect }) => {
+  if (debts.length === 0) {
+    return <div className="p-6 text-center text-sm text-muted-foreground">لا توجد ديون مستحقة اليوم</div>;
+  }
+
+  return (
+    <ScrollArea className="max-h-[50vh]">
+      <div className="divide-y">
+        {debts.map(debt => (
+          <button
+            key={debt.id}
+            className="w-full p-3 text-right hover:bg-muted/50 transition-colors"
+            onClick={() => onSelect(debt)}
+          >
+            <div className="flex items-center justify-between">
+              <span className="font-bold text-sm">{debt.customer?.name || '—'}</span>
+              <span className="text-destructive font-bold">{Number(debt.remaining_amount).toLocaleString()} DA</span>
+            </div>
+            <div className="flex items-center gap-2 mt-1 text-xs text-muted-foreground">
+              <Clock className="w-3 h-3" />
+              <span>{debt.due_date ? format(new Date(debt.due_date), 'dd/MM/yyyy') : '—'}</span>
+              {debt.customer?.phone && <span>• {debt.customer.phone}</span>}
+            </div>
+          </button>
+        ))}
+      </div>
+    </ScrollArea>
+  );
+};
+
+const PendingCollectionsList: React.FC<{
+  collections: any[];
+  onApprove: (id: string) => void;
+  onReject: (id: string) => void;
+  isLoading: boolean;
+}> = ({ collections, onApprove, onReject, isLoading }) => {
+  if (collections.length === 0) {
+    return <div className="p-6 text-center text-sm text-muted-foreground">لا توجد تحصيلات في الانتظار</div>;
+  }
+
+  const actionLabels: Record<string, string> = {
+    no_payment: 'بدون دفع',
+    partial_payment: 'دفع جزئي',
+    full_payment: 'دفع كامل',
+  };
+
+  return (
+    <ScrollArea className="max-h-[50vh]">
+      <div className="divide-y">
+        {collections.map(c => (
+          <div key={c.id} className="p-3 space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="font-bold text-sm">{c.debt?.customer?.name || '—'}</span>
+              <Badge variant="outline" className="text-xs">{actionLabels[c.action] || c.action}</Badge>
+            </div>
+            <div className="text-xs text-muted-foreground">
+              بواسطة: {c.worker?.full_name || '—'}
+              {c.amount_collected > 0 && <span className="text-primary font-bold mr-2"> • {Number(c.amount_collected).toLocaleString()} DA</span>}
+            </div>
+            {c.next_due_date && (
+              <p className="text-xs text-muted-foreground">الاستحقاق التالي: {format(new Date(c.next_due_date), 'dd/MM/yyyy')}</p>
+            )}
+            <div className="flex gap-2">
+              <Button size="sm" className="flex-1 gap-1" onClick={() => onApprove(c.id)} disabled={isLoading}>
+                <Check className="w-3 h-3" /> موافقة
+              </Button>
+              <Button size="sm" variant="destructive" className="flex-1 gap-1" onClick={() => onReject(c.id)} disabled={isLoading}>
+                <X className="w-3 h-3" /> رفض
+              </Button>
+            </div>
+          </div>
+        ))}
+      </div>
+    </ScrollArea>
+  );
+};
+
+export default DebtCollectionsPopover;
