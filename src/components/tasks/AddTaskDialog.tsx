@@ -4,6 +4,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useTasks, TaskPriority, TaskType } from '@/hooks/useTasks';
 import { supabase } from '@/integrations/supabase/client';
 import { useQuery } from '@tanstack/react-query';
+import { Badge } from '@/components/ui/badge';
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle,
 } from '@/components/ui/dialog';
@@ -25,6 +26,13 @@ const ROLE_LEVELS: Record<string, number> = {
   branch_admin: 3,
   supervisor: 2,
   worker: 1,
+};
+
+const ROLE_LABELS: Record<string, string> = {
+  admin: 'مدير النظام',
+  branch_admin: 'مدير فرع',
+  supervisor: 'مشرف',
+  worker: 'عامل',
 };
 
 const AddTaskDialog: React.FC<AddTaskDialogProps> = ({ open, onOpenChange, taskType }) => {
@@ -49,16 +57,9 @@ const AddTaskDialog: React.FC<AddTaskDialogProps> = ({ open, onOpenChange, taskT
   const { data: workers = [] } = useQuery({
     queryKey: ['workers-for-tasks', activeBranch?.id, taskType],
     queryFn: async () => {
-      let query = supabase.from('workers').select('id, full_name, role').eq('is_active', true);
-      if (activeBranch?.id) query = query.eq('branch_id', activeBranch.id);
-      const { data } = await query;
+      const { data } = await supabase.from('workers').select('id, full_name, role').eq('is_active', true);
       if (!data) return [];
-
-      if (taskType === 'request') {
-        // Upward: show only higher-rank workers
-        return data.filter(w => (ROLE_LEVELS[w.role] || 1) > currentLevel && w.id !== user?.id);
-      }
-      // Tasks: show workers that can be assigned to (downward or same level)
+      // Show all workers except self
       return data.filter(w => w.id !== user?.id);
     },
     enabled: open,
@@ -176,7 +177,9 @@ const AddTaskDialog: React.FC<AddTaskDialogProps> = ({ open, onOpenChange, taskT
                     <SelectContent>
                       <SelectItem value="self">{t('tasks.self_initiative')}</SelectItem>
                       {commanders.map(w => (
-                        <SelectItem key={w.id} value={w.id}>{w.full_name}</SelectItem>
+                        <SelectItem key={w.id} value={w.id}>
+                          {w.full_name} <span className="text-muted-foreground text-xs">({ROLE_LABELS[w.role] || w.role})</span>
+                        </SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
@@ -190,7 +193,9 @@ const AddTaskDialog: React.FC<AddTaskDialogProps> = ({ open, onOpenChange, taskT
                     <SelectContent>
                       <SelectItem value="general">{t('tasks.general_task')}</SelectItem>
                       {workers.map(w => (
-                        <SelectItem key={w.id} value={w.id}>{w.full_name}</SelectItem>
+                        <SelectItem key={w.id} value={w.id}>
+                          {w.full_name} <span className="text-muted-foreground text-xs">({ROLE_LABELS[w.role] || w.role})</span>
+                        </SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
@@ -207,7 +212,9 @@ const AddTaskDialog: React.FC<AddTaskDialogProps> = ({ open, onOpenChange, taskT
                 <SelectTrigger><SelectValue placeholder={t('requests.select_person')} /></SelectTrigger>
                 <SelectContent>
                   {workers.map(w => (
-                    <SelectItem key={w.id} value={w.id}>{w.full_name}</SelectItem>
+                    <SelectItem key={w.id} value={w.id}>
+                      {w.full_name} <span className="text-muted-foreground text-xs">({ROLE_LABELS[w.role] || w.role})</span>
+                    </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
