@@ -19,6 +19,7 @@ const pathColors: Record<string, { bg: string; icon: string; border: string }> =
   '/expenses': { bg: 'bg-yellow-50', icon: 'text-yellow-600', border: 'border-yellow-200' },
   '/expenses-management': { bg: 'bg-red-50', icon: 'text-red-600', border: 'border-red-200' },
   '/customer-debts': { bg: 'bg-rose-50', icon: 'text-rose-700', border: 'border-rose-200' },
+  '/accounting': { bg: 'bg-amber-50', icon: 'text-amber-700', border: 'border-amber-200' },
   '/activity-logs': { bg: 'bg-violet-50', icon: 'text-violet-600', border: 'border-violet-200' },
   '/nearby-stores': { bg: 'bg-sky-50', icon: 'text-sky-600', border: 'border-sky-200' },
   '/branches': { bg: 'bg-purple-50', icon: 'text-purple-600', border: 'border-purple-200' },
