@@ -1,0 +1,156 @@
+import React, { useState, useMemo } from 'react';
+import { Card, CardContent } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Badge } from '@/components/ui/badge';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Loader2, Banknote, Search, Users, AlertCircle } from 'lucide-react';
+import { useLanguage } from '@/contexts/LanguageContext';
+import { useCustomerDebts } from '@/hooks/useCustomerDebts';
+import { CustomerDebtWithDetails } from '@/types/accounting';
+import DebtDetailsDialog from '@/components/debts/DebtDetailsDialog';
+
+const CustomerDebts: React.FC = () => {
+  const { t } = useLanguage();
+  const [statusFilter, setStatusFilter] = useState('active');
+  const [search, setSearch] = useState('');
+  const [selectedCustomer, setSelectedCustomer] = useState<{ id: string; name: string; debts: CustomerDebtWithDetails[] } | null>(null);
+
+  const { data: debts, isLoading } = useCustomerDebts({ status: statusFilter });
+
+  // Group debts by customer
+  const customerGroups = useMemo(() => {
+    if (!debts) return [];
+    const groups: Record<string, { id: string; name: string; phone: string | null; wilaya: string | null; debts: CustomerDebtWithDetails[]; totalRemaining: number }> = {};
+
+    debts.forEach(debt => {
+      const cId = debt.customer_id;
+      if (!groups[cId]) {
+        groups[cId] = {
+          id: cId,
+          name: debt.customer?.name || '—',
+          phone: debt.customer?.phone || null,
+          wilaya: debt.customer?.wilaya || null,
+          debts: [],
+          totalRemaining: 0,
+        };
+      }
+      groups[cId].debts.push(debt);
+      groups[cId].totalRemaining += Number(debt.remaining_amount);
+    });
+
+    return Object.values(groups)
+      .filter(g => {
+        if (!search) return true;
+        const s = search.toLowerCase();
+        return g.name.toLowerCase().includes(s) || (g.phone && g.phone.includes(s));
+      })
+      .sort((a, b) => b.totalRemaining - a.totalRemaining);
+  }, [debts, search]);
+
+  const totalActiveDebts = customerGroups.reduce((sum, g) => sum + g.totalRemaining, 0);
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center py-20">
+        <Loader2 className="w-8 h-8 animate-spin text-primary" />
+      </div>
+    );
+  }
+
+  return (
+    <div className="p-4 space-y-4">
+      <h2 className="text-xl font-bold flex items-center gap-2">
+        <Banknote className="w-5 h-5 text-primary" />
+        {t('debts.title')}
+      </h2>
+
+      {/* Summary Card */}
+      <Card className="bg-destructive/10 border-destructive/30">
+        <CardContent className="p-4 flex items-center justify-between">
+          <div>
+            <p className="text-sm text-muted-foreground">{t('debts.total_debts')}</p>
+            <p className="text-2xl font-bold text-destructive">{totalActiveDebts.toLocaleString()} DA</p>
+          </div>
+          <div className="flex items-center gap-2">
+            <Users className="w-5 h-5 text-muted-foreground" />
+            <span className="text-lg font-bold">{customerGroups.length}</span>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Filters */}
+      <div className="flex gap-2">
+        <div className="relative flex-1">
+          <Search className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+          <Input
+            value={search}
+            onChange={e => setSearch(e.target.value)}
+            placeholder={t('common.search')}
+            className="pr-9"
+          />
+        </div>
+        <Select value={statusFilter} onValueChange={setStatusFilter}>
+          <SelectTrigger className="w-32">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">{t('common.all')}</SelectItem>
+            <SelectItem value="active">{t('debts.active')}</SelectItem>
+            <SelectItem value="partially_paid">{t('debts.partially_paid')}</SelectItem>
+            <SelectItem value="paid">{t('debts.paid')}</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
+
+      {/* Customer List */}
+      {customerGroups.length === 0 ? (
+        <Card>
+          <CardContent className="py-12 text-center text-muted-foreground">
+            <AlertCircle className="w-12 h-12 mx-auto mb-3 opacity-50" />
+            <p>{t('debts.no_debts')}</p>
+          </CardContent>
+        </Card>
+      ) : (
+        <div className="space-y-2">
+          {customerGroups.map(group => (
+            <Card
+              key={group.id}
+              className="cursor-pointer hover:shadow-md transition-shadow active:scale-[0.99]"
+              onClick={() => setSelectedCustomer({ id: group.id, name: group.name, debts: group.debts })}
+            >
+              <CardContent className="p-3">
+                <div className="flex items-center justify-between">
+                  <div className="flex-1">
+                    <p className="font-bold">{group.name}</p>
+                    <div className="flex items-center gap-2 text-xs text-muted-foreground mt-1">
+                      {group.phone && <span>{group.phone}</span>}
+                      {group.wilaya && <span>• {group.wilaya}</span>}
+                      <span>• {group.debts.length} {group.debts.length === 1 ? 'دين' : 'ديون'}</span>
+                    </div>
+                  </div>
+                  <div className="text-left">
+                    <p className="text-lg font-bold text-destructive">{group.totalRemaining.toLocaleString()}</p>
+                    <p className="text-xs text-muted-foreground">DA</p>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      )}
+
+      {/* Debt Details Dialog */}
+      {selectedCustomer && (
+        <DebtDetailsDialog
+          open={!!selectedCustomer}
+          onOpenChange={(open) => !open && setSelectedCustomer(null)}
+          debts={selectedCustomer.debts}
+          customerName={selectedCustomer.name}
+        />
+      )}
+    </div>
+  );
+};
+
+export default CustomerDebts;
