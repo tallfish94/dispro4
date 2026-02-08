@@ -956,11 +956,24 @@ const OrderSearchDialog: React.FC<OrderSearchDialogProps> = ({ open, onOpenChang
                       المنتجات
                     </p>
                     {orderItems.map((item) => (
-                      <div key={item.id} className="flex justify-between items-center p-2 bg-muted/50 rounded">
-                        <span>{item.product?.name}</span>
-                        <Badge variant="secondary">{item.quantity} صندوق</Badge>
+                      <div key={item.id} className="p-2 bg-muted/50 rounded">
+                        <div className="flex justify-between items-center">
+                          <span className="font-medium">{item.product?.name}</span>
+                          <Badge variant="secondary">{item.quantity} صندوق</Badge>
+                        </div>
+                        {(item.unit_price || 0) > 0 && (
+                          <p className="text-xs text-muted-foreground mt-1">
+                            {Number(item.unit_price).toLocaleString()} دج × {item.quantity} = {Number(item.total_price || 0).toLocaleString()} دج
+                          </p>
+                        )}
                       </div>
                     ))}
+                    {order?.total_amount && Number(order.total_amount) > 0 && (
+                      <div className="flex items-center justify-between p-2 bg-primary/10 rounded font-bold">
+                        <span>الإجمالي</span>
+                        <span className="text-primary">{Number(order.total_amount).toLocaleString()} دج</span>
+                      </div>
+                    )}
                   </div>
                   
                   <Separator />
