@@ -19,8 +19,10 @@ import { useLanguage } from '@/contexts/LanguageContext';
 import { Customer, Product, PaymentType, PriceSubType } from '@/types/database';
 import { InvoicePaymentMethod } from '@/types/stamp';
 import { useActiveStampTiers, calculateStampAmount } from '@/hooks/useStampTiers';
+import { useCreateDebt } from '@/hooks/useCustomerDebts';
 import ProductQuantityDialog from '@/components/orders/ProductQuantityDialog';
 import InvoicePaymentMethodSelect from '@/components/orders/InvoicePaymentMethodSelect';
+import DeliveryPaymentDialog from '@/components/orders/DeliveryPaymentDialog';
 import { cn } from '@/lib/utils';
 import { useQueryClient } from '@tanstack/react-query';
 
@@ -49,7 +51,7 @@ const DirectSaleDialog: React.FC<DirectSaleDialogProps> = ({ open, onOpenChange,
   const { t, dir } = useLanguage();
   const queryClient = useQueryClient();
   const { data: stampTiers } = useActiveStampTiers();
-
+  const createDebt = useCreateDebt();
   // Data states
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [isLoadingData, setIsLoadingData] = useState(false);
@@ -71,6 +73,7 @@ const DirectSaleDialog: React.FC<DirectSaleDialogProps> = ({ open, onOpenChange,
   const [customerDropdownOpen, setCustomerDropdownOpen] = useState(false);
   const [showQuantityDialog, setShowQuantityDialog] = useState(false);
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
+  const [showPaymentDialog, setShowPaymentDialog] = useState(false);
 
   // Derived
   const selectedCustomer = useMemo(() =>
@@ -245,8 +248,8 @@ const DirectSaleDialog: React.FC<DirectSaleDialogProps> = ({ open, onOpenChange,
     return { totalItems, subtotal, stampAmount, totalAmount: subtotal + stampAmount };
   }, [orderItems, paymentType, invoicePaymentMethod, stampTiers]);
 
-  // Submit - direct sale logic
-  const handleSave = async () => {
+  // Show payment dialog before completing
+  const handleSave = () => {
     if (!selectedCustomerId) { toast.error(t('orders.select_customer_error')); return; }
     if (orderItems.length === 0) { toast.error(t('orders.add_products_error')); return; }
 
@@ -259,8 +262,20 @@ const DirectSaleDialog: React.FC<DirectSaleDialogProps> = ({ open, onOpenChange,
       }
     }
 
+    setShowPaymentDialog(true);
+  };
+
+  const handlePaymentConfirm = async (paymentData: {
+    paidAmount: number;
+    remainingAmount: number;
+    paymentMethod: string;
+    notes?: string;
+    isFullPayment: boolean;
+  }) => {
     setIsSaving(true);
     try {
+      const paymentStatus = paymentData.isFullPayment ? 'cash' : 'partial';
+
       const { data: order, error: orderErr } = await supabase
         .from('orders')
         .insert({
@@ -270,7 +285,8 @@ const DirectSaleDialog: React.FC<DirectSaleDialogProps> = ({ open, onOpenChange,
           branch_id: activeBranch?.id || null,
           status: 'delivered',
           payment_type: paymentType,
-          payment_status: 'cash',
+          payment_status: paymentStatus,
+          partial_amount: paymentData.isFullPayment ? null : paymentData.paidAmount,
           total_amount: orderTotals.totalAmount,
           notes: notes || 'بيع مباشر من الشاحنة',
         })
@@ -308,10 +324,26 @@ const DirectSaleDialog: React.FC<DirectSaleDialogProps> = ({ open, onOpenChange,
         });
       }
 
-      toast.success(t('stock.direct_sale_success'));
+      // Create debt if partial payment
+      if (!paymentData.isFullPayment && paymentData.remainingAmount > 0) {
+        await createDebt.mutateAsync({
+          customer_id: selectedCustomerId,
+          order_id: order.id,
+          worker_id: workerId!,
+          branch_id: activeBranch?.id,
+          total_amount: orderTotals.totalAmount,
+          paid_amount: paymentData.paidAmount,
+          notes: paymentData.notes,
+        });
+        toast.success(t('debts.debt_recorded'));
+      } else {
+        toast.success(t('stock.direct_sale_success'));
+      }
+
       queryClient.invalidateQueries({ queryKey: ['my-worker-stock'] });
       queryClient.invalidateQueries({ queryKey: ['orders'] });
       queryClient.invalidateQueries({ queryKey: ['assigned-orders'] });
+      setShowPaymentDialog(false);
       handleClose(false);
     } catch (error: any) {
       console.error('Direct sale error:', error);
@@ -662,6 +694,15 @@ const DirectSaleDialog: React.FC<DirectSaleDialogProps> = ({ open, onOpenChange,
         onOpenChange={setShowQuantityDialog}
         product={selectedProduct}
         onConfirm={handleAddProductWithQuantity}
+      />
+
+      {/* Payment Dialog */}
+      <DeliveryPaymentDialog
+        open={showPaymentDialog}
+        onOpenChange={setShowPaymentDialog}
+        orderTotal={orderTotals.totalAmount}
+        customerName={selectedCustomer?.name || ''}
+        onConfirm={handlePaymentConfirm}
       />
     </>
   );
