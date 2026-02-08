@@ -20,6 +20,7 @@ interface ProductQuantityDialogProps {
   onOpenChange: (open: boolean) => void;
   product: Product | null;
   onConfirm: (productId: string, quantity: number) => void;
+  unitPrice?: number;
 }
 
 const ProductQuantityDialog: React.FC<ProductQuantityDialogProps> = ({
@@ -27,6 +28,7 @@ const ProductQuantityDialog: React.FC<ProductQuantityDialogProps> = ({
   onOpenChange,
   product,
   onConfirm,
+  unitPrice = 0,
 }) => {
   const { t, dir } = useLanguage();
   const [quantity, setQuantity] = useState(1);
@@ -75,11 +77,18 @@ const ProductQuantityDialog: React.FC<ProductQuantityDialogProps> = ({
 
         <div className="space-y-6 py-4">
           {/* Product Info */}
-          <div className="bg-muted/50 rounded-lg p-4 text-center">
-            <h3 className="font-bold text-lg mb-2">{product.name}</h3>
-            <Badge variant="secondary" className="text-xs">
-              {product.pieces_per_box} {t('products.piece_per_box')}
-            </Badge>
+          <div className="bg-muted/50 rounded-lg p-4 text-center space-y-2">
+            <h3 className="font-bold text-lg">{product.name}</h3>
+            <div className="flex items-center justify-center gap-2 flex-wrap">
+              <Badge variant="secondary" className="text-xs">
+                {product.pieces_per_box} {t('products.piece_per_box')}
+              </Badge>
+              {unitPrice > 0 && (
+                <Badge variant="outline" className="text-xs text-primary font-bold">
+                  {unitPrice.toLocaleString()} {t('common.currency')}
+                </Badge>
+              )}
+            </div>
           </div>
 
           {/* Quantity Selector */}
@@ -121,7 +130,11 @@ const ProductQuantityDialog: React.FC<ProductQuantityDialogProps> = ({
               <p className="text-sm text-muted-foreground">
                 {t('orders.total')}: <span className="font-bold text-foreground">{basePieces}</span> {t('offers.unit_piece')}
               </p>
-              
+              {unitPrice > 0 && (
+                <p className="text-sm font-bold text-primary">
+                  {t('orders.grand_total')}: {(unitPrice * quantity).toLocaleString()} {t('common.currency')}
+                </p>
+              )}
               {/* Gift pieces highlight */}
               {giftPieces > 0 && (
                 <div className="bg-green-100 dark:bg-green-900/30 border border-green-500 rounded-lg p-3 animate-pulse">
