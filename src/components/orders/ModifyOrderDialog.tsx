@@ -27,6 +27,7 @@ interface ModifiedItem {
   product_name: string;
   original_quantity: number;
   new_quantity: number;
+  unit_price: number;
 }
 
 const ModifyOrderDialog: React.FC<ModifyOrderDialogProps> = ({
@@ -51,6 +52,7 @@ const ModifyOrderDialog: React.FC<ModifyOrderDialogProps> = ({
         product_name: item.product?.name || '',
         original_quantity: item.quantity,
         new_quantity: item.quantity,
+        unit_price: Number(item.unit_price || 0),
       })));
     }
   }, [open, orderItems]);
@@ -96,6 +98,7 @@ const ModifyOrderDialog: React.FC<ModifyOrderDialogProps> = ({
       product_name: product.name,
       original_quantity: 0,
       new_quantity: 1,
+      unit_price: Number(product.price_gros || product.price_invoice || 0),
     }]);
     setNewProductId('');
   };
@@ -108,6 +111,8 @@ const ModifyOrderDialog: React.FC<ModifyOrderDialogProps> = ({
 
   const hasChanges = items.some(i => i.new_quantity !== i.original_quantity) ||
     items.some(i => !i.id && i.new_quantity > 0);
+
+  const orderTotal = items.reduce((sum, item) => sum + (item.new_quantity * item.unit_price), 0);
 
   const handleSave = async () => {
     if (!hasChanges || !workerId) return;
@@ -219,7 +224,14 @@ const ModifyOrderDialog: React.FC<ModifyOrderDialogProps> = ({
               return (
                 <div key={item.product_id} className={`border rounded-lg p-3 space-y-2 ${changed ? 'border-primary/50 bg-primary/5' : ''}`}>
                   <div className="flex items-center justify-between">
-                    <span className="font-medium text-sm">{item.product_name}</span>
+                    <div className="flex-1 min-w-0">
+                      <span className="font-medium text-sm">{item.product_name}</span>
+                      {item.unit_price > 0 && (
+                        <p className="text-xs text-muted-foreground">
+                          {item.unit_price.toLocaleString()} دج × {item.new_quantity} = {(item.unit_price * item.new_quantity).toLocaleString()} دج
+                        </p>
+                      )}
+                    </div>
                     {!item.id && (
                       <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => removeNewItem(index)}>
                         <Trash2 className="w-3 h-3 text-destructive" />
@@ -275,8 +287,14 @@ const ModifyOrderDialog: React.FC<ModifyOrderDialogProps> = ({
           </div>
         </ScrollArea>
 
-        {/* Save button */}
-        <div className="p-4 border-t">
+        {/* Total + Save button */}
+        <div className="p-4 border-t space-y-2">
+          {orderTotal > 0 && (
+            <div className="flex items-center justify-between text-sm font-bold">
+              <span>{t('orders.grand_total')}:</span>
+              <span className="text-primary">{orderTotal.toLocaleString()} دج</span>
+            </div>
+          )}
           <Button
             className="w-full"
             onClick={handleSave}
