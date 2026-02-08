@@ -44,7 +44,7 @@ const DebtCollectionsPopover: React.FC = () => {
     }
   };
 
-  if (totalCount === 0 && !isAdmin) return null;
+  // Always show the icon for all users
 
   return (
     <>
