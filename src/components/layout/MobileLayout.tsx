@@ -83,50 +83,39 @@ const MobileLayout: React.FC<MobileLayoutProps> = ({ children }) => {
     <div className="min-h-screen bg-background flex flex-col" dir={dir}>
       {/* Header */}
       <header className="sticky top-0 z-50 bg-secondary text-secondary-foreground safe-top">
-        <div className="flex items-center justify-between px-4 py-3">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10">
+        <div className="flex items-center justify-between px-3 py-2">
+          <div className="flex items-center gap-2 min-w-0 flex-1">
+            <div className="w-8 h-8 shrink-0">
               <img src={icon} alt="Laser Food Icon" className="w-full h-full object-contain" />
             </div>
-            <div>
-              <h1 className="font-bold text-lg">Laser Food</h1>
-              <p className="text-xs text-muted-foreground">
+            <div className="min-w-0">
+              <h1 className="font-bold text-sm leading-tight">Laser Food</h1>
+              <p className="text-[10px] text-muted-foreground truncate">
                 {user?.full_name}
               </p>
               {getRoleDisplayText() && (
-                <p className="text-xs text-primary font-medium">
+                <p className="text-[10px] text-primary font-medium truncate">
                   {getRoleDisplayText()}
                 </p>
               )}
             </div>
           </div>
           
-          <div className="flex items-center gap-2">
-            {/* Requests */}
+          <div className="flex items-center gap-1 shrink-0">
             <RequestsPopover />
-            
-            {/* Tasks */}
             <TasksPopover />
-            
-            {/* Stock Alerts Notification */}
             <StockAlertsNotification />
-            
-            {/* Offers Notification */}
             <OffersNotification />
             
-            {/* Language Selector */}
+            {/* More actions dropdown: Language, Branch, Logout */}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <button
-                  className="flex items-center justify-center w-10 h-10 rounded-lg bg-primary/10 hover:bg-primary/20 transition-colors"
-                  title={t('settings.language')}
-                >
-                  <span className="text-sm font-bold text-primary">
-                    {language === 'ar' ? 'AR' : language === 'fr' ? 'FR' : 'EN'}
-                  </span>
+                <button className="flex items-center justify-center w-8 h-8 rounded-lg bg-primary/10 hover:bg-primary/20 transition-colors">
+                  <MoreHorizontal className="w-4 h-4 text-primary" />
                 </button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-40">
+              <DropdownMenuContent align="end" className="w-44">
+                {/* Language options */}
                 {LANGUAGES.map((lang) => (
                   <DropdownMenuItem
                     key={lang.code}
@@ -137,34 +126,34 @@ const MobileLayout: React.FC<MobileLayoutProps> = ({ children }) => {
                     )}
                   >
                     <span>{lang.flag}</span>
-                    <span>{lang.label}</span>
+                    <span className="text-sm">{lang.label}</span>
                   </DropdownMenuItem>
                 ))}
+                
+                {/* Branch selector for admin */}
+                {role === 'admin' && (
+                  <DropdownMenuItem
+                    onClick={switchBranch}
+                    className="flex items-center gap-2 cursor-pointer"
+                  >
+                    <span className="text-sm font-bold text-primary">
+                      {activeBranch 
+                        ? ALGERIAN_WILAYAS.find(w => w.name === activeBranch.wilaya)?.code || '∞'
+                        : '∞'}
+                    </span>
+                    <span className="text-sm">{activeBranch ? activeBranch.name : t('branches.all_branches')}</span>
+                  </DropdownMenuItem>
+                )}
+                
+                <DropdownMenuItem
+                  onClick={logout}
+                  className="flex items-center gap-2 cursor-pointer text-destructive"
+                >
+                  <LogOut className="w-4 h-4" />
+                  <span className="text-sm">{t('auth.logout')}</span>
+                </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
-
-            {/* Branch Selector for Admin */}
-            {role === 'admin' && (
-              <button
-                onClick={switchBranch}
-                className="flex items-center justify-center w-10 h-10 rounded-lg bg-primary/10 hover:bg-primary/20 transition-colors"
-                title={activeBranch ? activeBranch.name : t('branches.all_branches')}
-              >
-                <span className="text-sm font-bold text-primary">
-                  {activeBranch 
-                    ? ALGERIAN_WILAYAS.find(w => w.name === activeBranch.wilaya)?.code || '∞'
-                    : '∞'}
-                </span>
-              </button>
-            )}
-            
-            <button
-              onClick={logout}
-              className="p-2 rounded-lg hover:bg-accent transition-colors"
-              aria-label={t('auth.logout')}
-            >
-              <LogOut className="w-5 h-5" />
-            </button>
           </div>
         </div>
       </header>

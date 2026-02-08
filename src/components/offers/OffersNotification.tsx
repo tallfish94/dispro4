@@ -179,8 +179,8 @@ const OffersNotification: React.FC = () => {
     <>
       <Popover open={isPopoverOpen} onOpenChange={setIsPopoverOpen}>
         <PopoverTrigger asChild>
-          <Button variant="ghost" size="icon" className="relative">
-            <Gift className="w-5 h-5 text-amber-500" />
+          <Button variant="ghost" size="icon" className="relative w-8 h-8">
+            <Gift className="w-4 h-4 text-amber-500" />
             {offers.length > 0 && (
               <Badge 
                 className="absolute -top-1 -end-1 h-5 min-w-5 flex items-center justify-center p-0 text-xs bg-gradient-to-r from-amber-500 to-orange-500 text-white border-0"
