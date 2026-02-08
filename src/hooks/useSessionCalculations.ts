@@ -64,17 +64,20 @@ export const useSessionCalculations = (params: SessionCalcParams | null) => {
 
       const debtCollections = payments?.reduce((sum, p) => sum + Number(p.amount || 0), 0) || 0;
 
-      // 4. Returns in period
+      // 4. Returns in period (with monetary value)
       const { data: returnMovements } = await supabase
         .from('stock_movements')
-        .select('quantity, product_id')
+        .select('quantity, product_id, product:products(price_gros)')
         .eq('worker_id', workerId)
         .eq('movement_type', 'return')
         .eq('status', 'approved')
         .gte('created_at', periodStart)
         .lte('created_at', periodEnd + 'T23:59:59');
 
-      const returns = returnMovements?.reduce((sum, r) => sum + Number(r.quantity || 0), 0) || 0;
+      const returns = returnMovements?.reduce((sum, r) => {
+        const price = Number((r as any).product?.price_gros || 0);
+        return sum + (Number(r.quantity || 0) * price);
+      }, 0) || 0;
 
       // 5. Expenses in period
       const { data: expenseData } = await supabase
