@@ -1,4 +1,5 @@
-import { useQuery } from '@tanstack/react-query';
+import { useEffect } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 
@@ -22,8 +23,26 @@ export interface WorkerLoadSuggestion {
 
 export const useStockAlerts = () => {
   const { activeBranch, role } = useAuth();
+  const queryClient = useQueryClient();
   const branchId = activeBranch?.id;
   const isAdmin = role === 'admin' || role === 'branch_admin';
+
+  // Realtime subscription for stock-related changes
+  useEffect(() => {
+    if (!isAdmin) return;
+
+    const channel = supabase
+      .channel('stock-alerts-realtime')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'orders' }, () => {
+        queryClient.invalidateQueries({ queryKey: ['stock-alerts'] });
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'stock_movements' }, () => {
+        queryClient.invalidateQueries({ queryKey: ['stock-alerts'] });
+      })
+      .subscribe();
+
+    return () => { supabase.removeChannel(channel); };
+  }, [isAdmin, queryClient]);
 
   return useQuery({
     queryKey: ['stock-alerts', branchId],

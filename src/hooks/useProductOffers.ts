@@ -142,6 +142,17 @@ export const useProductOffers = () => {
   useEffect(() => {
     fetchOffers();
     fetchActiveOffers();
+
+    // Realtime for product_offers
+    const channel = supabase
+      .channel('product-offers-realtime')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'product_offers' }, () => {
+        fetchOffers();
+        fetchActiveOffers();
+      })
+      .subscribe();
+
+    return () => { supabase.removeChannel(channel); };
   }, []);
 
   return {

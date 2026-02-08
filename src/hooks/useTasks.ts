@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
@@ -84,6 +85,18 @@ export const useTasks = (taskType: TaskType = 'task') => {
     queryFn: () => fetchTasksWithWorkers(activeBranch?.id, taskType),
     enabled: !!user?.id,
   });
+
+  // Realtime subscription for tasks
+  useEffect(() => {
+    const channel = supabase
+      .channel(`tasks-realtime-${taskType}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'tasks' }, () => {
+        queryClient.invalidateQueries({ queryKey: ['tasks'] });
+      })
+      .subscribe();
+
+    return () => { supabase.removeChannel(channel); };
+  }, [queryClient, taskType]);
 
   const incompleteTasks = tasks.filter(t => t.status !== 'done');
 
