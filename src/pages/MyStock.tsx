@@ -19,8 +19,7 @@ const MyStock: React.FC = () => {
       const { data, error } = await supabase
         .from('worker_stock')
         .select('*, product:products(*)')
-        .eq('worker_id', workerId!)
-        .gt('quantity', 0);
+        .eq('worker_id', workerId!);
 
       if (error) throw error;
       return data;
@@ -37,6 +36,13 @@ const MyStock: React.FC = () => {
   }
 
   const hasStock = stockItems && stockItems.length > 0;
+
+  // Sort: items with stock first, then zero-quantity items
+  const sortedItems = [...(stockItems || [])].sort((a, b) => {
+    if (a.quantity === 0 && b.quantity > 0) return 1;
+    if (a.quantity > 0 && b.quantity === 0) return -1;
+    return ((a as any).product?.name || '').localeCompare((b as any).product?.name || '');
+  });
 
   return (
     <div className="p-4 space-y-4">
@@ -62,14 +68,21 @@ const MyStock: React.FC = () => {
         </Card>
       ) : (
         <div className="grid gap-2">
-          {stockItems.map(item => (
-            <Card key={item.id}>
-              <CardContent className="p-3 flex items-center justify-between">
-                <span className="font-medium">{(item as any).product?.name}</span>
-                <span className="text-primary font-bold text-lg">{item.quantity}</span>
-              </CardContent>
-            </Card>
-          ))}
+          {sortedItems.map(item => {
+            const isZero = item.quantity === 0;
+            return (
+              <Card key={item.id} className={isZero ? 'opacity-50' : ''}>
+                <CardContent className="p-3 flex items-center justify-between">
+                  <span className={`font-medium ${isZero ? 'text-muted-foreground' : ''}`}>
+                    {(item as any).product?.name}
+                  </span>
+                  <span className={`font-bold text-lg ${isZero ? 'text-muted-foreground' : 'text-primary'}`}>
+                    {item.quantity}
+                  </span>
+                </CardContent>
+              </Card>
+            );
+          })}
         </div>
       )}
 
