@@ -16,6 +16,7 @@ import OffersNotification from '@/components/offers/OffersNotification';
 import StockAlertsNotification from '@/components/stock/StockAlertsNotification';
 import { ALGERIAN_WILAYAS } from '@/data/algerianWilayas';
 import { useNavigation } from '@/hooks/useNavigation';
+import { useNavbarPreferences } from '@/hooks/useNavbarPreferences';
 
 interface MobileLayoutProps {
   children: React.ReactNode;
@@ -31,7 +32,25 @@ const MobileLayout: React.FC<MobileLayoutProps> = ({ children }) => {
     { code: 'fr', label: 'Français', flag: '🇫🇷' },
     { code: 'en', label: 'English', flag: '🇺🇸' },
   ];
-  const { main: mainNavItems, more: moreNavItems } = useNavigation();
+  const { main: defaultMainItems, more: defaultMoreItems } = useNavigation();
+  const { tabPaths } = useNavbarPreferences();
+
+  // Apply navbar preferences: if user has custom tabs, use them for main nav
+  const allNavItems = [...defaultMainItems, ...defaultMoreItems];
+  const homeItem = defaultMainItems.find(i => i.path === '/');
+  
+  let mainNavItems = defaultMainItems;
+  let moreNavItems = defaultMoreItems;
+
+  if (tabPaths && tabPaths.length > 0) {
+    const customMain = tabPaths
+      .map(path => allNavItems.find(i => i.path === path))
+      .filter(Boolean) as typeof allNavItems;
+    mainNavItems = homeItem ? [homeItem, ...customMain] : customMain;
+    // More = everything not in main (excluding home)
+    const mainPaths = new Set(mainNavItems.map(i => i.path));
+    moreNavItems = allNavItems.filter(i => i.path !== '/' && !mainPaths.has(i.path));
+  }
 
   const isMoreActive = moreNavItems.some(item => location.pathname === item.path);
 

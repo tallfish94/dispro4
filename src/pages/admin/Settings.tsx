@@ -12,6 +12,7 @@ import icon from '@/assets/icon.png';
 import RoleSelectionDialog from '@/components/auth/RoleSelectionDialog';
 import BranchSelectionDialog from '@/components/auth/BranchSelectionDialog';
 import PrintSettingsCard from '@/components/settings/PrintSettingsCard';
+import NavbarCustomization from '@/components/settings/NavbarCustomization';
 
 const Settings: React.FC = () => {
   const { user, logout, role, activeBranch, availableRoles, switchRole, switchBranch, showRoleSelection, showBranchSelection, selectRole, selectBranch } = useAuth();
@@ -192,6 +193,9 @@ const Settings: React.FC = () => {
       </Card>
       {(role === 'admin' || role === 'branch_admin') && (
         <PrintSettingsCard />
+      )}
+      {(role === 'admin' || role === 'branch_admin') && (
+        <NavbarCustomization />
       )}
 
       {/* User Info */}
