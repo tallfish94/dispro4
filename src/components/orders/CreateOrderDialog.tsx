@@ -22,7 +22,7 @@ import { Customer, Product, PaymentType, PriceSubType } from '@/types/database';
 import { InvoicePaymentMethod, INVOICE_PAYMENT_METHODS } from '@/types/stamp';
 import { useActiveStampTiers, calculateStampAmount } from '@/hooks/useStampTiers';
 import ProductQuantityDialog from './ProductQuantityDialog';
-import DeliveryWorkerSelect from './DeliveryWorkerSelect';
+import AssignWorkerAfterSaveDialog from './AssignWorkerAfterSaveDialog';
 import AddCustomerDialog from '@/components/promo/AddCustomerDialog';
 import EditCustomerDialog from './EditCustomerDialog';
 import CustomerRecentOrders from './CustomerRecentOrders';
@@ -62,6 +62,9 @@ const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({ open, onOpenChang
   const [priceSubType, setPriceSubType] = useState<PriceSubType>('gros');
   const [invoicePaymentMethod, setInvoicePaymentMethod] = useState<InvoicePaymentMethod | null>(null);
   const [selectedDeliveryWorker, setSelectedDeliveryWorker] = useState('');
+  const [showAssignWorkerDialog, setShowAssignWorkerDialog] = useState(false);
+  const [savedOrderId, setSavedOrderId] = useState('');
+  const [savedCustomerBranchId, setSavedCustomerBranchId] = useState<string | null>(null);
   
   // Search and dialogs
   const [customerDropdownOpen, setCustomerDropdownOpen] = useState(false);
@@ -261,18 +264,25 @@ const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({ open, onOpenChang
     }
 
     try {
-      await createOrder.mutateAsync({
+      const order = await createOrder.mutateAsync({
         customerId: selectedCustomerId,
         items: orderItems,
         notes: notes || undefined,
         deliveryDate: deliveryDate || undefined,
         paymentType,
         invoicePaymentMethod: paymentType === 'with_invoice' ? invoicePaymentMethod : undefined,
-        assignedWorkerId: selectedDeliveryWorker && selectedDeliveryWorker !== 'none' ? selectedDeliveryWorker : undefined,
       });
       
       toast.success(t('orders.created_success'));
+      
+      // Save info for assign dialog and close create dialog
+      const branchId = selectedCustomer?.branch_id || activeBranch?.id || null;
+      setSavedOrderId(order.id);
+      setSavedCustomerBranchId(branchId);
       handleClose(false);
+      
+      // Show assign worker dialog
+      setShowAssignWorkerDialog(true);
     } catch (error: any) {
       toast.error(error.message || t('common.error'));
     }
@@ -631,12 +641,7 @@ const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({ open, onOpenChang
                 </section>
               )}
 
-              {/* Delivery Worker */}
-              <DeliveryWorkerSelect
-                customerBranchId={selectedCustomer?.branch_id || null}
-                value={selectedDeliveryWorker}
-                onChange={setSelectedDeliveryWorker}
-              />
+              {/* Delivery Worker - removed, now shown after save */}
 
               {/* Delivery Date */}
               <section className="space-y-2">
@@ -708,6 +713,13 @@ const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({ open, onOpenChang
         onOpenChange={setShowEditCustomerDialog}
         customer={selectedCustomer || null}
         onSuccess={handleCustomerUpdated}
+      />
+
+      <AssignWorkerAfterSaveDialog
+        open={showAssignWorkerDialog}
+        onOpenChange={setShowAssignWorkerDialog}
+        orderId={savedOrderId}
+        customerBranchId={savedCustomerBranchId}
       />
     </>
   );
