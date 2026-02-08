@@ -14,6 +14,7 @@ import { useCreateSession } from '@/hooks/useAccountingSessions';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import { format, subDays } from 'date-fns';
+import ProductStockSummary from './ProductStockSummary';
 
 interface CreateSessionDialogProps {
   open: boolean;
@@ -219,6 +220,18 @@ const CreateSessionDialog: React.FC<CreateSessionDialogProps> = ({ open, onOpenC
                     {totalDifference >= 0 ? '+' : ''}{totalDifference.toLocaleString()} DA
                   </p>
                 </div>
+              </div>
+            )}
+
+            {/* Product Stock Tracking */}
+            {selectedWorkerId && periodStart && periodEnd && (
+              <div className="border rounded-lg p-3">
+                <ProductStockSummary
+                  workerId={selectedWorkerId}
+                  branchId={activeBranch?.id}
+                  periodStart={periodStart}
+                  periodEnd={periodEnd}
+                />
               </div>
             )}
 

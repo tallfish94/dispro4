@@ -6,6 +6,7 @@ import { Loader2, Calendar, User } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useSessionItems, AccountingSession } from '@/hooks/useAccountingSessions';
 import { format } from 'date-fns';
+import ProductStockSummary from './ProductStockSummary';
 
 interface SessionDetailsDialogProps {
   open: boolean;
@@ -113,6 +114,16 @@ const SessionDetailsDialog: React.FC<SessionDetailsDialogProps> = ({ open, onOpe
             ) : (
               <p className="text-center text-muted-foreground py-4">لا توجد بنود</p>
             )}
+
+            {/* Product Stock Tracking */}
+            <div className="border rounded-lg p-3">
+              <ProductStockSummary
+                workerId={session.worker_id}
+                branchId={session.branch_id || undefined}
+                periodStart={session.period_start}
+                periodEnd={session.period_end}
+              />
+            </div>
           </div>
         </ScrollArea>
       </DialogContent>
