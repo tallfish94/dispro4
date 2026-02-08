@@ -819,7 +819,7 @@ const Products: React.FC = () => {
                   />
                 </div>
                 <div className="col-span-2 space-y-1.5">
-                  <Label className="text-xs text-muted-foreground">سعر بدون فاتورة</Label>
+                  <Label className="text-xs text-muted-foreground">سعر فاتورة 2</Label>
                   <Input
                     type="number"
                     min={0}

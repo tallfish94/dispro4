@@ -299,7 +299,7 @@ const Customers: React.FC = () => {
                         </Badge>
                       )}
                       <Badge variant="outline" className="text-xs">
-                        {customer.default_payment_type === 'with_invoice' ? 'فاتورة' : 
+                        {customer.default_payment_type === 'with_invoice' ? 'فاتورة 1' : 
                           customer.default_price_subtype === 'super_gros' ? 'سوبر غرو' :
                           customer.default_price_subtype === 'retail' ? 'تجزئة' : 'غرو'
                         }
@@ -503,7 +503,7 @@ const Customers: React.FC = () => {
                     size="sm"
                     onClick={() => setDefaultPaymentType('with_invoice')}
                   >
-                    بفاتورة
+                    فاتورة 1
                   </Button>
                   <Button
                     type="button"
@@ -511,13 +511,13 @@ const Customers: React.FC = () => {
                     size="sm"
                     onClick={() => setDefaultPaymentType('without_invoice')}
                   >
-                    بدون فاتورة
+                    فاتورة 2
                   </Button>
                 </div>
               </div>
               {defaultPaymentType === 'without_invoice' && (
                 <div className="space-y-2">
-                  <Label className="text-sm">تسعير بدون فاتورة</Label>
+                  <Label className="text-sm">تسعير فاتورة 2</Label>
                   <div className="grid grid-cols-3 gap-2">
                     <Button
                       type="button"
