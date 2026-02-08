@@ -241,6 +241,87 @@ export type Database = {
           },
         ]
       }
+      customer_debts: {
+        Row: {
+          branch_id: string | null
+          created_at: string
+          customer_id: string
+          id: string
+          notes: string | null
+          order_id: string | null
+          paid_amount: number
+          remaining_amount: number | null
+          status: string
+          total_amount: number
+          updated_at: string
+          worker_id: string
+        }
+        Insert: {
+          branch_id?: string | null
+          created_at?: string
+          customer_id: string
+          id?: string
+          notes?: string | null
+          order_id?: string | null
+          paid_amount?: number
+          remaining_amount?: number | null
+          status?: string
+          total_amount?: number
+          updated_at?: string
+          worker_id: string
+        }
+        Update: {
+          branch_id?: string | null
+          created_at?: string
+          customer_id?: string
+          id?: string
+          notes?: string | null
+          order_id?: string | null
+          paid_amount?: number
+          remaining_amount?: number | null
+          status?: string
+          total_amount?: number
+          updated_at?: string
+          worker_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "customer_debts_branch_id_fkey"
+            columns: ["branch_id"]
+            isOneToOne: false
+            referencedRelation: "branches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "customer_debts_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "customers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "customer_debts_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "customer_debts_worker_id_fkey"
+            columns: ["worker_id"]
+            isOneToOne: false
+            referencedRelation: "workers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "customer_debts_worker_id_fkey"
+            columns: ["worker_id"]
+            isOneToOne: false
+            referencedRelation: "workers_safe"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       customer_special_prices: {
         Row: {
           created_at: string
@@ -379,6 +460,61 @@ export type Database = {
           {
             foreignKeyName: "customers_created_by_fkey"
             columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "workers_safe"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      debt_payments: {
+        Row: {
+          amount: number
+          collected_at: string
+          created_at: string
+          debt_id: string
+          id: string
+          notes: string | null
+          payment_method: string
+          worker_id: string
+        }
+        Insert: {
+          amount: number
+          collected_at?: string
+          created_at?: string
+          debt_id: string
+          id?: string
+          notes?: string | null
+          payment_method?: string
+          worker_id: string
+        }
+        Update: {
+          amount?: number
+          collected_at?: string
+          created_at?: string
+          debt_id?: string
+          id?: string
+          notes?: string | null
+          payment_method?: string
+          worker_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "debt_payments_debt_id_fkey"
+            columns: ["debt_id"]
+            isOneToOne: false
+            referencedRelation: "customer_debts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "debt_payments_worker_id_fkey"
+            columns: ["worker_id"]
+            isOneToOne: false
+            referencedRelation: "workers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "debt_payments_worker_id_fkey"
+            columns: ["worker_id"]
             isOneToOne: false
             referencedRelation: "workers_safe"
             referencedColumns: ["id"]
