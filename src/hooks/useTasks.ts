@@ -6,6 +6,7 @@ import { useLanguage } from '@/contexts/LanguageContext';
 
 export type TaskPriority = 'low' | 'medium' | 'high' | 'urgent';
 export type TaskStatus = 'todo' | 'doing' | 'done';
+export type TaskType = 'task' | 'request';
 
 export interface Task {
   id: string;
@@ -13,6 +14,7 @@ export interface Task {
   description: string | null;
   priority: TaskPriority;
   status: TaskStatus;
+  type: TaskType;
   due_date: string | null;
   assigned_to: string | null;
   branch_id: string | null;
@@ -31,52 +33,55 @@ export interface CreateTaskInput {
   due_date?: string | null;
   assigned_to?: string | null;
   branch_id?: string | null;
+  type?: TaskType;
 }
 
-export const useTasks = () => {
+const fetchTasksWithWorkers = async (activeBranchId: string | undefined, taskType: TaskType) => {
+  let query = supabase
+    .from('tasks')
+    .select('*')
+    .eq('type', taskType)
+    .order('created_at', { ascending: false });
+
+  if (activeBranchId) {
+    query = query.or(`branch_id.eq.${activeBranchId},branch_id.is.null`);
+  }
+
+  const { data, error } = await query;
+  if (error) throw error;
+
+  if (data && data.length > 0) {
+    const workerIds = new Set<string>();
+    data.forEach((t: any) => {
+      if (t.assigned_to) workerIds.add(t.assigned_to);
+      if (t.created_by) workerIds.add(t.created_by);
+    });
+
+    const { data: workers } = await supabase
+      .from('workers')
+      .select('id, full_name')
+      .in('id', Array.from(workerIds));
+
+    const workerMap = new Map(workers?.map(w => [w.id, w]) || []);
+
+    return data.map((t: any) => ({
+      ...t,
+      assigned_worker: t.assigned_to ? workerMap.get(t.assigned_to) || null : null,
+      created_by_worker: workerMap.get(t.created_by) || null,
+    })) as Task[];
+  }
+
+  return data as Task[];
+};
+
+export const useTasks = (taskType: TaskType = 'task') => {
   const { user, activeBranch } = useAuth();
   const { t } = useLanguage();
   const queryClient = useQueryClient();
 
   const { data: tasks = [], isLoading } = useQuery({
-    queryKey: ['tasks', user?.id, activeBranch?.id],
-    queryFn: async () => {
-      let query = supabase
-        .from('tasks')
-        .select('*')
-        .order('created_at', { ascending: false });
-
-      if (activeBranch?.id) {
-        query = query.or(`branch_id.eq.${activeBranch.id},branch_id.is.null`);
-      }
-
-      const { data, error } = await query;
-      if (error) throw error;
-
-      // Fetch worker names for assigned_to and created_by
-      if (data && data.length > 0) {
-        const workerIds = new Set<string>();
-        data.forEach((t: any) => {
-          if (t.assigned_to) workerIds.add(t.assigned_to);
-          if (t.created_by) workerIds.add(t.created_by);
-        });
-
-        const { data: workers } = await supabase
-          .from('workers')
-          .select('id, full_name')
-          .in('id', Array.from(workerIds));
-
-        const workerMap = new Map(workers?.map(w => [w.id, w]) || []);
-
-        return data.map((t: any) => ({
-          ...t,
-          assigned_worker: t.assigned_to ? workerMap.get(t.assigned_to) || null : null,
-          created_by_worker: workerMap.get(t.created_by) || null,
-        })) as Task[];
-      }
-
-      return data as Task[];
-    },
+    queryKey: ['tasks', taskType, user?.id, activeBranch?.id],
+    queryFn: () => fetchTasksWithWorkers(activeBranch?.id, taskType),
     enabled: !!user?.id,
   });
 
@@ -92,14 +97,15 @@ export const useTasks = () => {
         assigned_to: input.assigned_to || null,
         branch_id: input.branch_id || activeBranch?.id || null,
         created_by: user!.id,
+        type: input.type || taskType,
       });
       if (error) throw error;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['tasks'] });
-      toast.success(t('tasks.created'));
+      toast.success(taskType === 'task' ? t('tasks.created') : t('requests.created'));
     },
-    onError: () => toast.error(t('tasks.create_error')),
+    onError: () => toast.error(taskType === 'task' ? t('tasks.create_error') : t('requests.create_error')),
   });
 
   const updateTaskStatus = useMutation({
@@ -123,7 +129,7 @@ export const useTasks = () => {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['tasks'] });
-      toast.success(t('tasks.deleted'));
+      toast.success(taskType === 'task' ? t('tasks.deleted') : t('requests.deleted'));
     },
   });
 
