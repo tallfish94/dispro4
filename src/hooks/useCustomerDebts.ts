@@ -72,6 +72,7 @@ export const useCreateDebt = () => {
       total_amount: number;
       paid_amount: number;
       notes?: string;
+      due_date?: string;
     }) => {
       const status = debt.paid_amount >= debt.total_amount
         ? 'paid'

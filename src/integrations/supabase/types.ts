@@ -365,6 +365,7 @@ export type Database = {
           branch_id: string | null
           created_at: string
           customer_id: string
+          due_date: string | null
           id: string
           notes: string | null
           order_id: string | null
@@ -379,6 +380,7 @@ export type Database = {
           branch_id?: string | null
           created_at?: string
           customer_id: string
+          due_date?: string | null
           id?: string
           notes?: string | null
           order_id?: string | null
@@ -393,6 +395,7 @@ export type Database = {
           branch_id?: string | null
           created_at?: string
           customer_id?: string
+          due_date?: string | null
           id?: string
           notes?: string | null
           order_id?: string | null
@@ -579,6 +582,93 @@ export type Database = {
           {
             foreignKeyName: "customers_created_by_fkey"
             columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "workers_safe"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      debt_collections: {
+        Row: {
+          action: string
+          amount_collected: number
+          approved_at: string | null
+          approved_by: string | null
+          collection_date: string
+          created_at: string
+          debt_id: string
+          id: string
+          next_due_date: string | null
+          notes: string | null
+          payment_method: string | null
+          rejection_reason: string | null
+          status: string
+          worker_id: string
+        }
+        Insert: {
+          action?: string
+          amount_collected?: number
+          approved_at?: string | null
+          approved_by?: string | null
+          collection_date?: string
+          created_at?: string
+          debt_id: string
+          id?: string
+          next_due_date?: string | null
+          notes?: string | null
+          payment_method?: string | null
+          rejection_reason?: string | null
+          status?: string
+          worker_id: string
+        }
+        Update: {
+          action?: string
+          amount_collected?: number
+          approved_at?: string | null
+          approved_by?: string | null
+          collection_date?: string
+          created_at?: string
+          debt_id?: string
+          id?: string
+          next_due_date?: string | null
+          notes?: string | null
+          payment_method?: string | null
+          rejection_reason?: string | null
+          status?: string
+          worker_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "debt_collections_approved_by_fkey"
+            columns: ["approved_by"]
+            isOneToOne: false
+            referencedRelation: "workers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "debt_collections_approved_by_fkey"
+            columns: ["approved_by"]
+            isOneToOne: false
+            referencedRelation: "workers_safe"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "debt_collections_debt_id_fkey"
+            columns: ["debt_id"]
+            isOneToOne: false
+            referencedRelation: "customer_debts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "debt_collections_worker_id_fkey"
+            columns: ["worker_id"]
+            isOneToOne: false
+            referencedRelation: "workers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "debt_collections_worker_id_fkey"
+            columns: ["worker_id"]
             isOneToOne: false
             referencedRelation: "workers_safe"
             referencedColumns: ["id"]
