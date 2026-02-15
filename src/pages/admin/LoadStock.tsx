@@ -6,10 +6,13 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Plus, Loader2, Trash2, Truck, AlertTriangle, Package, CheckCircle } from 'lucide-react';
+import { Plus, Loader2, Trash2, Truck, AlertTriangle, Package, CheckCircle, PackageX } from 'lucide-react';
 import { toast } from 'sonner';
 import { useWarehouseStock } from '@/hooks/useWarehouseStock';
 import { useWorkerLoadSuggestions } from '@/hooks/useStockAlerts';
+import { supabase } from '@/integrations/supabase/client';
+import { useAuth } from '@/contexts/AuthContext';
+import { useQueryClient } from '@tanstack/react-query';
 
 interface LoadItem {
   product_id: string;
@@ -18,11 +21,14 @@ interface LoadItem {
 
 const LoadStock: React.FC = () => {
   const { t } = useLanguage();
-  const { warehouseStock, workers, loadToWorker, isLoading, branchId } = useWarehouseStock();
+  const { workerId: currentWorkerId } = useAuth();
+  const queryClient = useQueryClient();
+  const { warehouseStock, workers, products, loadToWorker, isLoading, branchId, refresh } = useWarehouseStock();
 
   const [selectedWorker, setSelectedWorker] = useState('');
   const [items, setItems] = useState<LoadItem[]>([{ product_id: '', quantity: 1 }]);
   const [isSaving, setIsSaving] = useState(false);
+  const [isEmptying, setIsEmptying] = useState(false);
 
   const { data: suggestions = [], isLoading: suggestionsLoading } = useWorkerLoadSuggestions(
     selectedWorker || null
@@ -94,6 +100,124 @@ const LoadStock: React.FC = () => {
   // Summary of suggestions
   const hasDeficit = suggestions.some(s => s.suggested_load > 0);
   const totalDeficit = suggestions.reduce((sum, s) => sum + s.suggested_load, 0);
+
+  // Build product options: warehouse stock + all active products (for suggestions)
+  const allProductOptions = useMemo(() => {
+    const options: { id: string; name: string; warehouseQty: number }[] = [];
+    const seenIds = new Set<string>();
+
+    // First add warehouse stock items
+    for (const s of warehouseStock) {
+      if (s.product) {
+        options.push({ id: s.product_id, name: s.product.name, warehouseQty: s.quantity });
+        seenIds.add(s.product_id);
+      }
+    }
+
+    // Then add all active products not in warehouse
+    for (const p of products) {
+      if (!seenIds.has(p.id)) {
+        options.push({ id: p.id, name: p.name, warehouseQty: 0 });
+        seenIds.add(p.id);
+      }
+    }
+
+    return options.sort((a, b) => a.name.localeCompare(b.name));
+  }, [warehouseStock, products]);
+
+  // Empty truck function
+  const handleEmptyTruck = async () => {
+    if (!selectedWorker || !branchId || !currentWorkerId) return;
+
+    // Get worker stock
+    const { data: workerStock } = await supabase
+      .from('worker_stock')
+      .select('id, product_id, quantity')
+      .eq('worker_id', selectedWorker)
+      .gt('quantity', 0);
+
+    if (!workerStock || workerStock.length === 0) {
+      toast.error(t('stock.empty_truck_nothing'));
+      return;
+    }
+
+    // Get pending orders quantities for this worker
+    const { data: orders } = await supabase
+      .from('orders')
+      .select('order_items:order_items(product_id, quantity)')
+      .eq('assigned_worker_id', selectedWorker)
+      .in('status', ['assigned', 'in_progress']);
+
+    const pendingQty: Record<string, number> = {};
+    for (const order of orders || []) {
+      for (const item of (order as any).order_items || []) {
+        pendingQty[item.product_id] = (pendingQty[item.product_id] || 0) + item.quantity;
+      }
+    }
+
+    // Find items to return (stock - pending orders)
+    const itemsToReturn = workerStock
+      .map(ws => ({
+        ...ws,
+        pendingNeeded: pendingQty[ws.product_id] || 0,
+        returnQty: Math.max(0, ws.quantity - (pendingQty[ws.product_id] || 0)),
+      }))
+      .filter(ws => ws.returnQty > 0);
+
+    if (itemsToReturn.length === 0) {
+      toast.error(t('stock.empty_truck_nothing'));
+      return;
+    }
+
+    if (!confirm(t('stock.empty_truck_confirm'))) return;
+
+    setIsEmptying(true);
+    try {
+      for (const item of itemsToReturn) {
+        // Reduce worker stock
+        await supabase
+          .from('worker_stock')
+          .update({ quantity: item.quantity - item.returnQty })
+          .eq('id', item.id);
+
+        // Return to warehouse
+        const existingWarehouse = warehouseStock.find(s => s.product_id === item.product_id);
+        if (existingWarehouse) {
+          await supabase
+            .from('warehouse_stock')
+            .update({ quantity: existingWarehouse.quantity + item.returnQty })
+            .eq('id', existingWarehouse.id);
+        } else {
+          await supabase.from('warehouse_stock').insert({
+            branch_id: branchId,
+            product_id: item.product_id,
+            quantity: item.returnQty,
+          });
+        }
+
+        // Record return movement
+        await supabase.from('stock_movements').insert({
+          product_id: item.product_id,
+          branch_id: branchId,
+          quantity: item.returnQty,
+          movement_type: 'return',
+          status: 'approved',
+          created_by: currentWorkerId,
+          worker_id: selectedWorker,
+          notes: 'تفريغ الشاحنة - إرجاع المنتجات المتبقية',
+        });
+      }
+
+      await refresh();
+      queryClient.invalidateQueries({ queryKey: ['my-worker-stock'] });
+      queryClient.invalidateQueries({ queryKey: ['worker-truck-stock'] });
+      toast.success(t('stock.empty_truck_success'));
+    } catch (error: any) {
+      toast.error(error.message || t('common.error'));
+    } finally {
+      setIsEmptying(false);
+    }
+  };
 
   if (isLoading) {
     return (
@@ -207,9 +331,11 @@ const LoadStock: React.FC = () => {
                           <SelectValue placeholder={t('stock.product')} />
                         </SelectTrigger>
                         <SelectContent>
-                          {warehouseStock.map(s => (
-                            <SelectItem key={s.product_id} value={s.product_id}>
-                              {s.product?.name} ({s.quantity})
+                          {allProductOptions.map(opt => (
+                            <SelectItem key={opt.id} value={opt.id}>
+                              <span className={opt.warehouseQty === 0 ? 'text-destructive' : ''}>
+                                {opt.name} ({opt.warehouseQty})
+                              </span>
                             </SelectItem>
                           ))}
                         </SelectContent>
@@ -257,6 +383,18 @@ const LoadStock: React.FC = () => {
             {isSaving ? <Loader2 className="w-4 h-4 animate-spin ml-2" /> : null}
             {t('stock.confirm_load')}
           </Button>
+
+          {selectedWorker && (
+            <Button
+              variant="outline"
+              onClick={handleEmptyTruck}
+              disabled={isEmptying}
+              className="w-full text-destructive border-destructive/30 hover:bg-destructive/5"
+            >
+              {isEmptying ? <Loader2 className="w-4 h-4 animate-spin ml-2" /> : <PackageX className="w-4 h-4 ml-2" />}
+              {t('stock.empty_truck')}
+            </Button>
+          )}
         </CardContent>
       </Card>
     </div>
