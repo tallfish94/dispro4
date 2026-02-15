@@ -38,6 +38,7 @@ const Products: React.FC = () => {
   const [priceNoInvoice, setPriceNoInvoice] = useState<number>(0);
   const [pricingUnit, setPricingUnit] = useState<string>('box');
   const [weightPerBox, setWeightPerBox] = useState<number>(0);
+  const [allowUnitSale, setAllowUnitSale] = useState<boolean>(true);
   const [isSaving, setIsSaving] = useState(false);
   const [productToDelete, setProductToDelete] = useState<Product | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -53,6 +54,7 @@ const Products: React.FC = () => {
   const [editPriceNoInvoice, setEditPriceNoInvoice] = useState<number>(0);
   const [editPricingUnit, setEditPricingUnit] = useState<string>('box');
   const [editWeightPerBox, setEditWeightPerBox] = useState<number>(0);
+  const [editAllowUnitSale, setEditAllowUnitSale] = useState<boolean>(true);
   const [isUpdating, setIsUpdating] = useState(false);
   const [showStampPriceDialog, setShowStampPriceDialog] = useState(false);
   const [activeTab, setActiveTab] = useState('products');
@@ -119,6 +121,7 @@ const Products: React.FC = () => {
         price_invoice: priceInvoice,
         price_retail: priceRetail,
         price_no_invoice: priceNoInvoice,
+        allow_unit_sale: allowUnitSale,
         created_by: workerId,
       });
 
@@ -135,6 +138,7 @@ const Products: React.FC = () => {
       setPriceNoInvoice(0);
       setPricingUnit('box');
       setWeightPerBox(0);
+      setAllowUnitSale(true);
       fetchProducts();
     } catch (error: any) {
       console.error('Error adding product:', error);
@@ -170,6 +174,7 @@ const Products: React.FC = () => {
     setEditPiecesPerBox(product.pieces_per_box);
     setEditPricingUnit(product.pricing_unit || 'box');
     setEditWeightPerBox(product.weight_per_box || 0);
+    setEditAllowUnitSale(product.allow_unit_sale !== false);
     setEditPriceSuperGros(product.price_super_gros || 0);
     setEditPriceGros(product.price_gros || 0);
     setEditPriceInvoice(product.price_invoice || 0);
@@ -258,6 +263,7 @@ const Products: React.FC = () => {
           price_invoice: editPriceInvoice,
           price_retail: editPriceRetail,
           price_no_invoice: editPriceNoInvoice,
+          allow_unit_sale: editAllowUnitSale,
         })
         .eq('id', editingProduct.id);
 
@@ -276,6 +282,7 @@ const Products: React.FC = () => {
               price_invoice: editPriceInvoice,
               price_retail: editPriceRetail,
               price_no_invoice: editPriceNoInvoice,
+              allow_unit_sale: editAllowUnitSale,
             } 
           : p
       ));
@@ -331,6 +338,7 @@ const Products: React.FC = () => {
           price_invoice: editPriceInvoice,
           price_retail: editPriceRetail,
           price_no_invoice: editPriceNoInvoice,
+          allow_unit_sale: editAllowUnitSale,
         })
         .eq('id', editingProduct.id);
 
@@ -349,6 +357,7 @@ const Products: React.FC = () => {
               price_invoice: editPriceInvoice,
               price_retail: editPriceRetail,
               price_no_invoice: editPriceNoInvoice,
+              allow_unit_sale: editAllowUnitSale,
             } 
           : p
       ));
@@ -445,7 +454,13 @@ const Products: React.FC = () => {
                 />
               </div>
 
-              {/* Pricing Unit */}
+              {/* Allow unit sale switch */}
+              <div className="flex items-center justify-between py-2">
+                <Label className="text-sm">{t('products.allow_unit_sale')}</Label>
+                <Switch checked={allowUnitSale} onCheckedChange={setAllowUnitSale} />
+              </div>
+
+
               <div className="space-y-2">
                 <Label className="flex items-center gap-2">
                   <Scale className="w-4 h-4" />
@@ -602,7 +617,7 @@ const Products: React.FC = () => {
                     <p className="font-bold truncate">{product.name}</p>
                     <p className="text-xs text-muted-foreground flex items-center gap-1">
                       <Box className="w-3 h-3" />
-                      {product.pieces_per_box} قطعة/علبة
+                      {product.pieces_per_box} قطعة/صندوق
                       {product.pricing_unit === 'kg' && product.weight_per_box && (
                         <span className="text-primary ms-1">• {product.weight_per_box} كغ</span>
                       )}
@@ -690,7 +705,7 @@ const Products: React.FC = () => {
             <div className="space-y-2">
               <Label className="flex items-center gap-2">
                 <Box className="w-4 h-4" />
-                عدد القطع في العلبة
+                {t('products.pieces_per_box')}
               </Label>
               <Input
                 type="number"
@@ -702,7 +717,13 @@ const Products: React.FC = () => {
               />
             </div>
 
-            {/* Pricing Unit */}
+            {/* Allow unit sale switch */}
+            <div className="flex items-center justify-between py-2">
+              <Label className="text-sm">{t('products.allow_unit_sale')}</Label>
+              <Switch checked={editAllowUnitSale} onCheckedChange={setEditAllowUnitSale} />
+            </div>
+
+
             <div className="space-y-2">
               <Label className="flex items-center gap-2">
                 <Scale className="w-4 h-4" />

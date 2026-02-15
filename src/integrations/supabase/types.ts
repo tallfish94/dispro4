@@ -1341,6 +1341,7 @@ export type Database = {
       }
       products: {
         Row: {
+          allow_unit_sale: boolean
           created_at: string
           created_by: string | null
           id: string
@@ -1356,6 +1357,7 @@ export type Database = {
           weight_per_box: number | null
         }
         Insert: {
+          allow_unit_sale?: boolean
           created_at?: string
           created_by?: string | null
           id?: string
@@ -1371,6 +1373,7 @@ export type Database = {
           weight_per_box?: number | null
         }
         Update: {
+          allow_unit_sale?: boolean
           created_at?: string
           created_by?: string | null
           id?: string
