@@ -30,7 +30,7 @@ const LoadStock: React.FC = () => {
   const [items, setItems] = useState<LoadItem[]>([{ product_id: '', quantity: 1 }]);
   const [isSaving, setIsSaving] = useState(false);
   const [isEmptying, setIsEmptying] = useState(false);
-  const [emptyTruckItems, setEmptyTruckItems] = useState<{ product_id: string; product_name: string; quantity: number; pendingNeeded: number; returnQty: number; id: string }[]>([]);
+  const [emptyTruckItems, setEmptyTruckItems] = useState<{ product_id: string; product_name: string; quantity: number; pendingNeeded: number; returnQty: number; keepQty: number; keepReason: string; id: string }[]>([]);
   const [showEmptyDialog, setShowEmptyDialog] = useState(false);
 
   const { data: suggestions = [], isLoading: suggestionsLoading } = useWorkerLoadSuggestions(
@@ -157,14 +157,19 @@ const LoadStock: React.FC = () => {
     }
 
     const itemsToReturn = workerStock
-      .map(ws => ({
-        id: ws.id,
-        product_id: ws.product_id,
-        product_name: (ws.product as any)?.name || ws.product_id,
-        quantity: ws.quantity,
-        pendingNeeded: pendingQty[ws.product_id] || 0,
-        returnQty: Math.max(0, ws.quantity - (pendingQty[ws.product_id] || 0)),
-      }))
+      .map(ws => {
+        const maxReturn = Math.max(0, ws.quantity - (pendingQty[ws.product_id] || 0));
+        return {
+          id: ws.id,
+          product_id: ws.product_id,
+          product_name: (ws.product as any)?.name || ws.product_id,
+          quantity: ws.quantity,
+          pendingNeeded: pendingQty[ws.product_id] || 0,
+          returnQty: maxReturn,
+          keepQty: 0,
+          keepReason: '',
+        };
+      })
       .filter(ws => ws.returnQty > 0);
 
     if (itemsToReturn.length === 0) {
@@ -183,6 +188,8 @@ const LoadStock: React.FC = () => {
     setShowEmptyDialog(false);
     try {
       for (const item of emptyTruckItems) {
+        if (item.returnQty <= 0) continue;
+        
         await supabase
           .from('worker_stock')
           .update({ quantity: item.quantity - item.returnQty })
@@ -202,6 +209,10 @@ const LoadStock: React.FC = () => {
           });
         }
 
+        const keepNote = item.keepQty > 0 
+          ? ` | متبقي في الشاحنة: ${item.keepQty} (${item.keepReason || 'بدون سبب'})`
+          : '';
+
         await supabase.from('stock_movements').insert({
           product_id: item.product_id,
           branch_id: branchId,
@@ -210,7 +221,7 @@ const LoadStock: React.FC = () => {
           status: 'approved',
           created_by: currentWorkerId,
           worker_id: selectedWorker,
-          notes: 'تفريغ الشاحنة - إرجاع المنتجات المتبقية',
+          notes: `تفريغ الشاحنة - إرجاع ${item.returnQty} من ${item.product_name}${keepNote}`,
         });
       }
 
@@ -406,7 +417,7 @@ const LoadStock: React.FC = () => {
 
       {/* Empty Truck Confirmation Dialog */}
       <Dialog open={showEmptyDialog} onOpenChange={setShowEmptyDialog}>
-        <DialogContent className="max-w-md">
+        <DialogContent className="max-w-lg">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <PackageX className="w-5 h-5 text-destructive" />
@@ -414,28 +425,88 @@ const LoadStock: React.FC = () => {
             </DialogTitle>
             <DialogDescription>{t('stock.empty_truck_confirm')}</DialogDescription>
           </DialogHeader>
-          <div className="max-h-60 overflow-y-auto space-y-2">
-            {emptyTruckItems.map(item => (
-              <div key={item.product_id} className="flex items-center justify-between p-2 rounded-md border bg-muted/30">
-                <span className="font-medium text-sm">{item.product_name}</span>
-                <div className="flex items-center gap-3 text-xs">
-                  <span className="text-muted-foreground">{t('stock.in_truck')}: {item.quantity}</span>
-                  <span className="text-muted-foreground">{t('stock.orders_need')}: {item.pendingNeeded}</span>
-                  <Badge variant="destructive" className="text-xs">
-                    <ArrowLeftRight className="w-3 h-3 ml-1" />
-                    {item.returnQty}
-                  </Badge>
-                </div>
-              </div>
-            ))}
+          <div className="max-h-[50vh] overflow-y-auto space-y-3">
+            {emptyTruckItems.map((item, idx) => {
+              const maxReturn = Math.max(0, item.quantity - item.pendingNeeded);
+              return (
+                <Card key={item.product_id} className="border">
+                  <CardContent className="p-3 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="font-semibold text-sm">{item.product_name}</span>
+                      <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                        <span>{t('stock.in_truck')}: <strong>{item.quantity}</strong></span>
+                        <span>{t('stock.orders_need')}: <strong>{item.pendingNeeded}</strong></span>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <div className="flex-1">
+                        <Label className="text-xs">{t('stock.return_qty')}</Label>
+                        <Input
+                          type="number"
+                          min={0}
+                          max={maxReturn}
+                          value={item.returnQty}
+                          onFocus={e => e.target.select()}
+                          onChange={e => {
+                            const val = Math.min(Math.max(0, parseInt(e.target.value) || 0), maxReturn);
+                            setEmptyTruckItems(prev => prev.map((it, i) => i === idx ? { ...it, returnQty: val, keepQty: maxReturn - val } : it));
+                          }}
+                          className="text-center h-8"
+                        />
+                      </div>
+                      <div className="flex-1">
+                        <Label className="text-xs">{t('stock.keep_in_truck')}</Label>
+                        <Input
+                          type="number"
+                          min={0}
+                          max={maxReturn}
+                          value={item.keepQty}
+                          onFocus={e => e.target.select()}
+                          onChange={e => {
+                            const val = Math.min(Math.max(0, parseInt(e.target.value) || 0), maxReturn);
+                            setEmptyTruckItems(prev => prev.map((it, i) => i === idx ? { ...it, keepQty: val, returnQty: maxReturn - val } : it));
+                          }}
+                          className="text-center h-8"
+                        />
+                      </div>
+                    </div>
+                    {item.keepQty > 0 && (
+                      <div>
+                        <Label className="text-xs">{t('stock.keep_reason')}</Label>
+                        <Select
+                          value={item.keepReason}
+                          onValueChange={v => setEmptyTruckItems(prev => prev.map((it, i) => i === idx ? { ...it, keepReason: v } : it))}
+                        >
+                          <SelectTrigger className="h-8 text-xs">
+                            <SelectValue placeholder={t('stock.select_reason')} />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="cash_sale">{t('stock.reason_cash_sale')}</SelectItem>
+                            <SelectItem value="offer_gifts">{t('stock.reason_offer_gifts')}</SelectItem>
+                            <SelectItem value="reserve">{t('stock.reason_reserve')}</SelectItem>
+                            <SelectItem value="other">{t('stock.reason_other')}</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+              );
+            })}
+          </div>
+          <div className="flex items-center justify-between text-sm bg-muted/50 rounded-md p-2">
+            <span className="font-medium">{t('stock.total_return')}</span>
+            <Badge variant="destructive">
+              {emptyTruckItems.reduce((sum, it) => sum + it.returnQty, 0)} {t('stock.boxes')}
+            </Badge>
           </div>
           <DialogFooter className="gap-2">
             <Button variant="outline" onClick={() => setShowEmptyDialog(false)}>
               {t('common.cancel')}
             </Button>
-            <Button variant="destructive" onClick={handleEmptyTruckConfirm} disabled={isEmptying}>
+            <Button variant="destructive" onClick={handleEmptyTruckConfirm} disabled={isEmptying || emptyTruckItems.every(it => it.returnQty === 0)}>
               {isEmptying && <Loader2 className="w-4 h-4 animate-spin ml-2" />}
-              {t('stock.empty_truck')}
+              {t('stock.confirm_return')}
             </Button>
           </DialogFooter>
         </DialogContent>
