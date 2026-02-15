@@ -234,7 +234,6 @@ const PricingGroupsTab: React.FC = () => {
           price_gros: sourceProduct.price_gros,
           price_invoice: sourceProduct.price_invoice,
           price_retail: sourceProduct.price_retail,
-          price_no_invoice: sourceProduct.price_no_invoice,
         })
         .in('id', targetIds);
 
@@ -535,8 +534,6 @@ const PricingGroupsTab: React.FC = () => {
                     <span className="font-medium">{src.price_invoice || 0} دج</span>
                     <span className="text-muted-foreground">تجزئة:</span>
                     <span className="font-medium">{src.price_retail || 0} دج</span>
-                    <span className="text-muted-foreground">بدون فاتورة:</span>
-                    <span className="font-medium">{src.price_no_invoice || 0} دج</span>
                   </div>
                 </div>
               );
