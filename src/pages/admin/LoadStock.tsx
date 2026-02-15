@@ -7,6 +7,7 @@ import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Plus, Loader2, Trash2, Truck, AlertTriangle, Package, CheckCircle, PackageX, ArrowLeftRight } from 'lucide-react';
+import { Switch } from '@/components/ui/switch';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from '@/components/ui/dialog';
 import { toast } from 'sonner';
 import { useWarehouseStock } from '@/hooks/useWarehouseStock';
@@ -49,6 +50,7 @@ const LoadStock: React.FC = () => {
   const [isEmptying, setIsEmptying] = useState(false);
   const [emptyTruckItems, setEmptyTruckItems] = useState<EmptyTruckItem[]>([]);
   const [showEmptyDialog, setShowEmptyDialog] = useState(false);
+  const [allocationMode, setAllocationMode] = useState(false);
 
   const { data: suggestions = [], isLoading: suggestionsLoading } = useWorkerLoadSuggestions(
     selectedWorker || null
@@ -194,6 +196,7 @@ const LoadStock: React.FC = () => {
     }
 
     setEmptyTruckItems(itemsToReturn);
+    setAllocationMode(false);
     setShowEmptyDialog(true);
   };
 
@@ -446,9 +449,26 @@ const LoadStock: React.FC = () => {
             </DialogTitle>
             <DialogDescription>{t('stock.empty_truck_confirm')}</DialogDescription>
           </DialogHeader>
+          {/* Allocation mode switch */}
+          <div className="flex items-center justify-between bg-muted/50 rounded-md p-2">
+            <Label className="text-sm font-medium">{t('stock.allocation_mode')}</Label>
+            <Switch checked={allocationMode} onCheckedChange={checked => {
+              setAllocationMode(checked);
+              // Reset allocations when toggling
+              setEmptyTruckItems(prev => prev.map(it => {
+                const maxReturn = Math.max(0, it.quantity - it.pendingNeeded);
+                return { ...it, returnQty: checked ? maxReturn : maxReturn, keepAllocations: [] };
+              }));
+            }} />
+          </div>
+
           <div className="max-h-[50vh] overflow-y-auto space-y-3">
             {emptyTruckItems.map((item, idx) => {
               const maxReturn = Math.max(0, item.quantity - item.pendingNeeded);
+              const totalKeep = item.keepAllocations.reduce((s, a) => s + a.quantity, 0);
+              const derivedReturnQty = allocationMode ? Math.max(0, maxReturn - totalKeep) : item.returnQty;
+              const extraNeeded = allocationMode && totalKeep > maxReturn ? totalKeep - maxReturn : 0;
+
               return (
                 <Card key={item.product_id} className="border">
                   <CardContent className="p-3 space-y-2">
@@ -459,57 +479,115 @@ const LoadStock: React.FC = () => {
                         <span>{t('stock.orders_need')}: <strong>{item.pendingNeeded}</strong></span>
                       </div>
                     </div>
-                    <div className="flex items-center gap-3">
-                      <div className="flex-1">
-                        <Label className="text-xs">{t('stock.return_qty')}</Label>
-                        <Input
-                          type="number"
-                          min={0}
-                          max={maxReturn}
-                          value={item.returnQty}
-                          onFocus={e => e.target.select()}
-                          onChange={e => {
-                            const val = Math.min(Math.max(0, parseInt(e.target.value) || 0), maxReturn);
-                            setEmptyTruckItems(prev => prev.map((it, i) => i === idx ? { ...it, returnQty: val, keepAllocations: [] } : it));
-                          }}
-                          className="text-center h-8"
-                        />
-                      </div>
-                      <div className="flex-1">
-                        <Label className="text-xs">{t('stock.keep_in_truck')}</Label>
-                        <div className="h-8 flex items-center justify-center text-sm font-medium rounded-md border bg-muted/50">
-                          {maxReturn - item.returnQty}
-                        </div>
-                      </div>
-                    </div>
-                    {maxReturn - item.returnQty > 0 && (
-                      <div className="space-y-1.5 border-t pt-2">
-                        <Label className="text-xs font-medium">{t('stock.keep_reason_details')}</Label>
-                        {KEEP_REASONS.map(reason => {
-                          const allocation = item.keepAllocations.find(a => a.reason === reason);
-                          return (
-                            <div key={reason} className="flex items-center gap-2">
-                              <span className="text-xs flex-1">{t(`stock.reason_${reason}`)}</span>
-                              <Input
-                                type="number"
-                                min={0}
-                                value={allocation?.quantity || 0}
-                                onFocus={e => e.target.select()}
-                                onChange={e => {
-                                  const val = Math.max(0, parseInt(e.target.value) || 0);
-                                  setEmptyTruckItems(prev => prev.map((it, i) => {
-                                    if (i !== idx) return it;
-                                    const newAllocations = it.keepAllocations.filter(a => a.reason !== reason);
-                                    if (val > 0) newAllocations.push({ reason, quantity: val });
-                                    return { ...it, keepAllocations: newAllocations };
-                                  }));
-                                }}
-                                className="w-20 text-center h-7 text-xs"
-                              />
+
+                    {!allocationMode ? (
+                      <>
+                        {/* Default mode: edit return qty */}
+                        <div className="flex items-center gap-3">
+                          <div className="flex-1">
+                            <Label className="text-xs">{t('stock.return_qty')}</Label>
+                            <Input
+                              type="number"
+                              min={0}
+                              max={maxReturn}
+                              value={item.returnQty}
+                              onFocus={e => e.target.select()}
+                              onChange={e => {
+                                const val = Math.min(Math.max(0, parseInt(e.target.value) || 0), maxReturn);
+                                setEmptyTruckItems(prev => prev.map((it, i) => i === idx ? { ...it, returnQty: val, keepAllocations: [] } : it));
+                              }}
+                              className="text-center h-8"
+                            />
+                          </div>
+                          <div className="flex-1">
+                            <Label className="text-xs">{t('stock.keep_in_truck')}</Label>
+                            <div className="h-8 flex items-center justify-center text-sm font-medium rounded-md border bg-muted/50">
+                              {maxReturn - item.returnQty}
                             </div>
-                          );
-                        })}
-                      </div>
+                          </div>
+                        </div>
+                        {maxReturn - item.returnQty > 0 && (
+                          <div className="space-y-1.5 border-t pt-2">
+                            <Label className="text-xs font-medium">{t('stock.keep_reason_details')}</Label>
+                            {KEEP_REASONS.map(reason => {
+                              const allocation = item.keepAllocations.find(a => a.reason === reason);
+                              return (
+                                <div key={reason} className="flex items-center gap-2">
+                                  <span className="text-xs flex-1">{t(`stock.reason_${reason}`)}</span>
+                                  <Input
+                                    type="number"
+                                    min={0}
+                                    value={allocation?.quantity || 0}
+                                    onFocus={e => e.target.select()}
+                                    onChange={e => {
+                                      const val = Math.max(0, parseInt(e.target.value) || 0);
+                                      setEmptyTruckItems(prev => prev.map((it, i) => {
+                                        if (i !== idx) return it;
+                                        const newAllocations = it.keepAllocations.filter(a => a.reason !== reason);
+                                        if (val > 0) newAllocations.push({ reason, quantity: val });
+                                        return { ...it, keepAllocations: newAllocations };
+                                      }));
+                                    }}
+                                    className="w-20 text-center h-7 text-xs"
+                                  />
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </>
+                    ) : (
+                      <>
+                        {/* Allocation mode: edit keep allocations, derive return */}
+                        <div className="space-y-1.5">
+                          <Label className="text-xs font-medium">{t('stock.keep_reason_details')}</Label>
+                          {KEEP_REASONS.map(reason => {
+                            const allocation = item.keepAllocations.find(a => a.reason === reason);
+                            return (
+                              <div key={reason} className="flex items-center gap-2">
+                                <span className="text-xs flex-1">{t(`stock.reason_${reason}`)}</span>
+                                <Input
+                                  type="number"
+                                  min={0}
+                                  value={allocation?.quantity || 0}
+                                  onFocus={e => e.target.select()}
+                                  onChange={e => {
+                                    const val = Math.max(0, parseInt(e.target.value) || 0);
+                                    setEmptyTruckItems(prev => prev.map((it, i) => {
+                                      if (i !== idx) return it;
+                                      const newAllocations = it.keepAllocations.filter(a => a.reason !== reason);
+                                      if (val > 0) newAllocations.push({ reason, quantity: val });
+                                      const newTotalKeep = newAllocations.reduce((s, a) => s + a.quantity, 0);
+                                      return { ...it, keepAllocations: newAllocations, returnQty: Math.max(0, maxReturn - newTotalKeep) };
+                                    }));
+                                  }}
+                                  className="w-20 text-center h-7 text-xs"
+                                />
+                              </div>
+                            );
+                          })}
+                        </div>
+                        <div className="flex items-center gap-3">
+                          <div className="flex-1">
+                            <Label className="text-xs">{t('stock.keep_in_truck')}</Label>
+                            <div className="h-8 flex items-center justify-center text-sm font-medium rounded-md border bg-muted/50">
+                              {totalKeep}
+                            </div>
+                          </div>
+                          <div className="flex-1">
+                            <Label className="text-xs">{t('stock.return_qty')}</Label>
+                            <div className="h-8 flex items-center justify-center text-sm font-medium rounded-md border bg-muted/50">
+                              {derivedReturnQty}
+                            </div>
+                          </div>
+                        </div>
+                        {extraNeeded > 0 && (
+                          <div className="flex items-center gap-2 text-xs text-amber-600 bg-amber-50 dark:bg-amber-950/30 rounded-md p-2">
+                            <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                            <span>{t('stock.extra_needed').replace('{qty}', String(extraNeeded))}</span>
+                          </div>
+                        )}
+                      </>
                     )}
                   </CardContent>
                 </Card>

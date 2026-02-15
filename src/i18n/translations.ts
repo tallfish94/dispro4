@@ -863,6 +863,8 @@ export const translations: Translations = {
   'stock.reason_other': { ar: 'أخرى', fr: 'Autre', en: 'Other' },
   'stock.total_return': { ar: 'إجمالي المرتجع', fr: 'Total retour', en: 'Total Return' },
   'stock.confirm_return': { ar: 'تأكيد الإرجاع', fr: 'Confirmer le retour', en: 'Confirm Return' },
+  'stock.allocation_mode': { ar: 'توزيع الكميات المتبقية أولاً', fr: 'Répartir les quantités restantes d\'abord', en: 'Allocate remaining first' },
+  'stock.extra_needed': { ar: 'يجب إضافة {qty} وحدة إضافية لتغطية التوزيع المطلوب', fr: '{qty} unités supplémentaires nécessaires', en: '{qty} extra units needed to cover allocation' },
   'stock.not_in_warehouse': { ar: 'غير متوفر في المخزن', fr: 'Indisponible en stock', en: 'Not in warehouse' },
   'stock.deducted_on_delivery': { ar: 'تم خصم المنتجات من رصيدك', fr: 'Produits déduits de votre stock', en: 'Products deducted from your stock' },
   'stock.direct_sale': { ar: 'بيع مباشر', fr: 'Vente directe', en: 'Direct Sale' },
