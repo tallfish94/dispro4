@@ -6,12 +6,14 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Plus, Loader2, Trash2, Truck, AlertTriangle, Package, CheckCircle, PackageX, ArrowLeftRight } from 'lucide-react';
+import { Plus, Loader2, Trash2, Truck, AlertTriangle, Package, CheckCircle, PackageX, ArrowLeftRight, User, ChevronDown } from 'lucide-react';
 import { Switch } from '@/components/ui/switch';
+import WorkerPickerDialog from '@/components/stock/WorkerPickerDialog';
+import ProductPickerDialog from '@/components/stock/ProductPickerDialog';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from '@/components/ui/dialog';
 import { toast } from 'sonner';
 import { useWarehouseStock } from '@/hooks/useWarehouseStock';
-import { useWorkerLoadSuggestions } from '@/hooks/useStockAlerts';
+import { useWorkerLoadSuggestions, useStockAlerts } from '@/hooks/useStockAlerts';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useQueryClient } from '@tanstack/react-query';
@@ -54,6 +56,10 @@ const LoadStock: React.FC = () => {
   const [isEmptying, setIsEmptying] = useState(false);
   const [emptyTruckItems, setEmptyTruckItems] = useState<EmptyTruckItem[]>([]);
   const [showEmptyDialog, setShowEmptyDialog] = useState(false);
+  const [showWorkerPicker, setShowWorkerPicker] = useState(false);
+  const [productPickerIndex, setProductPickerIndex] = useState<number | null>(null);
+
+  const { data: stockAlerts = [] } = useStockAlerts();
 
   const { data: suggestions = [], isLoading: suggestionsLoading } = useWorkerLoadSuggestions(
     selectedWorker || null
@@ -305,16 +311,17 @@ const LoadStock: React.FC = () => {
         <CardContent className="p-4 space-y-4">
           <div className="space-y-2">
             <Label>{t('stock.select_worker')}</Label>
-            <Select value={selectedWorker} onValueChange={setSelectedWorker}>
-              <SelectTrigger>
-                <SelectValue placeholder={t('stock.select_worker')} />
-              </SelectTrigger>
-              <SelectContent>
-                {workers.map(w => (
-                  <SelectItem key={w.id} value={w.id}>{w.full_name}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <Button
+              variant="outline"
+              className="w-full justify-between h-11"
+              onClick={() => setShowWorkerPicker(true)}
+            >
+              <div className="flex items-center gap-2">
+                <User className="w-4 h-4 text-primary" />
+                <span>{selectedWorker ? workers.find(w => w.id === selectedWorker)?.full_name : t('stock.select_worker')}</span>
+              </div>
+              <ChevronDown className="w-4 h-4 text-muted-foreground" />
+            </Button>
           </div>
 
           {/* Worker Stock Summary */}
@@ -380,20 +387,25 @@ const LoadStock: React.FC = () => {
                 <Card key={index} className="border p-3 space-y-2">
                   <div className="flex gap-2 items-end">
                     <div className="flex-1">
-                      <Select value={item.product_id} onValueChange={v => updateItem(index, 'product_id', v)}>
-                        <SelectTrigger>
-                          <SelectValue placeholder={t('stock.product')} />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {allProductOptions.map(opt => (
-                            <SelectItem key={opt.id} value={opt.id}>
-                              <span className={opt.warehouseQty === 0 ? 'text-destructive' : ''}>
-                                {opt.name} ({opt.warehouseQty})
-                              </span>
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
+                      <Button
+                        variant="outline"
+                        className="w-full justify-between h-10 text-start"
+                        onClick={() => setProductPickerIndex(index)}
+                      >
+                        <div className="flex items-center gap-2 truncate">
+                          <Package className="w-4 h-4 text-primary shrink-0" />
+                          <span className="truncate">
+                            {item.product_id
+                              ? allProductOptions.find(p => p.id === item.product_id)?.name || t('stock.product')
+                              : t('stock.product')}
+                          </span>
+                        </div>
+                        {item.product_id && (
+                          <Badge variant="secondary" className="text-xs ms-2 shrink-0">
+                            {available}
+                          </Badge>
+                        )}
+                      </Button>
                     </div>
                     <div className="w-24">
                       <Input
@@ -704,6 +716,30 @@ const LoadStock: React.FC = () => {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Worker Picker Dialog */}
+      <WorkerPickerDialog
+        open={showWorkerPicker}
+        onOpenChange={setShowWorkerPicker}
+        workers={workers}
+        selectedWorkerId={selectedWorker}
+        onSelect={setSelectedWorker}
+        stockAlerts={stockAlerts}
+      />
+
+      {/* Product Picker Dialog */}
+      <ProductPickerDialog
+        open={productPickerIndex !== null}
+        onOpenChange={open => { if (!open) setProductPickerIndex(null); }}
+        products={allProductOptions}
+        selectedProductIds={items.map(i => i.product_id).filter(Boolean)}
+        onSelect={productId => {
+          if (productPickerIndex !== null) {
+            updateItem(productPickerIndex, 'product_id', productId);
+            setProductPickerIndex(null);
+          }
+        }}
+      />
     </div>
   );
 };
