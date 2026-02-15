@@ -33,7 +33,7 @@ interface WorkerStockRow {
 
 // Calculate the box price based on pricing unit
 const calcBoxPrice = (p: any): number => {
-  const rawPrice = Number(p?.price_gros || p?.price_no_invoice || p?.price_invoice || p?.price_retail || 0);
+  const rawPrice = Number(p?.price_gros || p?.price_super_gros || p?.price_retail || p?.price_invoice || 0);
   if (!rawPrice) return 0;
   const pricingUnit = p?.pricing_unit || 'box';
   if (pricingUnit === 'kg') {
