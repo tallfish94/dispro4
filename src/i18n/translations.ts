@@ -918,6 +918,7 @@ export const translations: Translations = {
   'accounting.no_product_movements': { ar: 'لا توجد حركة منتجات في هذه الفترة', fr: 'Aucun mouvement de produits', en: 'No product movements in this period' },
   'accounting.truck_stock': { ar: 'رصيد الشاحنة', fr: 'Stock camion', en: 'Truck Stock' },
   'accounting.unit_price': { ar: 'سعر الوحدة', fr: 'Prix unitaire', en: 'Unit Price' },
+  'accounting.selling_unit': { ar: 'وحدة البيع', fr: 'Unité de vente', en: 'Selling Unit' },
   'accounting.total_value': { ar: 'القيمة الإجمالية', fr: 'Valeur totale', en: 'Total Value' },
   'accounting.no_truck_stock': { ar: 'لا يوجد مخزون في الشاحنة', fr: 'Aucun stock dans le camion', en: 'No truck stock' },
   'accounting.sales_details': { ar: 'تفاصيل المبيعات', fr: 'Détails des ventes', en: 'Sales Details' },
