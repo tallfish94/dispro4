@@ -6,7 +6,8 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Plus, Loader2, Trash2, Truck, AlertTriangle, Package, CheckCircle, PackageX } from 'lucide-react';
+import { Plus, Loader2, Trash2, Truck, AlertTriangle, Package, CheckCircle, PackageX, ArrowLeftRight } from 'lucide-react';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from '@/components/ui/dialog';
 import { toast } from 'sonner';
 import { useWarehouseStock } from '@/hooks/useWarehouseStock';
 import { useWorkerLoadSuggestions } from '@/hooks/useStockAlerts';
@@ -29,6 +30,8 @@ const LoadStock: React.FC = () => {
   const [items, setItems] = useState<LoadItem[]>([{ product_id: '', quantity: 1 }]);
   const [isSaving, setIsSaving] = useState(false);
   const [isEmptying, setIsEmptying] = useState(false);
+  const [emptyTruckItems, setEmptyTruckItems] = useState<{ product_id: string; product_name: string; quantity: number; pendingNeeded: number; returnQty: number; id: string }[]>([]);
+  const [showEmptyDialog, setShowEmptyDialog] = useState(false);
 
   const { data: suggestions = [], isLoading: suggestionsLoading } = useWorkerLoadSuggestions(
     selectedWorker || null
@@ -125,14 +128,13 @@ const LoadStock: React.FC = () => {
     return options.sort((a, b) => a.name.localeCompare(b.name));
   }, [warehouseStock, products]);
 
-  // Empty truck function
-  const handleEmptyTruck = async () => {
+  // Calculate items to return and show dialog
+  const handleEmptyTruckPreview = async () => {
     if (!selectedWorker || !branchId || !currentWorkerId) return;
 
-    // Get worker stock
     const { data: workerStock } = await supabase
       .from('worker_stock')
-      .select('id, product_id, quantity')
+      .select('id, product_id, quantity, product:products(name)')
       .eq('worker_id', selectedWorker)
       .gt('quantity', 0);
 
@@ -141,7 +143,6 @@ const LoadStock: React.FC = () => {
       return;
     }
 
-    // Get pending orders quantities for this worker
     const { data: orders } = await supabase
       .from('orders')
       .select('order_items:order_items(product_id, quantity)')
@@ -155,10 +156,12 @@ const LoadStock: React.FC = () => {
       }
     }
 
-    // Find items to return (stock - pending orders)
     const itemsToReturn = workerStock
       .map(ws => ({
-        ...ws,
+        id: ws.id,
+        product_id: ws.product_id,
+        product_name: (ws.product as any)?.name || ws.product_id,
+        quantity: ws.quantity,
         pendingNeeded: pendingQty[ws.product_id] || 0,
         returnQty: Math.max(0, ws.quantity - (pendingQty[ws.product_id] || 0)),
       }))
@@ -169,18 +172,22 @@ const LoadStock: React.FC = () => {
       return;
     }
 
-    if (!confirm(t('stock.empty_truck_confirm'))) return;
+    setEmptyTruckItems(itemsToReturn);
+    setShowEmptyDialog(true);
+  };
 
+  // Execute empty truck
+  const handleEmptyTruckConfirm = async () => {
+    if (!branchId || !currentWorkerId) return;
     setIsEmptying(true);
+    setShowEmptyDialog(false);
     try {
-      for (const item of itemsToReturn) {
-        // Reduce worker stock
+      for (const item of emptyTruckItems) {
         await supabase
           .from('worker_stock')
           .update({ quantity: item.quantity - item.returnQty })
           .eq('id', item.id);
 
-        // Return to warehouse
         const existingWarehouse = warehouseStock.find(s => s.product_id === item.product_id);
         if (existingWarehouse) {
           await supabase
@@ -195,7 +202,6 @@ const LoadStock: React.FC = () => {
           });
         }
 
-        // Record return movement
         await supabase.from('stock_movements').insert({
           product_id: item.product_id,
           branch_id: branchId,
@@ -387,7 +393,7 @@ const LoadStock: React.FC = () => {
           {selectedWorker && (
             <Button
               variant="outline"
-              onClick={handleEmptyTruck}
+              onClick={handleEmptyTruckPreview}
               disabled={isEmptying}
               className="w-full text-destructive border-destructive/30 hover:bg-destructive/5"
             >
@@ -397,6 +403,43 @@ const LoadStock: React.FC = () => {
           )}
         </CardContent>
       </Card>
+
+      {/* Empty Truck Confirmation Dialog */}
+      <Dialog open={showEmptyDialog} onOpenChange={setShowEmptyDialog}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <PackageX className="w-5 h-5 text-destructive" />
+              {t('stock.empty_truck')}
+            </DialogTitle>
+            <DialogDescription>{t('stock.empty_truck_confirm')}</DialogDescription>
+          </DialogHeader>
+          <div className="max-h-60 overflow-y-auto space-y-2">
+            {emptyTruckItems.map(item => (
+              <div key={item.product_id} className="flex items-center justify-between p-2 rounded-md border bg-muted/30">
+                <span className="font-medium text-sm">{item.product_name}</span>
+                <div className="flex items-center gap-3 text-xs">
+                  <span className="text-muted-foreground">{t('stock.in_truck')}: {item.quantity}</span>
+                  <span className="text-muted-foreground">{t('stock.orders_need')}: {item.pendingNeeded}</span>
+                  <Badge variant="destructive" className="text-xs">
+                    <ArrowLeftRight className="w-3 h-3 ml-1" />
+                    {item.returnQty}
+                  </Badge>
+                </div>
+              </div>
+            ))}
+          </div>
+          <DialogFooter className="gap-2">
+            <Button variant="outline" onClick={() => setShowEmptyDialog(false)}>
+              {t('common.cancel')}
+            </Button>
+            <Button variant="destructive" onClick={handleEmptyTruckConfirm} disabled={isEmptying}>
+              {isEmptying && <Loader2 className="w-4 h-4 animate-spin ml-2" />}
+              {t('stock.empty_truck')}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };
