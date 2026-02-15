@@ -113,6 +113,7 @@ export interface Order {
   status: OrderStatus;
   payment_type: PaymentType;
   payment_status: PaymentStatus;
+  invoice_payment_method: string | null;
   partial_amount: number | null;
   notes: string | null;
   delivery_date: string | null;
