@@ -62,31 +62,43 @@ const ProductStockSummary: React.FC<ProductStockSummaryProps> = ({
 }) => {
   const { t } = useLanguage();
 
-  // Fetch sold products from stock_movements (delivery type)
-  const { data: soldProducts, isLoading: soldLoading } = useQuery({
+  // Fetch sold products from stock_movements (delivery type) AND orders for totals
+  const { data: salesData, isLoading: soldLoading } = useQuery({
     queryKey: ['sold-products-summary', workerId, periodStart, periodEnd],
-    queryFn: async (): Promise<SoldProductRow[]> => {
+    queryFn: async () => {
       const periodEndFull = periodEnd + 'T23:59:59';
+
+      // Get delivered orders total
+      const { data: orders } = await supabase
+        .from('orders')
+        .select('id, total_amount')
+        .eq('assigned_worker_id', workerId)
+        .eq('status', 'delivered')
+        .gte('updated_at', periodStart)
+        .lte('updated_at', periodEndFull);
+
+      const ordersTotalSales = orders?.reduce((s, o) => s + Number(o.total_amount || 0), 0) || 0;
+      const orderIds = orders?.map(o => o.id) || [];
 
       // Get delivery movements for this worker in period
       const { data: movements } = await supabase
         .from('stock_movements')
-        .select('quantity, product:products(name, price_gros, price_super_gros, price_invoice, price_retail, pricing_unit, weight_per_box, pieces_per_box)')
+        .select('order_id, quantity, product:products(name, price_gros, price_super_gros, price_invoice, price_retail, pricing_unit, weight_per_box, pieces_per_box)')
         .eq('worker_id', workerId)
         .eq('movement_type', 'delivery')
         .gte('created_at', periodStart)
         .lte('created_at', periodEndFull);
 
-      if (!movements || movements.length === 0) return [];
-
       // Aggregate by product
       const productMap: Record<string, SoldProductRow> = {};
-      for (const item of movements) {
+      const trackedOrderIds = new Set<string>();
+      for (const item of (movements || [])) {
         const product = (item as any).product;
         const name = product?.name || '';
         const boxPrice = calcBoxPrice(product);
         const rawPrice = getRawUnitPrice(product);
         const pricingUnit = product?.pricing_unit || 'box';
+        if ((item as any).order_id) trackedOrderIds.add((item as any).order_id);
 
         if (!productMap[name]) {
           productMap[name] = {
@@ -102,10 +114,16 @@ const ProductStockSummary: React.FC<ProductStockSummaryProps> = ({
         productMap[name].total_value += Number(item.quantity || 0) * boxPrice;
       }
 
-      return Object.values(productMap).filter(r => r.quantity > 0).sort((a, b) => b.total_value - a.total_value);
+      const soldProducts = Object.values(productMap).filter(r => r.quantity > 0).sort((a, b) => b.total_value - a.total_value);
+      const trackedTotal = soldProducts.reduce((s, r) => s + r.total_value, 0);
+      const untrackedCount = orderIds.filter(id => !trackedOrderIds.has(id)).length;
+
+      return { soldProducts, ordersTotalSales, trackedTotal, untrackedCount };
     },
     enabled: !!workerId && !!periodStart && !!periodEnd,
   });
+
+  const soldProducts = salesData?.soldProducts || [];
 
   // Fetch customer sales summary
   const { data: customerSales, isLoading: customersLoading } = useQuery({
@@ -170,8 +188,10 @@ const ProductStockSummary: React.FC<ProductStockSummaryProps> = ({
 
   const totalTruckValue = truckStock?.reduce((s, r) => s + r.total_value, 0) || 0;
   const totalTruckQty = truckStock?.reduce((s, r) => s + r.quantity, 0) || 0;
-  const totalSoldValue = soldProducts?.reduce((s, r) => s + r.total_value, 0) || 0;
-  const totalSoldQty = soldProducts?.reduce((s, r) => s + r.quantity, 0) || 0;
+  const totalSoldValue = salesData?.ordersTotalSales || 0;
+  const trackedSoldValue = salesData?.trackedTotal || 0;
+  const totalSoldQty = soldProducts.reduce((s, r) => s + r.quantity, 0);
+  const untrackedCount = salesData?.untrackedCount || 0;
   const totalCustomerSales = customerSales?.reduce((s, r) => s + r.total_amount, 0) || 0;
 
   if (soldLoading && truckLoading && customersLoading) {
@@ -257,8 +277,14 @@ const ProductStockSummary: React.FC<ProductStockSummaryProps> = ({
             <span>{totalSoldQty}</span>
             <span>-</span>
             <span>-</span>
-            <span className="text-primary">{totalSoldValue.toLocaleString()} DA</span>
+            <span className="text-primary">{trackedSoldValue.toLocaleString()} DA</span>
           </div>
+
+          {untrackedCount > 0 && (
+            <div className="bg-yellow-50 dark:bg-yellow-900/10 border border-yellow-200 dark:border-yellow-800 rounded-lg p-2 text-xs text-yellow-800 dark:text-yellow-400">
+              ⚠️ {untrackedCount} {t('accounting.orders_count')} {t('accounting.untracked_orders')} ({(totalSoldValue - trackedSoldValue).toLocaleString()} DA)
+            </div>
+          )}
         </div>
       )}
 
