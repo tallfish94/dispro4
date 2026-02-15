@@ -61,7 +61,9 @@ export const useSessionCalculations = (params: SessionCalcParams | null) => {
       if (!params) return getEmptyCalculations();
 
       const { workerId, periodStart, periodEnd } = params;
-      const periodEndFull = periodEnd + 'T23:59:59';
+      // Use Algeria timezone (UTC+1) for accurate local date filtering
+      const periodStartTz = periodStart + 'T00:00:00+01:00';
+      const periodEndTz = periodEnd + 'T23:59:59+01:00';
 
       // 1. Fetch delivered orders with their items and product prices
       const { data: orders } = await supabase
@@ -69,16 +71,16 @@ export const useSessionCalculations = (params: SessionCalcParams | null) => {
         .select('id, total_amount, payment_status, payment_type, invoice_payment_method, partial_amount, order_items(quantity, unit_price, total_price, product:products(price_gros, price_super_gros, price_retail, price_invoice, pricing_unit, weight_per_box, pieces_per_box))')
         .eq('assigned_worker_id', workerId)
         .eq('status', 'delivered')
-        .gte('updated_at', periodStart)
-        .lte('updated_at', periodEndFull);
+        .gte('updated_at', periodStartTz)
+        .lte('updated_at', periodEndTz);
 
       // 2. Fetch debt payments (collections) in period
       const { data: debtPayments } = await supabase
         .from('debt_payments')
         .select('amount, payment_method')
         .eq('worker_id', workerId)
-        .gte('collected_at', periodStart)
-        .lte('collected_at', periodEndFull);
+        .gte('collected_at', periodStartTz)
+        .lte('collected_at', periodEndTz);
 
       // 3. Fetch expenses with payment_method
       const { data: expenseData } = await supabase

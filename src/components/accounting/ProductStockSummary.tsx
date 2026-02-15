@@ -66,7 +66,8 @@ const ProductStockSummary: React.FC<ProductStockSummaryProps> = ({
   const { data: salesData, isLoading: soldLoading } = useQuery({
     queryKey: ['sold-products-summary', workerId, periodStart, periodEnd],
     queryFn: async () => {
-      const periodEndFull = periodEnd + 'T23:59:59';
+      const periodStartTz = periodStart + 'T00:00:00+01:00';
+      const periodEndTz = periodEnd + 'T23:59:59+01:00';
 
       // Get delivered orders total
       const { data: orders } = await supabase
@@ -74,8 +75,8 @@ const ProductStockSummary: React.FC<ProductStockSummaryProps> = ({
         .select('id, total_amount')
         .eq('assigned_worker_id', workerId)
         .eq('status', 'delivered')
-        .gte('updated_at', periodStart)
-        .lte('updated_at', periodEndFull);
+        .gte('updated_at', periodStartTz)
+        .lte('updated_at', periodEndTz);
 
       const ordersTotalSales = orders?.reduce((s, o) => s + Number(o.total_amount || 0), 0) || 0;
       const orderIds = orders?.map(o => o.id) || [];
@@ -86,8 +87,8 @@ const ProductStockSummary: React.FC<ProductStockSummaryProps> = ({
         .select('order_id, quantity, product:products(name, price_gros, price_super_gros, price_invoice, price_retail, pricing_unit, weight_per_box, pieces_per_box)')
         .eq('worker_id', workerId)
         .eq('movement_type', 'delivery')
-        .gte('created_at', periodStart)
-        .lte('created_at', periodEndFull);
+        .gte('created_at', periodStartTz)
+        .lte('created_at', periodEndTz);
 
       // Aggregate by product
       const productMap: Record<string, SoldProductRow> = {};
@@ -129,15 +130,15 @@ const ProductStockSummary: React.FC<ProductStockSummaryProps> = ({
   const { data: customerSales, isLoading: customersLoading } = useQuery({
     queryKey: ['customer-sales-summary', workerId, periodStart, periodEnd],
     queryFn: async (): Promise<CustomerSaleRow[]> => {
-      const periodEndFull = periodEnd + 'T23:59:59';
+      const periodEndTz2 = periodEnd + 'T23:59:59+01:00';
 
       const { data: orders } = await supabase
         .from('orders')
         .select('customer_id, total_amount, customer:customers(name)')
         .eq('assigned_worker_id', workerId)
         .eq('status', 'delivered')
-        .gte('updated_at', periodStart)
-        .lte('updated_at', periodEndFull);
+        .gte('updated_at', periodStart + 'T00:00:00+01:00')
+        .lte('updated_at', periodEndTz2);
 
       if (!orders || orders.length === 0) return [];
 
