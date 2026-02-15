@@ -281,6 +281,7 @@ const DirectSaleDialog: React.FC<DirectSaleDialogProps> = ({ open, onOpenChange,
     notes?: string;
     isFullPayment: boolean;
   }) => {
+    if (isSaving) return; // Prevent double submission
     setIsSaving(true);
     try {
       const paymentStatus = paymentData.isFullPayment ? 'cash' : 'partial';
