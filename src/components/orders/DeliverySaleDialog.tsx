@@ -238,8 +238,15 @@ const DeliverySaleDialog: React.FC<DeliverySaleDialogProps> = ({ open, onOpenCha
         }
       }
 
-      // Update order status and total
-      const paymentStatus = paymentData.isFullPayment ? 'cash' : 'partial';
+      // Determine correct payment status based on invoice payment method
+      let paymentStatus: string;
+      if (!paymentData.isFullPayment) {
+        paymentStatus = 'partial';
+      } else if (order.payment_type === 'with_invoice' && (order as any).invoice_payment_method === 'check') {
+        paymentStatus = 'check';
+      } else {
+        paymentStatus = 'cash';
+      }
       await supabase.from('orders').update({
         status: 'delivered',
         total_amount: totals.totalAmount,
