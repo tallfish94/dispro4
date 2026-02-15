@@ -20,6 +20,23 @@ interface LoadItem {
   quantity: number;
 }
 
+interface KeepAllocation {
+  reason: string;
+  quantity: number;
+}
+
+interface EmptyTruckItem {
+  id: string;
+  product_id: string;
+  product_name: string;
+  quantity: number;
+  pendingNeeded: number;
+  returnQty: number;
+  keepAllocations: KeepAllocation[];
+}
+
+const KEEP_REASONS = ['cash_sale', 'offer_gifts', 'reserve', 'other'] as const;
+
 const LoadStock: React.FC = () => {
   const { t } = useLanguage();
   const { workerId: currentWorkerId } = useAuth();
@@ -30,7 +47,7 @@ const LoadStock: React.FC = () => {
   const [items, setItems] = useState<LoadItem[]>([{ product_id: '', quantity: 1 }]);
   const [isSaving, setIsSaving] = useState(false);
   const [isEmptying, setIsEmptying] = useState(false);
-  const [emptyTruckItems, setEmptyTruckItems] = useState<{ product_id: string; product_name: string; quantity: number; pendingNeeded: number; returnQty: number; keepQty: number; keepReason: string; id: string }[]>([]);
+  const [emptyTruckItems, setEmptyTruckItems] = useState<EmptyTruckItem[]>([]);
   const [showEmptyDialog, setShowEmptyDialog] = useState(false);
 
   const { data: suggestions = [], isLoading: suggestionsLoading } = useWorkerLoadSuggestions(
@@ -166,11 +183,10 @@ const LoadStock: React.FC = () => {
           quantity: ws.quantity,
           pendingNeeded: pendingQty[ws.product_id] || 0,
           returnQty: maxReturn,
-          keepQty: 0,
-          keepReason: '',
+          keepAllocations: [] as KeepAllocation[],
         };
       })
-      .filter(ws => ws.returnQty > 0);
+      .filter(ws => (ws.quantity - ws.pendingNeeded) > 0);
 
     if (itemsToReturn.length === 0) {
       toast.error(t('stock.empty_truck_nothing'));
@@ -209,8 +225,13 @@ const LoadStock: React.FC = () => {
           });
         }
 
-        const keepNote = item.keepQty > 0 
-          ? ` | متبقي في الشاحنة: ${item.keepQty} (${item.keepReason || 'بدون سبب'})`
+        const totalKeep = item.keepAllocations.reduce((s, a) => s + a.quantity, 0);
+        const keepDetails = item.keepAllocations
+          .filter(a => a.quantity > 0)
+          .map(a => `${a.quantity} ${t(`stock.reason_${a.reason}`)}`)
+          .join(', ');
+        const keepNote = totalKeep > 0 
+          ? ` | متبقي في الشاحنة: ${totalKeep} (${keepDetails})`
           : '';
 
         await supabase.from('stock_movements').insert({
@@ -449,44 +470,45 @@ const LoadStock: React.FC = () => {
                           onFocus={e => e.target.select()}
                           onChange={e => {
                             const val = Math.min(Math.max(0, parseInt(e.target.value) || 0), maxReturn);
-                            setEmptyTruckItems(prev => prev.map((it, i) => i === idx ? { ...it, returnQty: val, keepQty: maxReturn - val } : it));
+                            setEmptyTruckItems(prev => prev.map((it, i) => i === idx ? { ...it, returnQty: val, keepAllocations: [] } : it));
                           }}
                           className="text-center h-8"
                         />
                       </div>
                       <div className="flex-1">
                         <Label className="text-xs">{t('stock.keep_in_truck')}</Label>
-                        <Input
-                          type="number"
-                          min={0}
-                          max={maxReturn}
-                          value={item.keepQty}
-                          onFocus={e => e.target.select()}
-                          onChange={e => {
-                            const val = Math.min(Math.max(0, parseInt(e.target.value) || 0), maxReturn);
-                            setEmptyTruckItems(prev => prev.map((it, i) => i === idx ? { ...it, keepQty: val, returnQty: maxReturn - val } : it));
-                          }}
-                          className="text-center h-8"
-                        />
+                        <div className="h-8 flex items-center justify-center text-sm font-medium rounded-md border bg-muted/50">
+                          {maxReturn - item.returnQty}
+                        </div>
                       </div>
                     </div>
-                    {item.keepQty > 0 && (
-                      <div>
-                        <Label className="text-xs">{t('stock.keep_reason')}</Label>
-                        <Select
-                          value={item.keepReason}
-                          onValueChange={v => setEmptyTruckItems(prev => prev.map((it, i) => i === idx ? { ...it, keepReason: v } : it))}
-                        >
-                          <SelectTrigger className="h-8 text-xs">
-                            <SelectValue placeholder={t('stock.select_reason')} />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="cash_sale">{t('stock.reason_cash_sale')}</SelectItem>
-                            <SelectItem value="offer_gifts">{t('stock.reason_offer_gifts')}</SelectItem>
-                            <SelectItem value="reserve">{t('stock.reason_reserve')}</SelectItem>
-                            <SelectItem value="other">{t('stock.reason_other')}</SelectItem>
-                          </SelectContent>
-                        </Select>
+                    {maxReturn - item.returnQty > 0 && (
+                      <div className="space-y-1.5 border-t pt-2">
+                        <Label className="text-xs font-medium">{t('stock.keep_reason_details')}</Label>
+                        {KEEP_REASONS.map(reason => {
+                          const allocation = item.keepAllocations.find(a => a.reason === reason);
+                          return (
+                            <div key={reason} className="flex items-center gap-2">
+                              <span className="text-xs flex-1">{t(`stock.reason_${reason}`)}</span>
+                              <Input
+                                type="number"
+                                min={0}
+                                value={allocation?.quantity || 0}
+                                onFocus={e => e.target.select()}
+                                onChange={e => {
+                                  const val = Math.max(0, parseInt(e.target.value) || 0);
+                                  setEmptyTruckItems(prev => prev.map((it, i) => {
+                                    if (i !== idx) return it;
+                                    const newAllocations = it.keepAllocations.filter(a => a.reason !== reason);
+                                    if (val > 0) newAllocations.push({ reason, quantity: val });
+                                    return { ...it, keepAllocations: newAllocations };
+                                  }));
+                                }}
+                                className="w-20 text-center h-7 text-xs"
+                              />
+                            </div>
+                          );
+                        })}
                       </div>
                     )}
                   </CardContent>
