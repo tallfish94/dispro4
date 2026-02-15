@@ -34,6 +34,7 @@ interface EmptyTruckItem {
   pendingNeeded: number;
   returnQty: number;
   keepAllocations: KeepAllocation[];
+  allocationMode: boolean;
 }
 
 const KEEP_REASONS = ['cash_sale', 'offer_gifts', 'reserve', 'other'] as const;
@@ -50,7 +51,6 @@ const LoadStock: React.FC = () => {
   const [isEmptying, setIsEmptying] = useState(false);
   const [emptyTruckItems, setEmptyTruckItems] = useState<EmptyTruckItem[]>([]);
   const [showEmptyDialog, setShowEmptyDialog] = useState(false);
-  const [allocationMode, setAllocationMode] = useState(false);
 
   const { data: suggestions = [], isLoading: suggestionsLoading } = useWorkerLoadSuggestions(
     selectedWorker || null
@@ -186,6 +186,7 @@ const LoadStock: React.FC = () => {
           pendingNeeded: pendingQty[ws.product_id] || 0,
           returnQty: maxReturn,
           keepAllocations: [] as KeepAllocation[],
+          allocationMode: false,
         };
       })
       .filter(ws => (ws.quantity - ws.pendingNeeded) > 0);
@@ -196,7 +197,6 @@ const LoadStock: React.FC = () => {
     }
 
     setEmptyTruckItems(itemsToReturn);
-    setAllocationMode(false);
     setShowEmptyDialog(true);
   };
 
@@ -449,25 +449,17 @@ const LoadStock: React.FC = () => {
             </DialogTitle>
             <DialogDescription>{t('stock.empty_truck_confirm')}</DialogDescription>
           </DialogHeader>
-          {/* Allocation mode switch */}
-          <div className="flex items-center justify-between bg-muted/50 rounded-md p-2">
-            <Label className="text-sm font-medium">{t('stock.allocation_mode')}</Label>
-            <Switch checked={allocationMode} onCheckedChange={checked => {
-              setAllocationMode(checked);
-              // Reset allocations when toggling
-              setEmptyTruckItems(prev => prev.map(it => {
-                const maxReturn = Math.max(0, it.quantity - it.pendingNeeded);
-                return { ...it, returnQty: checked ? maxReturn : maxReturn, keepAllocations: [] };
-              }));
-            }} />
-          </div>
+
+
 
           <div className="max-h-[50vh] overflow-y-auto space-y-3">
             {emptyTruckItems.map((item, idx) => {
               const maxReturn = Math.max(0, item.quantity - item.pendingNeeded);
               const totalKeep = item.keepAllocations.reduce((s, a) => s + a.quantity, 0);
-              const derivedReturnQty = allocationMode ? Math.max(0, maxReturn - totalKeep) : item.returnQty;
-              const extraNeeded = allocationMode && totalKeep > maxReturn ? totalKeep - maxReturn : 0;
+              const isAllocMode = item.allocationMode;
+              const derivedReturnQty = isAllocMode ? Math.max(0, maxReturn - totalKeep) : item.returnQty;
+              const derivedKeepQty = isAllocMode ? totalKeep : (maxReturn - item.returnQty);
+              const extraNeeded = isAllocMode && totalKeep > maxReturn ? totalKeep - maxReturn : 0;
 
               return (
                 <Card key={item.product_id} className="border">
@@ -480,9 +472,19 @@ const LoadStock: React.FC = () => {
                       </div>
                     </div>
 
-                    {!allocationMode ? (
+                    {/* Per-item allocation mode switch */}
+                    <div className="flex items-center justify-between">
+                      <Label className="text-xs text-muted-foreground">{t('stock.allocation_mode')}</Label>
+                      <Switch checked={isAllocMode} onCheckedChange={checked => {
+                        setEmptyTruckItems(prev => prev.map((it, i) => i === idx
+                          ? { ...it, allocationMode: checked, returnQty: maxReturn, keepAllocations: [] }
+                          : it
+                        ));
+                      }} />
+                    </div>
+
+                    {!isAllocMode ? (
                       <>
-                        {/* Default mode: edit return qty */}
                         <div className="flex items-center gap-3">
                           <div className="flex-1">
                             <Label className="text-xs">{t('stock.return_qty')}</Label>
@@ -501,12 +503,21 @@ const LoadStock: React.FC = () => {
                           </div>
                           <div className="flex-1">
                             <Label className="text-xs">{t('stock.keep_in_truck')}</Label>
-                            <div className="h-8 flex items-center justify-center text-sm font-medium rounded-md border bg-muted/50">
-                              {maxReturn - item.returnQty}
-                            </div>
+                            <Input
+                              type="number"
+                              min={0}
+                              max={maxReturn}
+                              value={maxReturn - item.returnQty}
+                              onFocus={e => e.target.select()}
+                              onChange={e => {
+                                const keepVal = Math.min(Math.max(0, parseInt(e.target.value) || 0), maxReturn);
+                                setEmptyTruckItems(prev => prev.map((it, i) => i === idx ? { ...it, returnQty: maxReturn - keepVal, keepAllocations: [] } : it));
+                              }}
+                              className="text-center h-8"
+                            />
                           </div>
                         </div>
-                        {maxReturn - item.returnQty > 0 && (
+                        {derivedKeepQty > 0 && (
                           <div className="space-y-1.5 border-t pt-2">
                             <Label className="text-xs font-medium">{t('stock.keep_reason_details')}</Label>
                             {KEEP_REASONS.map(reason => {
@@ -538,7 +549,6 @@ const LoadStock: React.FC = () => {
                       </>
                     ) : (
                       <>
-                        {/* Allocation mode: edit keep allocations, derive return */}
                         <div className="space-y-1.5">
                           <Label className="text-xs font-medium">{t('stock.keep_reason_details')}</Label>
                           {KEEP_REASONS.map(reason => {
