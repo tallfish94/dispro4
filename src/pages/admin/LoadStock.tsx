@@ -143,28 +143,44 @@ const LoadStock: React.FC = () => {
   const totalDeficit = suggestions.reduce((sum, s) => sum + s.suggested_load, 0);
 
   // Build product options: warehouse stock + all active products (for suggestions)
+  // Fetch product group mappings
+  const [productGroupMap, setProductGroupMap] = useState<Record<string, string>>({});
+  useEffect(() => {
+    const fetchGroups = async () => {
+      const { data: mappings } = await supabase
+        .from('product_pricing_groups')
+        .select('product_id, group:pricing_groups(name)');
+      if (mappings) {
+        const map: Record<string, string> = {};
+        for (const m of mappings) {
+          map[m.product_id] = (m.group as any)?.name || '';
+        }
+        setProductGroupMap(map);
+      }
+    };
+    fetchGroups();
+  }, []);
+
   const allProductOptions = useMemo(() => {
-    const options: { id: string; name: string; warehouseQty: number }[] = [];
+    const options: { id: string; name: string; warehouseQty: number; groupName?: string }[] = [];
     const seenIds = new Set<string>();
 
-    // First add warehouse stock items
     for (const s of warehouseStock) {
       if (s.product) {
-        options.push({ id: s.product_id, name: s.product.name, warehouseQty: s.quantity });
+        options.push({ id: s.product_id, name: s.product.name, warehouseQty: s.quantity, groupName: productGroupMap[s.product_id] });
         seenIds.add(s.product_id);
       }
     }
 
-    // Then add all active products not in warehouse
     for (const p of products) {
       if (!seenIds.has(p.id)) {
-        options.push({ id: p.id, name: p.name, warehouseQty: 0 });
+        options.push({ id: p.id, name: p.name, warehouseQty: 0, groupName: productGroupMap[p.id] });
         seenIds.add(p.id);
       }
     }
 
     return options.sort((a, b) => a.name.localeCompare(b.name));
-  }, [warehouseStock, products]);
+  }, [warehouseStock, products, productGroupMap]);
 
   // Calculate items to return and show dialog
   const handleEmptyTruckPreview = async () => {
