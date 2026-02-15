@@ -58,15 +58,35 @@ const GroupPriceUpdateDialog: React.FC<GroupPriceUpdateDialogProps> = ({
 
     setIsUpdating(true);
     try {
-      // Update all selected products with the new prices
-      const { error } = await supabase
-        .from('products')
-        .update(priceUpdates)
-        .in('id', selectedProducts);
+      // Update each product individually to ensure RLS doesn't silently skip
+      const updatePromises = selectedProducts.map(id =>
+        supabase
+          .from('products')
+          .update(priceUpdates)
+          .eq('id', id)
+          .select()
+      );
 
-      if (error) throw error;
+      const results = await Promise.all(updatePromises);
+      const errors = results.filter(r => r.error);
+      const updatedCount = results.filter(r => r.data && r.data.length > 0).length;
 
-      toast.success(`تم تحديث أسعار ${selectedProducts.length} منتج`);
+      if (errors.length > 0) {
+        console.error('Group update errors:', errors.map(r => r.error));
+        throw errors[0].error;
+      }
+
+      if (updatedCount === 0) {
+        toast.error('لم يتم تحديث أي منتج - تحقق من الصلاحيات');
+        return;
+      }
+
+      if (updatedCount < selectedProducts.length) {
+        toast.warning(`تم تحديث ${updatedCount} من ${selectedProducts.length} منتج فقط`);
+      } else {
+        toast.success(`تم تحديث أسعار ${updatedCount} منتج`);
+      }
+
       onComplete();
       onOpenChange(false);
     } catch (error: any) {
