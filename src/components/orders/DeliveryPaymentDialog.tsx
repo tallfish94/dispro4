@@ -150,22 +150,6 @@ const DeliveryPaymentDialog: React.FC<DeliveryPaymentDialogProps> = ({
             </div>
           )}
 
-          {/* Payment method */}
-          <div>
-            <Label>{t('debts.payment_method')}</Label>
-            <Select value={paymentMethod} onValueChange={setPaymentMethod}>
-              <SelectTrigger>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="cash">{t('debts.method_cash')}</SelectItem>
-                <SelectItem value="check">{t('debts.method_check')}</SelectItem>
-                <SelectItem value="transfer">{t('debts.method_transfer')}</SelectItem>
-                <SelectItem value="receipt">{t('debts.method_receipt')}</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-
           {/* Notes */}
           <div>
             <Label>{t('common.notes')} ({t('common.optional')})</Label>
