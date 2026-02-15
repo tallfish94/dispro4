@@ -978,6 +978,7 @@ export const translations: Translations = {
   'accounting.sales_tracking': { ar: 'تتبع المبيعات', fr: 'Suivi des ventes', en: 'Sales Tracking' },
   'accounting.customer_sales': { ar: 'مبيعات حسب التاجر', fr: 'Ventes par client', en: 'Sales by Customer' },
   'accounting.no_sales': { ar: 'لا توجد مبيعات', fr: 'Aucune vente', en: 'No sales' },
+  'accounting.untracked_orders': { ar: 'بدون تفاصيل منتجات', fr: 'sans détails produits', en: 'without product details' },
   'expenses.payment_method': { ar: 'طريقة الدفع', fr: 'Mode de paiement', en: 'Payment Method' },
   'expenses.payment_cash': { ar: 'كاش', fr: 'Espèces', en: 'Cash' },
   'expenses.payment_card': { ar: 'بطاقة', fr: 'Carte', en: 'Card' },
