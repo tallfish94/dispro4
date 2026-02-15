@@ -5,10 +5,10 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { Loader2, Calculator } from 'lucide-react';
+import { Loader2, Calculator, Receipt, Banknote, CreditCard, ArrowDownCircle, ArrowUpCircle, Wallet, TrendingDown } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useAuth } from '@/contexts/AuthContext';
-import { useSessionCalculations } from '@/hooks/useSessionCalculations';
+import { useSessionCalculations, SessionCalculations } from '@/hooks/useSessionCalculations';
 import { useCreateSession } from '@/hooks/useAccountingSessions';
 import { toast } from 'sonner';
 import { format } from 'date-fns';
@@ -20,15 +20,7 @@ interface CreateSessionDialogProps {
   preselectedWorkerId?: string;
 }
 
-interface ItemRow {
-  type: string;
-  label: string;
-  expected: number;
-  actual: string;
-  notes: string;
-}
-
-const ITEM_TYPES = ['sales', 'cash', 'debts', 'debt_collections', 'expenses'] as const;
+const fmt = (n: number) => n.toLocaleString();
 
 const CreateSessionDialog: React.FC<CreateSessionDialogProps> = ({ open, onOpenChange, preselectedWorkerId }) => {
   const { t, dir } = useLanguage();
@@ -39,18 +31,17 @@ const CreateSessionDialog: React.FC<CreateSessionDialogProps> = ({ open, onOpenC
   const [periodStart, setPeriodStart] = useState(today);
   const [periodEnd, setPeriodEnd] = useState(today);
   const [sessionNotes, setSessionNotes] = useState('');
-  const [items, setItems] = useState<ItemRow[]>([]);
+  const [actualCash, setActualCash] = useState('');
 
   const selectedWorkerId = preselectedWorkerId || '';
 
-  // Reset dates to today when dialog opens
   useEffect(() => {
     if (open) {
       const todayStr = format(new Date(), 'yyyy-MM-dd');
       setPeriodStart(todayStr);
       setPeriodEnd(todayStr);
       setSessionNotes('');
-      setItems([]);
+      setActualCash('');
     }
   }, [open]);
 
@@ -58,58 +49,45 @@ const CreateSessionDialog: React.FC<CreateSessionDialogProps> = ({ open, onOpenC
     ? { workerId: selectedWorkerId, branchId: activeBranch?.id, periodStart, periodEnd }
     : null;
 
-  const { data: calculations, isLoading: calcLoading } = useSessionCalculations(calcParams);
+  const { data: calc, isLoading: calcLoading } = useSessionCalculations(calcParams);
 
-  // Update items when calculations arrive
   useEffect(() => {
-    if (!calculations) return;
-    const labelMap: Record<string, string> = {
-      sales: t('accounting.total_sales'),
-      cash: t('accounting.cash_received'),
-      debts: t('accounting.new_debts'),
-      debt_collections: t('accounting.debt_collections'),
-      expenses: t('accounting.expenses'),
-    };
-    const calcMap: Record<string, number> = {
-      sales: calculations.totalSales,
-      cash: calculations.cashReceived,
-      debts: calculations.newDebts,
-      debt_collections: calculations.debtCollections,
-      expenses: calculations.expenses,
-    };
-    setItems(ITEM_TYPES.map(type => ({
-      type,
-      label: labelMap[type] || type,
-      expected: calcMap[type] || 0,
-      actual: String(calcMap[type] || 0),
-      notes: '',
-    })));
-  }, [calculations, t]);
+    if (calc) {
+      setActualCash(String(calc.physicalCash));
+    }
+  }, [calc]);
 
-  const updateItem = (index: number, field: 'actual' | 'notes', value: string) => {
-    setItems(prev => prev.map((item, i) => i === index ? { ...item, [field]: value } : item));
-  };
-
-  const totalDifference = items.reduce((sum, item) => {
-    const diff = Number(item.actual) - item.expected;
-    return sum + diff;
-  }, 0);
+  const cashDifference = calc ? Number(actualCash || 0) - calc.physicalCash : 0;
 
   const handleSubmit = async () => {
-    if (!selectedWorkerId) { toast.error('اختر العامل'); return; }
+    if (!selectedWorkerId || !calc) { toast.error('اختر العامل'); return; }
 
     try {
+      const items = [
+        { item_type: 'total_sales', expected_amount: calc.totalSales, actual_amount: calc.totalSales },
+        { item_type: 'total_paid', expected_amount: calc.totalPaid, actual_amount: calc.totalPaid },
+        { item_type: 'new_debts', expected_amount: calc.newDebts, actual_amount: calc.newDebts },
+        { item_type: 'invoice1_total', expected_amount: calc.invoice1.total, actual_amount: calc.invoice1.total },
+        { item_type: 'invoice1_check', expected_amount: calc.invoice1.check, actual_amount: calc.invoice1.check },
+        { item_type: 'invoice1_transfer', expected_amount: calc.invoice1.transfer, actual_amount: calc.invoice1.transfer },
+        { item_type: 'invoice1_receipt', expected_amount: calc.invoice1.receipt, actual_amount: calc.invoice1.receipt },
+        { item_type: 'invoice1_espace_cash', expected_amount: calc.invoice1.espaceCash, actual_amount: calc.invoice1.espaceCash },
+        { item_type: 'invoice2_cash', expected_amount: calc.invoice2.cash, actual_amount: calc.invoice2.cash },
+        { item_type: 'debt_collections_total', expected_amount: calc.debtCollections.total, actual_amount: calc.debtCollections.total },
+        { item_type: 'debt_collections_cash', expected_amount: calc.debtCollections.cash, actual_amount: calc.debtCollections.cash },
+        { item_type: 'debt_collections_check', expected_amount: calc.debtCollections.check, actual_amount: calc.debtCollections.check },
+        { item_type: 'debt_collections_transfer', expected_amount: calc.debtCollections.transfer, actual_amount: calc.debtCollections.transfer },
+        { item_type: 'debt_collections_receipt', expected_amount: calc.debtCollections.receipt, actual_amount: calc.debtCollections.receipt },
+        { item_type: 'physical_cash', expected_amount: calc.physicalCash, actual_amount: Number(actualCash || 0) },
+        { item_type: 'expenses', expected_amount: calc.expenses, actual_amount: calc.expenses },
+      ];
+
       await createSession.mutateAsync({
         worker_id: selectedWorkerId,
         period_start: periodStart,
         period_end: periodEnd,
         notes: sessionNotes || undefined,
-        items: items.map(item => ({
-          item_type: item.type,
-          expected_amount: item.expected,
-          actual_amount: Number(item.actual) || 0,
-          notes: item.notes || undefined,
-        })),
+        items,
       });
       toast.success(t('accounting.session_created'));
       onOpenChange(false);
@@ -142,7 +120,6 @@ const CreateSessionDialog: React.FC<CreateSessionDialogProps> = ({ open, onOpenC
               </div>
             </div>
 
-            {/* Loading indicator */}
             {calcLoading && (
               <div className="flex items-center justify-center py-4">
                 <Loader2 className="w-6 h-6 animate-spin text-primary" />
@@ -150,50 +127,141 @@ const CreateSessionDialog: React.FC<CreateSessionDialogProps> = ({ open, onOpenC
               </div>
             )}
 
-            {/* Items */}
-            {items.length > 0 && (
-              <div className="space-y-3">
-                <Label className="text-base font-semibold">{t('accounting.items')}</Label>
-                {items.map((item, index) => (
-                  <div key={item.type} className="border rounded-lg p-3 space-y-2">
-                    <p className="font-medium text-sm">{item.label}</p>
-                    <div className="grid grid-cols-2 gap-2">
-                      <div>
-                        <Label className="text-xs text-muted-foreground">{t('accounting.expected')}</Label>
-                        <div className="bg-muted/50 rounded p-2 text-sm font-mono">
-                          {item.expected.toLocaleString()}
-                        </div>
-                      </div>
-                      <div>
-                        <Label className="text-xs text-muted-foreground">{t('accounting.actual')}</Label>
-                        <Input
-                          type="number"
-                          value={item.actual}
-                          onChange={e => updateItem(index, 'actual', e.target.value)}
-                          className="h-9"
-                        />
-                      </div>
+            {calc && (
+              <div className="space-y-4">
+                {/* === Section 1: Total Sales === */}
+                <SectionCard
+                  icon={<ArrowUpCircle className="w-4 h-4 text-primary" />}
+                  title={t('accounting.total_sales')}
+                  value={calc.totalSales}
+                  highlight
+                />
+
+                {/* === Section 2: Paid vs Debts === */}
+                <div className="grid grid-cols-2 gap-2">
+                  <SectionCard
+                    icon={<Banknote className="w-3.5 h-3.5 text-green-600" />}
+                    title={t('accounting.total_paid')}
+                    value={calc.totalPaid}
+                    color="green"
+                    small
+                  />
+                  <SectionCard
+                    icon={<TrendingDown className="w-3.5 h-3.5 text-destructive" />}
+                    title={t('accounting.new_debts')}
+                    value={calc.newDebts}
+                    color="red"
+                    small
+                  />
+                </div>
+
+                {/* === Section 3: Invoice 1 Breakdown === */}
+                <div className="border rounded-lg p-3 space-y-2">
+                  <div className="flex items-center gap-2 mb-1">
+                    <Receipt className="w-4 h-4 text-blue-600" />
+                    <span className="font-semibold text-sm">{t('accounting.invoice1')}</span>
+                    <span className="ms-auto font-bold text-sm text-blue-600">{fmt(calc.invoice1.total)} DA</span>
+                  </div>
+                  <PaymentRow label={t('accounting.method_check')} value={calc.invoice1.check} />
+                  <PaymentRow label={t('accounting.method_transfer')} value={calc.invoice1.transfer} />
+                  <PaymentRow label={t('accounting.method_receipt')} value={calc.invoice1.receipt} />
+                  <PaymentRow label={t('accounting.method_espace_cash')} value={calc.invoice1.espaceCash} highlight />
+                </div>
+
+                {/* === Section 4: Invoice 2 Breakdown === */}
+                <div className="border rounded-lg p-3 space-y-2">
+                  <div className="flex items-center gap-2 mb-1">
+                    <Banknote className="w-4 h-4 text-emerald-600" />
+                    <span className="font-semibold text-sm">{t('accounting.invoice2')}</span>
+                    <span className="ms-auto font-bold text-sm text-emerald-600">{fmt(calc.invoice2.total)} DA</span>
+                  </div>
+                  <PaymentRow label={t('accounting.method_direct_cash')} value={calc.invoice2.cash} highlight />
+                </div>
+
+                {/* === Section 5: Debt Collections === */}
+                <div className="border rounded-lg p-3 space-y-2">
+                  <div className="flex items-center gap-2 mb-1">
+                    <ArrowDownCircle className="w-4 h-4 text-orange-600" />
+                    <span className="font-semibold text-sm">{t('accounting.debt_collections')}</span>
+                    <span className="ms-auto font-bold text-sm text-orange-600">{fmt(calc.debtCollections.total)} DA</span>
+                  </div>
+                  <PaymentRow label={t('accounting.method_cash')} value={calc.debtCollections.cash} highlight />
+                  <PaymentRow label={t('accounting.method_check')} value={calc.debtCollections.check} />
+                  <PaymentRow label={t('accounting.method_transfer')} value={calc.debtCollections.transfer} />
+                  <PaymentRow label={t('accounting.method_receipt')} value={calc.debtCollections.receipt} />
+                </div>
+
+                {/* === Section 6: Physical Cash (Most Important) === */}
+                <div className="border-2 border-primary rounded-lg p-3 space-y-3 bg-primary/5">
+                  <div className="flex items-center gap-2">
+                    <Wallet className="w-5 h-5 text-primary" />
+                    <span className="font-bold text-sm">{t('accounting.physical_cash')}</span>
+                  </div>
+
+                  {/* Breakdown of what makes up physical cash */}
+                  <div className="space-y-1 text-xs">
+                    <div className="flex justify-between text-muted-foreground">
+                      <span>{t('accounting.invoice2')} ({t('accounting.method_direct_cash')})</span>
+                      <span>{fmt(calc.invoice2.cash)} DA</span>
                     </div>
-                    {Number(item.actual) !== item.expected && (
-                      <div className={`text-xs font-bold ${Number(item.actual) - item.expected > 0 ? 'text-green-600' : 'text-destructive'}`}>
-                        {t('accounting.difference')}: {(Number(item.actual) - item.expected).toLocaleString()}
-                      </div>
-                    )}
+                    <div className="flex justify-between text-muted-foreground">
+                      <span>{t('accounting.invoice1')} ({t('accounting.method_espace_cash')})</span>
+                      <span>{fmt(calc.invoice1.espaceCash)} DA</span>
+                    </div>
+                    <div className="flex justify-between text-muted-foreground">
+                      <span>{t('accounting.debt_collections')} ({t('accounting.method_cash')})</span>
+                      <span>{fmt(calc.debtCollections.cash)} DA</span>
+                    </div>
+                    <div className="border-t pt-1 flex justify-between font-bold text-sm">
+                      <span>{t('accounting.expected')}</span>
+                      <span className="text-primary">{fmt(calc.physicalCash)} DA</span>
+                    </div>
+                  </div>
+
+                  {/* Actual cash input */}
+                  <div className="space-y-1">
+                    <Label className="text-xs font-medium">{t('accounting.actual_cash_received')}</Label>
                     <Input
-                      placeholder={t('common.notes')}
-                      value={item.notes}
-                      onChange={e => updateItem(index, 'notes', e.target.value)}
-                      className="h-8 text-xs"
+                      type="number"
+                      value={actualCash}
+                      onChange={e => setActualCash(e.target.value)}
+                      className="h-10 text-lg font-bold text-center"
+                      placeholder="0"
                     />
                   </div>
-                ))}
 
-                {/* Total Difference */}
-                <div className={`border-2 rounded-lg p-3 text-center ${totalDifference >= 0 ? 'border-green-300 bg-green-50' : 'border-destructive/30 bg-destructive/5'}`}>
-                  <p className="text-sm text-muted-foreground">{t('accounting.total_difference')}</p>
-                  <p className={`text-2xl font-bold ${totalDifference >= 0 ? 'text-green-600' : 'text-destructive'}`}>
-                    {totalDifference >= 0 ? '+' : ''}{totalDifference.toLocaleString()} DA
-                  </p>
+                  {/* Difference */}
+                  {actualCash !== '' && (
+                    <div className={`rounded-lg p-2 text-center ${cashDifference >= 0 ? 'bg-green-100 dark:bg-green-900/20' : 'bg-destructive/10'}`}>
+                      <p className="text-xs text-muted-foreground">{t('accounting.difference')}</p>
+                      <p className={`text-xl font-bold ${cashDifference >= 0 ? 'text-green-600' : 'text-destructive'}`}>
+                        {cashDifference >= 0 ? '+' : ''}{fmt(cashDifference)} DA
+                      </p>
+                    </div>
+                  )}
+                </div>
+
+                {/* === Section 7: Expenses === */}
+                {calc.expenses > 0 && (
+                  <SectionCard
+                    icon={<CreditCard className="w-4 h-4 text-muted-foreground" />}
+                    title={t('accounting.expenses')}
+                    value={calc.expenses}
+                    small
+                  />
+                )}
+
+                {/* === Grand Summary === */}
+                <div className="border-2 rounded-lg p-3 space-y-2 bg-muted/30">
+                  <p className="font-bold text-sm text-center">{t('accounting.grand_summary')}</p>
+                  <div className="grid grid-cols-2 gap-2 text-xs">
+                    <SummaryItem label={t('accounting.total_sales')} value={calc.totalSales} />
+                    <SummaryItem label={t('accounting.total_paid')} value={calc.totalPaid} color="green" />
+                    <SummaryItem label={t('accounting.new_debts')} value={calc.newDebts} color="red" />
+                    <SummaryItem label={t('accounting.debt_collections')} value={calc.debtCollections.total} color="orange" />
+                    <SummaryItem label={t('accounting.physical_cash')} value={calc.physicalCash} color="primary" />
+                    <SummaryItem label={t('accounting.expenses')} value={calc.expenses} />
+                  </div>
                 </div>
               </div>
             )}
@@ -220,7 +288,7 @@ const CreateSessionDialog: React.FC<CreateSessionDialogProps> = ({ open, onOpenC
             <Button
               className="w-full"
               onClick={handleSubmit}
-              disabled={createSession.isPending || !selectedWorkerId || items.length === 0}
+              disabled={createSession.isPending || !selectedWorkerId || !calc}
             >
               {createSession.isPending && <Loader2 className="w-4 h-4 animate-spin ml-2" />}
               {t('accounting.save_session')}
@@ -231,5 +299,55 @@ const CreateSessionDialog: React.FC<CreateSessionDialogProps> = ({ open, onOpenC
     </Dialog>
   );
 };
+
+// === Helper Components ===
+
+const SectionCard: React.FC<{
+  icon: React.ReactNode;
+  title: string;
+  value: number;
+  color?: string;
+  highlight?: boolean;
+  small?: boolean;
+}> = ({ icon, title, value, color, highlight, small }) => (
+  <div className={`border rounded-lg p-3 ${highlight ? 'border-primary/30 bg-primary/5' : ''}`}>
+    <div className="flex items-center gap-2">
+      {icon}
+      <span className={`font-medium ${small ? 'text-xs' : 'text-sm'}`}>{title}</span>
+    </div>
+    <p className={`font-bold mt-1 ${small ? 'text-lg' : 'text-2xl'} ${
+      color === 'green' ? 'text-green-600' : 
+      color === 'red' ? 'text-destructive' : 
+      color === 'orange' ? 'text-orange-600' : 
+      'text-primary'
+    }`}>
+      {fmt(value)} DA
+    </p>
+  </div>
+);
+
+const PaymentRow: React.FC<{ label: string; value: number; highlight?: boolean }> = ({ label, value, highlight }) => (
+  <div className={`flex items-center justify-between text-xs py-1 px-2 rounded ${highlight ? 'bg-amber-50 dark:bg-amber-900/10 font-medium' : ''}`}>
+    <span className="text-muted-foreground">{label}</span>
+    <span className={`font-bold ${value > 0 ? '' : 'text-muted-foreground/50'}`}>
+      {fmt(value)} DA
+    </span>
+  </div>
+);
+
+const SummaryItem: React.FC<{ label: string; value: number; color?: string }> = ({ label, value, color }) => (
+  <div className="text-center p-1.5 bg-background rounded">
+    <p className="text-muted-foreground text-[10px]">{label}</p>
+    <p className={`font-bold text-sm ${
+      color === 'green' ? 'text-green-600' :
+      color === 'red' ? 'text-destructive' :
+      color === 'orange' ? 'text-orange-600' :
+      color === 'primary' ? 'text-primary' :
+      ''
+    }`}>
+      {fmt(value)}
+    </p>
+  </div>
+);
 
 export default CreateSessionDialog;

@@ -1,6 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
-import { useAuth } from '@/contexts/AuthContext';
 
 interface SessionCalcParams {
   workerId: string;
@@ -9,77 +8,76 @@ interface SessionCalcParams {
   periodEnd: string;
 }
 
+export interface PaymentMethodBreakdown {
+  check: number;
+  transfer: number; // virement
+  receipt: number;  // versement / تسبيق
+  espaceCash: number;
+}
+
+export interface DebtCollectionBreakdown {
+  total: number;
+  cash: number;
+  check: number;
+  transfer: number;
+  receipt: number;
+}
+
 export interface SessionCalculations {
+  // 1. Total sales
   totalSales: number;
-  cashReceived: number;
+
+  // 2. Breakdown: paid vs new debts
+  totalPaid: number;
   newDebts: number;
-  debtCollections: number;
-  returns: number;
+
+  // 3. Invoice 1 payments (facture)
+  invoice1: PaymentMethodBreakdown & { total: number };
+
+  // 4. Invoice 2 payments (sans facture) - always cash
+  invoice2: { total: number; cash: number };
+
+  // 5. Debt collections breakdown
+  debtCollections: DebtCollectionBreakdown;
+
+  // 6. Physical cash total (Invoice2 cash + Invoice1 espaceCash + debt collection cash)
+  physicalCash: number;
+
+  // 7. Expenses
   expenses: number;
+
+  // 8. Sales debt collections breakdown (new sales vs old debt)
+  salesDebtCollectionsCash: number;
+  salesDebtCollectionsNonCash: number;
 }
 
 export const useSessionCalculations = (params: SessionCalcParams | null) => {
   return useQuery({
     queryKey: ['session-calculations', params],
     queryFn: async (): Promise<SessionCalculations> => {
-      if (!params) return { totalSales: 0, cashReceived: 0, newDebts: 0, debtCollections: 0, returns: 0, expenses: 0 };
+      if (!params) return getEmptyCalculations();
 
       const { workerId, periodStart, periodEnd } = params;
+      const periodEndFull = periodEnd + 'T23:59:59';
 
-      // 1. Total sales (delivered orders in period)
+      // 1. Fetch delivered orders
       const { data: orders } = await supabase
         .from('orders')
-        .select('total_amount, payment_status, partial_amount')
+        .select('id, total_amount, payment_status, payment_type, invoice_payment_method, partial_amount')
         .eq('assigned_worker_id', workerId)
         .eq('status', 'delivered')
         .gte('updated_at', periodStart)
-        .lte('updated_at', periodEnd + 'T23:59:59');
+        .lte('updated_at', periodEndFull);
 
-      const totalSales = orders?.reduce((sum, o) => sum + Number(o.total_amount || 0), 0) || 0;
-
-      // Cash received = full payments + partial amounts
-      const cashReceived = orders?.reduce((sum, o) => {
-        if (o.payment_status === 'cash') return sum + Number(o.total_amount || 0);
-        if (o.payment_status === 'partial') return sum + Number(o.partial_amount || 0);
-        return sum;
-      }, 0) || 0;
-
-      // 2. New debts created in period
-      const { data: debts } = await supabase
-        .from('customer_debts')
-        .select('remaining_amount')
-        .eq('worker_id', workerId)
-        .gte('created_at', periodStart)
-        .lte('created_at', periodEnd + 'T23:59:59');
-
-      const newDebts = debts?.reduce((sum, d) => sum + Number(d.remaining_amount || 0), 0) || 0;
-
-      // 3. Debt collections in period
-      const { data: payments } = await supabase
+      // 2. Fetch debt payments (collections) in period
+      const { data: debtPayments } = await supabase
         .from('debt_payments')
-        .select('amount')
+        .select('amount, payment_method')
         .eq('worker_id', workerId)
         .gte('collected_at', periodStart)
-        .lte('collected_at', periodEnd + 'T23:59:59');
+        .lte('collected_at', periodEndFull);
 
-      const debtCollections = payments?.reduce((sum, p) => sum + Number(p.amount || 0), 0) || 0;
-
-      // 4. Returns in period (with monetary value)
-      const { data: returnMovements } = await supabase
-        .from('stock_movements')
-        .select('quantity, product_id, product:products(price_gros)')
-        .eq('worker_id', workerId)
-        .eq('movement_type', 'return')
-        .eq('status', 'approved')
-        .gte('created_at', periodStart)
-        .lte('created_at', periodEnd + 'T23:59:59');
-
-      const returns = returnMovements?.reduce((sum, r) => {
-        const price = Number((r as any).product?.price_gros || 0);
-        return sum + (Number(r.quantity || 0) * price);
-      }, 0) || 0;
-
-      // 5. Expenses in period
+      // 3. Fetch expenses
       const { data: expenseData } = await supabase
         .from('expenses')
         .select('amount')
@@ -88,10 +86,120 @@ export const useSessionCalculations = (params: SessionCalcParams | null) => {
         .gte('expense_date', periodStart)
         .lte('expense_date', periodEnd);
 
+      // === Calculate sales breakdown ===
+      let totalSales = 0;
+      let totalPaid = 0;
+      let newDebts = 0;
+
+      const invoice1: PaymentMethodBreakdown & { total: number } = {
+        total: 0, check: 0, transfer: 0, receipt: 0, espaceCash: 0,
+      };
+      const invoice2 = { total: 0, cash: 0 };
+
+      for (const order of (orders || [])) {
+        const totalAmount = Number(order.total_amount || 0);
+        totalSales += totalAmount;
+
+        // Determine paid amount for this order
+        let paidAmount = 0;
+        const paymentStatus = order.payment_status || 'pending';
+
+        if (paymentStatus === 'cash' || paymentStatus === 'check') {
+          paidAmount = totalAmount;
+        } else if (paymentStatus === 'partial') {
+          paidAmount = Number(order.partial_amount || 0);
+        }
+        // credit or pending = 0
+
+        const debtAmount = totalAmount - paidAmount;
+        totalPaid += paidAmount;
+        newDebts += debtAmount;
+
+        if (paidAmount <= 0) continue;
+
+        const paymentType = order.payment_type || 'without_invoice';
+        const invoiceMethod = order.invoice_payment_method;
+
+        if (paymentType === 'with_invoice') {
+          // Invoice 1
+          invoice1.total += paidAmount;
+
+          if (paymentStatus === 'check' || invoiceMethod === 'check') {
+            invoice1.check += paidAmount;
+          } else if (invoiceMethod === 'transfer') {
+            invoice1.transfer += paidAmount;
+          } else if (invoiceMethod === 'receipt') {
+            invoice1.receipt += paidAmount;
+          } else if (invoiceMethod === 'cash') {
+            invoice1.espaceCash += paidAmount;
+          } else {
+            // Default: if no method specified, treat as espace cash
+            invoice1.espaceCash += paidAmount;
+          }
+        } else {
+          // Invoice 2 - always cash
+          invoice2.total += paidAmount;
+          invoice2.cash += paidAmount;
+        }
+      }
+
+      // === Debt collections breakdown ===
+      const debtCollections: DebtCollectionBreakdown = {
+        total: 0, cash: 0, check: 0, transfer: 0, receipt: 0,
+      };
+
+      for (const dp of (debtPayments || [])) {
+        const amount = Number(dp.amount || 0);
+        debtCollections.total += amount;
+
+        const method = dp.payment_method || 'cash';
+        if (method === 'cash') {
+          debtCollections.cash += amount;
+        } else if (method === 'check') {
+          debtCollections.check += amount;
+        } else if (method === 'transfer') {
+          debtCollections.transfer += amount;
+        } else if (method === 'receipt') {
+          debtCollections.receipt += amount;
+        } else {
+          debtCollections.cash += amount;
+        }
+      }
+
+      // === Physical cash = Invoice2 cash + Invoice1 espace cash + debt collections cash ===
+      const physicalCash = invoice2.cash + invoice1.espaceCash + debtCollections.cash;
+
+      // === Expenses ===
       const expenses = expenseData?.reduce((sum, e) => sum + Number(e.amount || 0), 0) || 0;
 
-      return { totalSales, cashReceived, newDebts, debtCollections, returns, expenses };
+      return {
+        totalSales,
+        totalPaid,
+        newDebts,
+        invoice1,
+        invoice2,
+        debtCollections,
+        physicalCash,
+        expenses,
+        salesDebtCollectionsCash: debtCollections.cash,
+        salesDebtCollectionsNonCash: debtCollections.total - debtCollections.cash,
+      };
     },
     enabled: !!params,
   });
 };
+
+function getEmptyCalculations(): SessionCalculations {
+  return {
+    totalSales: 0,
+    totalPaid: 0,
+    newDebts: 0,
+    invoice1: { total: 0, check: 0, transfer: 0, receipt: 0, espaceCash: 0 },
+    invoice2: { total: 0, cash: 0 },
+    debtCollections: { total: 0, cash: 0, check: 0, transfer: 0, receipt: 0 },
+    physicalCash: 0,
+    expenses: 0,
+    salesDebtCollectionsCash: 0,
+    salesDebtCollectionsNonCash: 0,
+  };
+}
