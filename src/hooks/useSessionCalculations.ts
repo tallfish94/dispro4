@@ -60,10 +60,10 @@ export const useSessionCalculations = (params: SessionCalcParams | null) => {
       const { workerId, periodStart, periodEnd } = params;
       const periodEndFull = periodEnd + 'T23:59:59';
 
-      // 1. Fetch delivered orders
+      // 1. Fetch delivered orders with their items and product prices
       const { data: orders } = await supabase
         .from('orders')
-        .select('id, total_amount, payment_status, payment_type, invoice_payment_method, partial_amount')
+        .select('id, total_amount, payment_status, payment_type, invoice_payment_method, partial_amount, order_items(quantity, unit_price, total_price, product:products(price_gros, price_super_gros, price_retail, price_invoice, pricing_unit, weight_per_box, pieces_per_box))')
         .eq('assigned_worker_id', workerId)
         .eq('status', 'delivered')
         .gte('updated_at', periodStart)
@@ -86,6 +86,31 @@ export const useSessionCalculations = (params: SessionCalcParams | null) => {
         .gte('expense_date', periodStart)
         .lte('expense_date', periodEnd);
 
+      // Helper: calculate box price from product data
+      const calcBoxPrice = (p: any): number => {
+        const rawPrice = Number(p?.price_gros || p?.price_super_gros || p?.price_retail || p?.price_invoice || 0);
+        if (!rawPrice) return 0;
+        const pricingUnit = p?.pricing_unit || 'box';
+        if (pricingUnit === 'kg') return rawPrice * Number(p?.weight_per_box || 0);
+        if (pricingUnit === 'unit') return rawPrice * Number(p?.pieces_per_box || 1);
+        return rawPrice;
+      };
+
+      // Helper: calculate order total from items when total_amount is 0
+      const calcOrderTotal = (order: any): number => {
+        const storedTotal = Number(order.total_amount || 0);
+        if (storedTotal > 0) return storedTotal;
+        // Calculate from order_items
+        const items = order.order_items || [];
+        return items.reduce((sum: number, item: any) => {
+          const itemTotal = Number(item.total_price || 0);
+          if (itemTotal > 0) return sum + itemTotal;
+          // Calculate from product price
+          const boxPrice = calcBoxPrice(item.product);
+          return sum + (Number(item.quantity || 0) * boxPrice);
+        }, 0);
+      };
+
       // === Calculate sales breakdown ===
       let totalSales = 0;
       let totalPaid = 0;
@@ -97,7 +122,7 @@ export const useSessionCalculations = (params: SessionCalcParams | null) => {
       const invoice2 = { total: 0, cash: 0 };
 
       for (const order of (orders || [])) {
-        const totalAmount = Number(order.total_amount || 0);
+        const totalAmount = calcOrderTotal(order);
         totalSales += totalAmount;
 
         // Determine paid amount for this order
