@@ -284,7 +284,15 @@ const DirectSaleDialog: React.FC<DirectSaleDialogProps> = ({ open, onOpenChange,
     if (isSaving) return; // Prevent double submission
     setIsSaving(true);
     try {
-      const paymentStatus = paymentData.isFullPayment ? 'cash' : 'partial';
+      // Determine payment status based on invoice payment method
+      let paymentStatus: string;
+      if (!paymentData.isFullPayment) {
+        paymentStatus = 'partial';
+      } else if (paymentType === 'with_invoice' && invoicePaymentMethod === 'check') {
+        paymentStatus = 'check';
+      } else {
+        paymentStatus = 'cash';
+      }
 
       const { data: order, error: orderErr } = await supabase
         .from('orders')
@@ -296,6 +304,7 @@ const DirectSaleDialog: React.FC<DirectSaleDialogProps> = ({ open, onOpenChange,
           status: 'delivered',
           payment_type: paymentType,
           payment_status: paymentStatus,
+          invoice_payment_method: paymentType === 'with_invoice' ? (invoicePaymentMethod || null) : null,
           partial_amount: paymentData.isFullPayment ? null : paymentData.paidAmount,
           total_amount: orderTotals.totalAmount,
           notes: notes || 'بيع مباشر من الشاحنة',
