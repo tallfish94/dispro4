@@ -81,19 +81,30 @@ const SalesDetailsSummary: React.FC<SalesDetailsSummaryProps> = ({ workerId, per
 
       const orderIds = deliveredOrders.map(o => o.id);
 
-      const { data: allItems } = await supabase
-        .from('order_items')
-        .select('order_id, quantity, unit_price, total_price, product:products(name)')
+      // Fetch products from stock_movements (delivery) instead of order_items
+      const { data: movements } = await supabase
+        .from('stock_movements')
+        .select('order_id, quantity, product:products(name, price_gros, price_super_gros, price_invoice, price_retail, pricing_unit, weight_per_box, pieces_per_box)')
+        .eq('movement_type', 'delivery')
         .in('order_id', orderIds);
 
       const itemsByOrder: Record<string, OrderItem[]> = {};
-      allItems?.forEach(item => {
-        if (!itemsByOrder[item.order_id]) itemsByOrder[item.order_id] = [];
-        itemsByOrder[item.order_id].push({
-          product_name: (item as any).product?.name || '',
-          quantity: item.quantity,
-          unit_price: Number(item.unit_price || 0),
-          total_price: Number(item.total_price || 0),
+      movements?.forEach(m => {
+        const orderId = (m as any).order_id;
+        if (!orderId) return;
+        if (!itemsByOrder[orderId]) itemsByOrder[orderId] = [];
+        const product = (m as any).product;
+        const rawPrice = Number(product?.price_gros || product?.price_super_gros || product?.price_retail || product?.price_invoice || 0);
+        const pricingUnit = product?.pricing_unit || 'box';
+        let boxPrice = rawPrice;
+        if (pricingUnit === 'kg') boxPrice = rawPrice * Number(product?.weight_per_box || 0);
+        else if (pricingUnit === 'unit') boxPrice = rawPrice * Number(product?.pieces_per_box || 1);
+        
+        itemsByOrder[orderId].push({
+          product_name: product?.name || '',
+          quantity: Number(m.quantity || 0),
+          unit_price: rawPrice,
+          total_price: Number(m.quantity || 0) * boxPrice,
         });
       });
 
@@ -112,6 +123,7 @@ const SalesDetailsSummary: React.FC<SalesDetailsSummaryProps> = ({ workerId, per
             has_debt: false,
           };
         }
+        const orderItems = itemsByOrder[o.id] || [];
         const order: OrderDetail = {
           id: o.id,
           customer_id: custId,
@@ -122,7 +134,7 @@ const SalesDetailsSummary: React.FC<SalesDetailsSummaryProps> = ({ workerId, per
           partial_amount: Number(o.partial_amount || 0),
           notes: o.notes,
           updated_at: o.updated_at,
-          items: itemsByOrder[o.id] || [],
+          items: orderItems,
         };
         customerMap[custId].orders.push(order);
         customerMap[custId].total_amount += order.total_amount;
@@ -178,11 +190,11 @@ const SalesDetailsSummary: React.FC<SalesDetailsSummaryProps> = ({ workerId, per
   const totalSalesAmount = customerSummaries.reduce((s, c) => s + c.total_amount, 0);
   const totalOrdersCount = customerSummaries.reduce((s, c) => s + c.order_count, 0);
   const totalCustomersCount = customerSummaries.length;
-  const totalProductsCount = customerSummaries.reduce((s, c) => {
-    const productSet = new Set<string>();
-    c.orders.forEach(o => o.items.forEach(i => productSet.add(i.product_name)));
-    return s + productSet.size;
-  }, 0);
+  const allProductNames = new Set<string>();
+  customerSummaries.forEach(c => c.orders.forEach(o => o.items.forEach(i => {
+    if (i.product_name) allProductNames.add(i.product_name);
+  })));
+  const totalProductsCount = allProductNames.size;
 
   return (
     <div className="space-y-3">
@@ -218,7 +230,7 @@ const SalesDetailsSummary: React.FC<SalesDetailsSummaryProps> = ({ workerId, per
             <div className="flex-1 min-w-0">
               <p className="font-medium text-sm text-wrap">{customer.customer_name}</p>
               <p className="text-xs text-muted-foreground">
-                {customer.order_count} {t('accounting.orders_count')}
+                {customer.order_count} {t('accounting.orders_count')} • {customer.orders.reduce((s, o) => s + o.items.length, 0)} {t('accounting.products_count')}
               </p>
             </div>
             <div className="text-end shrink-0">
