@@ -2,7 +2,7 @@ import React from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Badge } from '@/components/ui/badge';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { Loader2, Calendar, User, Receipt, Banknote, ArrowDownCircle, Wallet, CreditCard, TrendingDown, ArrowUpCircle } from 'lucide-react';
+import { Loader2, Calendar, User, Receipt, Banknote, ArrowDownCircle, Wallet, CreditCard, TrendingDown, ArrowUpCircle, Coins } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useSessionItems, AccountingSession, AccountingSessionItem } from '@/hooks/useAccountingSessions';
 import { format } from 'date-fns';
@@ -56,6 +56,7 @@ const SessionDetailsDialog: React.FC<SessionDetailsDialogProps> = ({ open, onOpe
     const dcTransfer = getItemValue(items, 'debt_collections_transfer');
     const dcReceipt = getItemValue(items, 'debt_collections_receipt');
     const physicalCash = getItemValue(items, 'physical_cash');
+    const coinAmountItem = getItemValue(items, 'coin_amount');
     const expenses = getItemValue(items, 'expenses');
 
     const cashDiff = physicalCash.actual - physicalCash.expected;
@@ -130,6 +131,15 @@ const SessionDetailsDialog: React.FC<SessionDetailsDialogProps> = ({ open, onOpe
             </div>
           </div>
         </div>
+
+        {/* Coin Amount (الصرف) */}
+        {coinAmountItem.actual > 0 && (
+          <div className="border rounded-lg p-3 flex items-center gap-2">
+            <Coins className="w-4 h-4 text-muted-foreground" />
+            <span className="text-sm font-medium">{t('accounting.coin_amount')}</span>
+            <span className="ms-auto font-bold text-sm">{fmt(coinAmountItem.actual)} DA</span>
+          </div>
+        )}
 
         {/* Expenses */}
         {expenses.expected > 0 && (

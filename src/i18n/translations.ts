@@ -946,6 +946,7 @@ export const translations: Translations = {
   'accounting.method_cash': { ar: 'كاش', fr: 'Espèces', en: 'Cash' },
   'accounting.physical_cash': { ar: 'الكاش المادي المستلم', fr: 'Espèces physiques reçues', en: 'Physical Cash Received' },
   'accounting.actual_cash_received': { ar: 'المبلغ المسلّم فعلياً', fr: 'Montant réellement remis', en: 'Actually Received Amount' },
+  'accounting.coin_amount': { ar: 'الصرف (العملات المعدنية)', fr: 'Monnaie (pièces)', en: 'Coins (Change)' },
   'accounting.grand_summary': { ar: 'الملخص العام', fr: 'Résumé général', en: 'Grand Summary' },
 
   // ==================== Navbar Customization ====================
