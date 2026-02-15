@@ -935,6 +935,18 @@ export const translations: Translations = {
   'accounting.no_sales_details': { ar: 'لا توجد مبيعات في هذه الفترة', fr: 'Aucune vente dans cette période', en: 'No sales in this period' },
   'accounting.pieces': { ar: 'قطعة', fr: 'pièce(s)', en: 'piece(s)' },
   'accounting.no_items': { ar: 'لا توجد منتجات', fr: 'Aucun produit', en: 'No items' },
+  'accounting.total_paid': { ar: 'المبالغ المدفوعة', fr: 'Montants payés', en: 'Total Paid' },
+  'accounting.invoice1': { ar: 'فاتورة 1', fr: 'Facture 1', en: 'Invoice 1' },
+  'accounting.invoice2': { ar: 'فاتورة 2', fr: 'Facture 2', en: 'Invoice 2' },
+  'accounting.method_check': { ar: 'شيك', fr: 'Chèque', en: 'Check' },
+  'accounting.method_transfer': { ar: 'تحويل بنكي (Virement)', fr: 'Virement bancaire', en: 'Bank Transfer' },
+  'accounting.method_receipt': { ar: 'تسبيق (Versement)', fr: 'Versement', en: 'Advance Payment' },
+  'accounting.method_espace_cash': { ar: 'إسباس كاش', fr: 'Espace Cash', en: 'Espace Cash' },
+  'accounting.method_direct_cash': { ar: 'كاش مباشر', fr: 'Espèces directes', en: 'Direct Cash' },
+  'accounting.method_cash': { ar: 'كاش', fr: 'Espèces', en: 'Cash' },
+  'accounting.physical_cash': { ar: 'الكاش المادي المستلم', fr: 'Espèces physiques reçues', en: 'Physical Cash Received' },
+  'accounting.actual_cash_received': { ar: 'المبلغ المسلّم فعلياً', fr: 'Montant réellement remis', en: 'Actually Received Amount' },
+  'accounting.grand_summary': { ar: 'الملخص العام', fr: 'Résumé général', en: 'Grand Summary' },
 
   // ==================== Navbar Customization ====================
   'settings.navbar_customization': { ar: 'تخصيص شريط التنقل', fr: 'Personnaliser la barre de navigation', en: 'Customize Navigation Bar' },

@@ -2,9 +2,9 @@ import React from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Badge } from '@/components/ui/badge';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { Loader2, Calendar, User } from 'lucide-react';
+import { Loader2, Calendar, User, Receipt, Banknote, ArrowDownCircle, Wallet, CreditCard, TrendingDown, ArrowUpCircle } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
-import { useSessionItems, AccountingSession } from '@/hooks/useAccountingSessions';
+import { useSessionItems, AccountingSession, AccountingSessionItem } from '@/hooks/useAccountingSessions';
 import { format } from 'date-fns';
 import ProductStockSummary from './ProductStockSummary';
 import SalesDetailsSummary from './SalesDetailsSummary';
@@ -14,6 +14,13 @@ interface SessionDetailsDialogProps {
   onOpenChange: (open: boolean) => void;
   session: AccountingSession;
 }
+
+const fmt = (n: number) => n.toLocaleString();
+
+const getItemValue = (items: AccountingSessionItem[], type: string): { expected: number; actual: number } => {
+  const item = items.find(i => i.item_type === type);
+  return { expected: Number(item?.expected_amount || 0), actual: Number(item?.actual_amount || 0) };
+};
 
 const SessionDetailsDialog: React.FC<SessionDetailsDialogProps> = ({ open, onOpenChange, session }) => {
   const { t, dir } = useLanguage();
@@ -28,15 +35,157 @@ const SessionDetailsDialog: React.FC<SessionDetailsDialogProps> = ({ open, onOpe
     }
   };
 
-  const labelMap: Record<string, string> = {
-    sales: t('accounting.total_sales'),
-    cash: t('accounting.cash_received'),
-    debts: t('accounting.new_debts'),
-    debt_collections: t('accounting.debt_collections'),
-    expenses: t('accounting.expenses'),
+  // Check if this is new format (has invoice1_total) or old format
+  const isNewFormat = items?.some(i => i.item_type === 'invoice1_total' || i.item_type === 'physical_cash');
+
+  const renderNewFormat = () => {
+    if (!items) return null;
+
+    const totalSales = getItemValue(items, 'total_sales');
+    const totalPaid = getItemValue(items, 'total_paid');
+    const newDebts = getItemValue(items, 'new_debts');
+    const inv1Total = getItemValue(items, 'invoice1_total');
+    const inv1Check = getItemValue(items, 'invoice1_check');
+    const inv1Transfer = getItemValue(items, 'invoice1_transfer');
+    const inv1Receipt = getItemValue(items, 'invoice1_receipt');
+    const inv1EspaceCash = getItemValue(items, 'invoice1_espace_cash');
+    const inv2Cash = getItemValue(items, 'invoice2_cash');
+    const dcTotal = getItemValue(items, 'debt_collections_total');
+    const dcCash = getItemValue(items, 'debt_collections_cash');
+    const dcCheck = getItemValue(items, 'debt_collections_check');
+    const dcTransfer = getItemValue(items, 'debt_collections_transfer');
+    const dcReceipt = getItemValue(items, 'debt_collections_receipt');
+    const physicalCash = getItemValue(items, 'physical_cash');
+    const expenses = getItemValue(items, 'expenses');
+
+    const cashDiff = physicalCash.actual - physicalCash.expected;
+
+    return (
+      <div className="space-y-3">
+        {/* Total Sales */}
+        <ValueCard icon={<ArrowUpCircle className="w-4 h-4 text-primary" />} title={t('accounting.total_sales')} value={totalSales.expected} highlight />
+
+        {/* Paid vs Debts */}
+        <div className="grid grid-cols-2 gap-2">
+          <ValueCard icon={<Banknote className="w-3.5 h-3.5 text-green-600" />} title={t('accounting.total_paid')} value={totalPaid.expected} color="green" small />
+          <ValueCard icon={<TrendingDown className="w-3.5 h-3.5 text-destructive" />} title={t('accounting.new_debts')} value={newDebts.expected} color="red" small />
+        </div>
+
+        {/* Invoice 1 */}
+        <div className="border rounded-lg p-3 space-y-1.5">
+          <div className="flex items-center gap-2">
+            <Receipt className="w-4 h-4 text-blue-600" />
+            <span className="font-semibold text-sm">{t('accounting.invoice1')}</span>
+            <span className="ms-auto font-bold text-sm text-blue-600">{fmt(inv1Total.expected)} DA</span>
+          </div>
+          <DetailRow label={t('accounting.method_check')} value={inv1Check.expected} />
+          <DetailRow label={t('accounting.method_transfer')} value={inv1Transfer.expected} />
+          <DetailRow label={t('accounting.method_receipt')} value={inv1Receipt.expected} />
+          <DetailRow label={t('accounting.method_espace_cash')} value={inv1EspaceCash.expected} highlight />
+        </div>
+
+        {/* Invoice 2 */}
+        <div className="border rounded-lg p-3 space-y-1.5">
+          <div className="flex items-center gap-2">
+            <Banknote className="w-4 h-4 text-emerald-600" />
+            <span className="font-semibold text-sm">{t('accounting.invoice2')}</span>
+            <span className="ms-auto font-bold text-sm text-emerald-600">{fmt(inv2Cash.expected)} DA</span>
+          </div>
+          <DetailRow label={t('accounting.method_direct_cash')} value={inv2Cash.expected} highlight />
+        </div>
+
+        {/* Debt Collections */}
+        <div className="border rounded-lg p-3 space-y-1.5">
+          <div className="flex items-center gap-2">
+            <ArrowDownCircle className="w-4 h-4 text-orange-600" />
+            <span className="font-semibold text-sm">{t('accounting.debt_collections')}</span>
+            <span className="ms-auto font-bold text-sm text-orange-600">{fmt(dcTotal.expected)} DA</span>
+          </div>
+          <DetailRow label={t('accounting.method_cash')} value={dcCash.expected} highlight />
+          <DetailRow label={t('accounting.method_check')} value={dcCheck.expected} />
+          <DetailRow label={t('accounting.method_transfer')} value={dcTransfer.expected} />
+          <DetailRow label={t('accounting.method_receipt')} value={dcReceipt.expected} />
+        </div>
+
+        {/* Physical Cash */}
+        <div className="border-2 border-primary rounded-lg p-3 space-y-2 bg-primary/5">
+          <div className="flex items-center gap-2">
+            <Wallet className="w-5 h-5 text-primary" />
+            <span className="font-bold text-sm">{t('accounting.physical_cash')}</span>
+          </div>
+          <div className="grid grid-cols-3 gap-2 text-center text-xs">
+            <div>
+              <p className="text-muted-foreground">{t('accounting.expected')}</p>
+              <p className="font-bold text-sm">{fmt(physicalCash.expected)}</p>
+            </div>
+            <div>
+              <p className="text-muted-foreground">{t('accounting.actual')}</p>
+              <p className="font-bold text-sm">{fmt(physicalCash.actual)}</p>
+            </div>
+            <div>
+              <p className="text-muted-foreground">{t('accounting.difference')}</p>
+              <p className={`font-bold text-sm ${cashDiff >= 0 ? 'text-green-600' : 'text-destructive'}`}>
+                {cashDiff >= 0 ? '+' : ''}{fmt(cashDiff)}
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {/* Expenses */}
+        {expenses.expected > 0 && (
+          <ValueCard icon={<CreditCard className="w-4 h-4 text-muted-foreground" />} title={t('accounting.expenses')} value={expenses.expected} small />
+        )}
+      </div>
+    );
   };
 
-  const totalDiff = items?.reduce((sum, i) => sum + Number(i.difference), 0) || 0;
+  const renderOldFormat = () => {
+    if (!items) return null;
+
+    const labelMap: Record<string, string> = {
+      sales: t('accounting.total_sales'),
+      cash: t('accounting.cash_received'),
+      debts: t('accounting.new_debts'),
+      debt_collections: t('accounting.debt_collections'),
+      expenses: t('accounting.expenses'),
+    };
+    const totalDiff = items.reduce((sum, i) => sum + Number(i.difference), 0);
+
+    return (
+      <div className="space-y-2">
+        {items.map(item => {
+          const diff = Number(item.difference);
+          return (
+            <div key={item.id} className="border rounded-lg p-3">
+              <p className="font-medium text-sm mb-2">{labelMap[item.item_type] || item.item_type}</p>
+              <div className="grid grid-cols-3 gap-2 text-center text-xs">
+                <div>
+                  <p className="text-muted-foreground">{t('accounting.expected')}</p>
+                  <p className="font-bold">{Number(item.expected_amount).toLocaleString()}</p>
+                </div>
+                <div>
+                  <p className="text-muted-foreground">{t('accounting.actual')}</p>
+                  <p className="font-bold">{Number(item.actual_amount).toLocaleString()}</p>
+                </div>
+                <div>
+                  <p className="text-muted-foreground">{t('accounting.difference')}</p>
+                  <p className={`font-bold ${diff >= 0 ? 'text-green-600' : 'text-destructive'}`}>
+                    {diff >= 0 ? '+' : ''}{diff.toLocaleString()}
+                  </p>
+                </div>
+              </div>
+            </div>
+          );
+        })}
+        <div className={`border-2 rounded-lg p-3 text-center ${totalDiff >= 0 ? 'border-green-300 bg-green-50' : 'border-destructive/30 bg-destructive/5'}`}>
+          <p className="text-sm text-muted-foreground">{t('accounting.total_difference')}</p>
+          <p className={`text-2xl font-bold ${totalDiff >= 0 ? 'text-green-600' : 'text-destructive'}`}>
+            {totalDiff >= 0 ? '+' : ''}{totalDiff.toLocaleString()} DA
+          </p>
+        </div>
+      </div>
+    );
+  };
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -74,46 +223,11 @@ const SessionDetailsDialog: React.FC<SessionDetailsDialogProps> = ({ open, onOpe
                 <Loader2 className="w-6 h-6 animate-spin text-primary" />
               </div>
             ) : items && items.length > 0 ? (
-              <div className="space-y-2">
-                {items.map(item => {
-                  const diff = Number(item.difference);
-                  return (
-                    <div key={item.id} className="border rounded-lg p-3">
-                      <p className="font-medium text-sm mb-2">{labelMap[item.item_type] || item.item_type}</p>
-                      <div className="grid grid-cols-3 gap-2 text-center text-xs">
-                        <div>
-                          <p className="text-muted-foreground">{t('accounting.expected')}</p>
-                          <p className="font-bold">{Number(item.expected_amount).toLocaleString()}</p>
-                        </div>
-                        <div>
-                          <p className="text-muted-foreground">{t('accounting.actual')}</p>
-                          <p className="font-bold">{Number(item.actual_amount).toLocaleString()}</p>
-                        </div>
-                        <div>
-                          <p className="text-muted-foreground">{t('accounting.difference')}</p>
-                          <p className={`font-bold ${diff >= 0 ? 'text-green-600' : 'text-destructive'}`}>
-                            {diff >= 0 ? '+' : ''}{diff.toLocaleString()}
-                          </p>
-                        </div>
-                      </div>
-                      {item.notes && (
-                        <p className="text-xs text-muted-foreground mt-2">{item.notes}</p>
-                      )}
-                    </div>
-                  );
-                })}
-
-                {/* Total */}
-                <div className={`border-2 rounded-lg p-3 text-center ${totalDiff >= 0 ? 'border-green-300 bg-green-50' : 'border-destructive/30 bg-destructive/5'}`}>
-                  <p className="text-sm text-muted-foreground">{t('accounting.total_difference')}</p>
-                  <p className={`text-2xl font-bold ${totalDiff >= 0 ? 'text-green-600' : 'text-destructive'}`}>
-                    {totalDiff >= 0 ? '+' : ''}{totalDiff.toLocaleString()} DA
-                  </p>
-                </div>
-              </div>
+              isNewFormat ? renderNewFormat() : renderOldFormat()
             ) : (
               <p className="text-center text-muted-foreground py-4">لا توجد بنود</p>
             )}
+
             {/* Sales Details */}
             <div className="border rounded-lg p-3">
               <SalesDetailsSummary
@@ -138,5 +252,40 @@ const SessionDetailsDialog: React.FC<SessionDetailsDialogProps> = ({ open, onOpe
     </Dialog>
   );
 };
+
+// === Helper Components ===
+
+const ValueCard: React.FC<{
+  icon: React.ReactNode;
+  title: string;
+  value: number;
+  color?: string;
+  highlight?: boolean;
+  small?: boolean;
+}> = ({ icon, title, value, color, highlight, small }) => (
+  <div className={`border rounded-lg p-3 ${highlight ? 'border-primary/30 bg-primary/5' : ''}`}>
+    <div className="flex items-center gap-2">
+      {icon}
+      <span className={`font-medium ${small ? 'text-xs' : 'text-sm'}`}>{title}</span>
+    </div>
+    <p className={`font-bold mt-1 ${small ? 'text-lg' : 'text-2xl'} ${
+      color === 'green' ? 'text-green-600' :
+      color === 'red' ? 'text-destructive' :
+      color === 'orange' ? 'text-orange-600' :
+      'text-primary'
+    }`}>
+      {fmt(value)} DA
+    </p>
+  </div>
+);
+
+const DetailRow: React.FC<{ label: string; value: number; highlight?: boolean }> = ({ label, value, highlight }) => (
+  <div className={`flex items-center justify-between text-xs py-1 px-2 rounded ${highlight ? 'bg-amber-50 dark:bg-amber-900/10 font-medium' : ''}`}>
+    <span className="text-muted-foreground">{label}</span>
+    <span className={`font-bold ${value > 0 ? '' : 'text-muted-foreground/50'}`}>
+      {fmt(value)} DA
+    </span>
+  </div>
+);
 
 export default SessionDetailsDialog;
