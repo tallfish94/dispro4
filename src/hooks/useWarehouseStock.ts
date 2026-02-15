@@ -109,6 +109,23 @@ export const useWarehouseStock = () => {
 
   useEffect(() => { loadAll(); }, [loadAll]);
 
+  // Realtime subscriptions for warehouse and worker stock
+  useEffect(() => {
+    if (!branchId) return;
+
+    const channel = supabase
+      .channel('warehouse-stock-realtime')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'warehouse_stock', filter: `branch_id=eq.${branchId}` }, () => {
+        fetchWarehouseStock();
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'worker_stock', filter: `branch_id=eq.${branchId}` }, () => {
+        fetchWorkerStocks();
+      })
+      .subscribe();
+
+    return () => { supabase.removeChannel(channel); };
+  }, [branchId, fetchWarehouseStock, fetchWorkerStocks]);
+
   // Enrich stock with product data
   const enrichedWarehouseStock = warehouseStock
     .map(s => ({ ...s, product: products.find(p => p.id === s.product_id) }))
