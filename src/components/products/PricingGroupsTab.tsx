@@ -209,9 +209,23 @@ const PricingGroupsTab: React.FC = () => {
     }
   };
 
-  const openSyncDialog = (group: PricingGroup) => {
-    setSyncGroup(group);
-    setSyncSourceProductId(group.products?.[0]?.id || '');
+  const openSyncDialog = async (group: PricingGroup) => {
+    // Fetch fresh product data to ensure prices are up-to-date
+    const productIds = group.products?.map(p => p.id) || [];
+    if (productIds.length === 0) return;
+    
+    const { data: freshProducts } = await supabase
+      .from('products')
+      .select('*')
+      .in('id', productIds);
+    
+    const updatedGroup = {
+      ...group,
+      products: (freshProducts || []) as Product[],
+    };
+    
+    setSyncGroup(updatedGroup);
+    setSyncSourceProductId(updatedGroup.products?.[0]?.id || '');
   };
 
   const handleSyncPrices = async () => {
@@ -227,19 +241,40 @@ const PricingGroupsTab: React.FC = () => {
 
     setIsSyncing(true);
     try {
-      const { error } = await supabase
-        .from('products')
-        .update({
-          price_super_gros: sourceProduct.price_super_gros,
-          price_gros: sourceProduct.price_gros,
-          price_invoice: sourceProduct.price_invoice,
-          price_retail: sourceProduct.price_retail,
-        })
-        .in('id', targetIds);
+      // Update each product individually to ensure RLS doesn't silently skip
+      const updatePromises = targetIds.map(id =>
+        supabase
+          .from('products')
+          .update({
+            price_super_gros: sourceProduct.price_super_gros,
+            price_gros: sourceProduct.price_gros,
+            price_invoice: sourceProduct.price_invoice,
+            price_retail: sourceProduct.price_retail,
+          })
+          .eq('id', id)
+          .select()
+      );
 
-      if (error) throw error;
+      const results = await Promise.all(updatePromises);
+      const errors = results.filter(r => r.error);
+      const updatedCount = results.filter(r => r.data && r.data.length > 0).length;
 
-      toast.success(`تم توحيد أسعار ${targetIds.length + 1} منتج`);
+      if (errors.length > 0) {
+        console.error('Sync errors:', errors.map(r => r.error));
+        throw errors[0].error;
+      }
+
+      if (updatedCount === 0) {
+        toast.error('لم يتم تحديث أي منتج - تحقق من الصلاحيات');
+        return;
+      }
+
+      if (updatedCount < targetIds.length) {
+        toast.warning(`تم تحديث ${updatedCount} من ${targetIds.length} منتج فقط`);
+      } else {
+        toast.success(`تم توحيد أسعار ${updatedCount + 1} منتج`);
+      }
+
       setSyncGroup(null);
       fetchData();
     } catch (error: any) {
