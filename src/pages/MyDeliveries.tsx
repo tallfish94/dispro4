@@ -10,7 +10,7 @@ import {
   CheckCircle, Clock, Truck, XCircle, UserCheck, Phone, MapPin, ChevronDown, ChevronUp, Navigation, Search, Edit2
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { useAssignedOrders, useOrderItems, useUpdateOrderStatus } from '@/hooks/useOrders';
+import { useAssignedOrders, useOrderItems, useUpdateOrderStatus, useCancelOrder } from '@/hooks/useOrders';
 import { useLogActivity } from '@/hooks/useActivityLogs';
 import { useLanguage, Language } from '@/contexts/LanguageContext';
 import { OrderStatus, OrderWithDetails } from '@/types/database';
@@ -34,6 +34,7 @@ const MyDeliveries: React.FC = () => {
   const { data: orders, isLoading } = useAssignedOrders();
   const { data: selectedOrderItems } = useOrderItems(selectedOrderId);
   const updateStatus = useUpdateOrderStatus();
+  const cancelOrder = useCancelOrder();
   const logActivity = useLogActivity();
   
   
@@ -58,7 +59,21 @@ const MyDeliveries: React.FC = () => {
     setShowDeliverySaleDialog(true);
   };
 
-  // DeliverySaleDialog handles all delivery logic now
+  const handleCancelOrder = async (orderId: string) => {
+    if (!confirm(t('orders.confirm_cancel'))) return;
+    try {
+      await cancelOrder.mutateAsync(orderId);
+      await logActivity.mutateAsync({
+        actionType: 'status_change',
+        entityType: 'order',
+        entityId: orderId,
+        details: { الحالة_الجديدة: t('orders.cancelled') },
+      });
+      toast.success(t('orders.cancel_success'));
+    } catch (error: any) {
+      toast.error(error.message);
+    }
+  };
 
   const handleUpdateStatus = async (orderId: string, status: OrderStatus) => {
     try {
@@ -220,6 +235,14 @@ const MyDeliveries: React.FC = () => {
                         >
                           <Truck className="w-4 h-4" />
                         </Button>
+                        <Button
+                          size="sm"
+                          variant="destructive"
+                          onClick={() => handleCancelOrder(order.id)}
+                          disabled={cancelOrder.isPending}
+                        >
+                          <XCircle className="w-4 h-4" />
+                        </Button>
                       </>
                     )}
                     
@@ -243,8 +266,8 @@ const MyDeliveries: React.FC = () => {
                         <Button
                           size="sm"
                           variant="destructive"
-                          onClick={() => handleUpdateStatus(order.id, 'cancelled')}
-                          disabled={updateStatus.isPending}
+                          onClick={() => handleCancelOrder(order.id)}
+                          disabled={cancelOrder.isPending}
                         >
                           <XCircle className="w-4 h-4" />
                         </Button>

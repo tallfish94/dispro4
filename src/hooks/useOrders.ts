@@ -287,3 +287,73 @@ export const useDeleteOrder = () => {
     },
   });
 };
+
+export const useCancelOrder = () => {
+  const queryClient = useQueryClient();
+  const { workerId } = useAuth();
+
+  return useMutation({
+    mutationFn: async (orderId: string) => {
+      // Get the order details first
+      const { data: order, error: orderError } = await supabase
+        .from('orders')
+        .select('id, assigned_worker_id, status, branch_id')
+        .eq('id', orderId)
+        .single();
+
+      if (orderError) throw orderError;
+
+      // Get order items to restore stock
+      const { data: orderItems } = await supabase
+        .from('order_items')
+        .select('product_id, quantity')
+        .eq('order_id', orderId);
+
+      // If order was delivered, restore worker stock and remove delivery movements
+      if (order.status === 'delivered' && order.assigned_worker_id && orderItems) {
+        for (const item of orderItems) {
+          // Restore worker stock
+          const { data: ws } = await supabase
+            .from('worker_stock')
+            .select('id, quantity')
+            .eq('worker_id', order.assigned_worker_id)
+            .eq('product_id', item.product_id)
+            .maybeSingle();
+
+          if (ws) {
+            await supabase
+              .from('worker_stock')
+              .update({ quantity: ws.quantity + item.quantity })
+              .eq('id', ws.id);
+          }
+
+          // Remove delivery stock movements for this order
+          await supabase
+            .from('stock_movements')
+            .delete()
+            .eq('order_id', orderId)
+            .eq('product_id', item.product_id)
+            .eq('movement_type', 'delivery');
+        }
+      }
+
+      // Update order status to cancelled
+      const { data, error } = await supabase
+        .from('orders')
+        .update({ status: 'cancelled' as OrderStatus })
+        .eq('id', orderId)
+        .select()
+        .single();
+
+      if (error) throw error;
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['orders'] });
+      queryClient.invalidateQueries({ queryKey: ['my-orders'] });
+      queryClient.invalidateQueries({ queryKey: ['assigned-orders'] });
+      queryClient.invalidateQueries({ queryKey: ['my-worker-stock'] });
+      queryClient.invalidateQueries({ queryKey: ['worker-truck-stock'] });
+    },
+  });
+};

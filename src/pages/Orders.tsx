@@ -13,7 +13,7 @@ import {
 import { toast } from 'sonner';
 import { useAuth } from '@/contexts/AuthContext';
 import { useLanguage } from '@/contexts/LanguageContext';
-import { useMyOrders, useOrderItems, useAssignOrder, useDeleteOrder } from '@/hooks/useOrders';
+import { useMyOrders, useOrderItems, useAssignOrder, useDeleteOrder, useCancelOrder } from '@/hooks/useOrders';
 import { format } from 'date-fns';
 import { ar, fr, enUS } from 'date-fns/locale';
 import PermissionGate from '@/components/auth/PermissionGate';
@@ -69,6 +69,7 @@ const OrdersContent: React.FC = () => {
   const { data: selectedOrderItems } = useOrderItems(selectedOrderId);
   const assignOrder = useAssignOrder();
   const deleteOrder = useDeleteOrder();
+  const cancelOrder = useCancelOrder();
 
   useEffect(() => {
     if (workerId) {
@@ -116,6 +117,16 @@ const OrdersContent: React.FC = () => {
     try {
       await deleteOrder.mutateAsync(orderId);
       toast.success(t('orders.deleted'));
+    } catch (error: any) {
+      toast.error(error.message);
+    }
+  };
+
+  const handleCancelOrder = async (orderId: string) => {
+    if (!confirm(t('orders.confirm_cancel'))) return;
+    try {
+      await cancelOrder.mutateAsync(orderId);
+      toast.success(t('orders.cancel_success'));
     } catch (error: any) {
       toast.error(error.message);
     }
@@ -430,6 +441,18 @@ const OrdersContent: React.FC = () => {
                           <XCircle className="w-4 h-4" />
                         </Button>
                       </>
+                    )}
+                    
+                    {(order.status === 'assigned' || order.status === 'in_progress' || order.status === 'delivered') && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="text-destructive"
+                        onClick={() => handleCancelOrder(order.id)}
+                        disabled={cancelOrder.isPending}
+                      >
+                        <XCircle className="w-4 h-4" />
+                      </Button>
                     )}
                   </div>
                 </div>

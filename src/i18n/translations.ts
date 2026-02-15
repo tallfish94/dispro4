@@ -281,6 +281,8 @@ export const translations: Translations = {
   'orders.in_progress': { ar: 'قيد التوصيل', fr: 'En cours', en: 'In Progress' },
   'orders.delivered': { ar: 'تم التوصيل', fr: 'Livrée', en: 'Delivered' },
   'orders.cancelled': { ar: 'ملغي', fr: 'Annulée', en: 'Cancelled' },
+  'orders.confirm_cancel': { ar: 'هل تريد إلغاء هذه الطلبية؟', fr: 'Voulez-vous annuler cette commande ?', en: 'Do you want to cancel this order?' },
+  'orders.cancel_success': { ar: 'تم إلغاء الطلبية بنجاح', fr: 'Commande annulée avec succès', en: 'Order cancelled successfully' },
   'orders.with_invoice': { ar: 'فاتورة 1', fr: 'Facture 1', en: 'Invoice 1' },
   'orders.without_invoice': { ar: 'فاتورة 2', fr: 'Facture 2', en: 'Invoice 2' },
   'orders.payment_type': { ar: 'نوع الدفع', fr: 'Type de paiement', en: 'Payment Type' },
