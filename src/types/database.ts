@@ -68,6 +68,7 @@ export interface Product {
   price_invoice: number | null;
   price_retail: number | null;
   price_no_invoice: number | null;
+  allow_unit_sale: boolean;
 }
 
 export interface OrderItem {
