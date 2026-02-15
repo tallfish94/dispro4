@@ -4,21 +4,20 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Loader2, Calculator } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useAuth } from '@/contexts/AuthContext';
-import { useSessionCalculations, SessionCalculations } from '@/hooks/useSessionCalculations';
+import { useSessionCalculations } from '@/hooks/useSessionCalculations';
 import { useCreateSession } from '@/hooks/useAccountingSessions';
-import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
-import { format, subDays } from 'date-fns';
+import { format } from 'date-fns';
 import ProductStockSummary from './ProductStockSummary';
 
 interface CreateSessionDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  preselectedWorkerId?: string;
 }
 
 interface ItemRow {
@@ -31,35 +30,35 @@ interface ItemRow {
 
 const ITEM_TYPES = ['sales', 'cash', 'debts', 'debt_collections', 'expenses'] as const;
 
-const CreateSessionDialog: React.FC<CreateSessionDialogProps> = ({ open, onOpenChange }) => {
+const CreateSessionDialog: React.FC<CreateSessionDialogProps> = ({ open, onOpenChange, preselectedWorkerId }) => {
   const { t, dir } = useLanguage();
   const { activeBranch } = useAuth();
   const createSession = useCreateSession();
 
-  const [workers, setWorkers] = useState<{ id: string; full_name: string }[]>([]);
-  const [selectedWorkerId, setSelectedWorkerId] = useState('');
-  const [periodStart, setPeriodStart] = useState(format(subDays(new Date(), 7), 'yyyy-MM-dd'));
-  const [periodEnd, setPeriodEnd] = useState(format(new Date(), 'yyyy-MM-dd'));
+  const today = format(new Date(), 'yyyy-MM-dd');
+  const [periodStart, setPeriodStart] = useState(today);
+  const [periodEnd, setPeriodEnd] = useState(today);
   const [sessionNotes, setSessionNotes] = useState('');
   const [items, setItems] = useState<ItemRow[]>([]);
+
+  const selectedWorkerId = preselectedWorkerId || '';
+
+  // Reset dates to today when dialog opens
+  useEffect(() => {
+    if (open) {
+      const todayStr = format(new Date(), 'yyyy-MM-dd');
+      setPeriodStart(todayStr);
+      setPeriodEnd(todayStr);
+      setSessionNotes('');
+      setItems([]);
+    }
+  }, [open]);
 
   const calcParams = selectedWorkerId && periodStart && periodEnd
     ? { workerId: selectedWorkerId, branchId: activeBranch?.id, periodStart, periodEnd }
     : null;
 
   const { data: calculations, isLoading: calcLoading } = useSessionCalculations(calcParams);
-
-  // Fetch workers
-  useEffect(() => {
-    if (!open) return;
-    const fetchWorkers = async () => {
-      let query = supabase.from('workers_safe').select('id, full_name').eq('is_active', true);
-      if (activeBranch?.id) query = query.eq('branch_id', activeBranch.id);
-      const { data } = await query;
-      setWorkers((data || []).map(w => ({ id: w.id!, full_name: w.full_name! })));
-    };
-    fetchWorkers();
-  }, [open, activeBranch?.id]);
 
   // Update items when calculations arrive
   useEffect(() => {
@@ -93,8 +92,6 @@ const CreateSessionDialog: React.FC<CreateSessionDialogProps> = ({ open, onOpenC
 
   const totalDifference = items.reduce((sum, item) => {
     const diff = Number(item.actual) - item.expected;
-    // For expenses: actual > expected means worker spent more (negative for company)
-    // For sales/cash: actual < expected means deficit
     return sum + diff;
   }, 0);
 
@@ -116,16 +113,9 @@ const CreateSessionDialog: React.FC<CreateSessionDialogProps> = ({ open, onOpenC
       });
       toast.success(t('accounting.session_created'));
       onOpenChange(false);
-      resetForm();
     } catch (error: any) {
       toast.error(error.message);
     }
-  };
-
-  const resetForm = () => {
-    setSelectedWorkerId('');
-    setSessionNotes('');
-    setItems([]);
   };
 
   return (
@@ -140,19 +130,6 @@ const CreateSessionDialog: React.FC<CreateSessionDialogProps> = ({ open, onOpenC
 
         <ScrollArea className="max-h-[calc(90vh-6rem)] px-4 py-3">
           <div className="space-y-4">
-            {/* Worker Selection */}
-            <div className="space-y-2">
-              <Label>{t('nav.workers')}</Label>
-              <Select value={selectedWorkerId} onValueChange={setSelectedWorkerId}>
-                <SelectTrigger><SelectValue placeholder={t('accounting.select_worker')} /></SelectTrigger>
-                <SelectContent>
-                  {workers.map(w => (
-                    <SelectItem key={w.id} value={w.id}>{w.full_name}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-
             {/* Period */}
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">

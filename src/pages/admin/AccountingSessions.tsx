@@ -1,22 +1,46 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Loader2, Calculator, Plus, User, Calendar, ClipboardList } from 'lucide-react';
+import { Loader2, Calculator, User, Calendar, ClipboardList } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
+import { useAuth } from '@/contexts/AuthContext';
 import { useAccountingSessions, AccountingSession } from '@/hooks/useAccountingSessions';
 import CreateSessionDialog from '@/components/accounting/CreateSessionDialog';
 import SessionDetailsDialog from '@/components/accounting/SessionDetailsDialog';
+import { supabase } from '@/integrations/supabase/client';
 import { format } from 'date-fns';
 
 const AccountingSessions: React.FC = () => {
   const { t } = useLanguage();
+  const { activeBranch } = useAuth();
   const [statusFilter, setStatusFilter] = useState('all');
   const [showCreate, setShowCreate] = useState(false);
+  const [preselectedWorkerId, setPreselectedWorkerId] = useState('');
   const [selectedSession, setSelectedSession] = useState<AccountingSession | null>(null);
+  const [workers, setWorkers] = useState<{ id: string; full_name: string }[]>([]);
+  const [loadingWorkers, setLoadingWorkers] = useState(true);
 
   const { data: sessions, isLoading } = useAccountingSessions({ status: statusFilter });
+
+  // Fetch workers
+  useEffect(() => {
+    const fetchWorkers = async () => {
+      setLoadingWorkers(true);
+      let query = supabase.from('workers_safe').select('id, full_name').eq('is_active', true);
+      if (activeBranch?.id) query = query.eq('branch_id', activeBranch.id);
+      const { data } = await query;
+      setWorkers((data || []).map(w => ({ id: w.id!, full_name: w.full_name! })));
+      setLoadingWorkers(false);
+    };
+    fetchWorkers();
+  }, [activeBranch?.id]);
+
+  const handleWorkerClick = (workerId: string) => {
+    setPreselectedWorkerId(workerId);
+    setShowCreate(true);
+  };
 
   const statusColor = (s: string) => {
     switch (s) {
@@ -27,7 +51,7 @@ const AccountingSessions: React.FC = () => {
     }
   };
 
-  if (isLoading) {
+  if (isLoading && loadingWorkers) {
     return (
       <div className="flex items-center justify-center py-20">
         <Loader2 className="w-8 h-8 animate-spin text-primary" />
@@ -37,36 +61,57 @@ const AccountingSessions: React.FC = () => {
 
   return (
     <div className="p-4 space-y-4">
-      <div className="flex items-center justify-between">
-        <h2 className="text-xl font-bold flex items-center gap-2">
-          <Calculator className="w-5 h-5 text-primary" />
-          {t('accounting.title')}
-        </h2>
-        <Button size="sm" onClick={() => setShowCreate(true)}>
-          <Plus className="w-4 h-4 ml-1" />
-          {t('accounting.new_session')}
-        </Button>
+      <h2 className="text-xl font-bold flex items-center gap-2">
+        <Calculator className="w-5 h-5 text-primary" />
+        {t('accounting.title')}
+      </h2>
+
+      {/* Worker Buttons Grid */}
+      <div className="space-y-2">
+        <p className="text-sm font-medium text-muted-foreground">{t('accounting.select_worker')}</p>
+        {loadingWorkers ? (
+          <div className="flex justify-center py-4">
+            <Loader2 className="w-6 h-6 animate-spin text-primary" />
+          </div>
+        ) : (
+          <div className="grid grid-cols-2 gap-2">
+            {workers.map(worker => (
+              <Button
+                key={worker.id}
+                variant="outline"
+                className="h-auto py-3 px-4 flex items-center gap-2 justify-start"
+                onClick={() => handleWorkerClick(worker.id)}
+              >
+                <User className="w-5 h-5 text-primary shrink-0" />
+                <span className="text-sm font-medium text-wrap text-start">{worker.full_name}</span>
+              </Button>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Filter */}
-      <Select value={statusFilter} onValueChange={setStatusFilter}>
-        <SelectTrigger className="w-40">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value="all">{t('common.all')}</SelectItem>
-          <SelectItem value="open">{t('accounting.status_open')}</SelectItem>
-          <SelectItem value="completed">{t('accounting.status_completed')}</SelectItem>
-          <SelectItem value="disputed">{t('accounting.status_disputed')}</SelectItem>
-        </SelectContent>
-      </Select>
+      <div className="flex items-center justify-between pt-2 border-t">
+        <p className="text-sm font-medium">{t('accounting.previous_sessions')}</p>
+        <Select value={statusFilter} onValueChange={setStatusFilter}>
+          <SelectTrigger className="w-36 h-8 text-xs">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">{t('common.all')}</SelectItem>
+            <SelectItem value="open">{t('accounting.status_open')}</SelectItem>
+            <SelectItem value="completed">{t('accounting.status_completed')}</SelectItem>
+            <SelectItem value="disputed">{t('accounting.status_disputed')}</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
 
       {/* Sessions List */}
       {!sessions || sessions.length === 0 ? (
         <Card>
-          <CardContent className="py-12 text-center text-muted-foreground">
-            <ClipboardList className="w-12 h-12 mx-auto mb-3 opacity-50" />
-            <p>{t('accounting.no_sessions')}</p>
+          <CardContent className="py-8 text-center text-muted-foreground">
+            <ClipboardList className="w-10 h-10 mx-auto mb-2 opacity-50" />
+            <p className="text-sm">{t('accounting.no_sessions')}</p>
           </CardContent>
         </Card>
       ) : (
@@ -102,7 +147,14 @@ const AccountingSessions: React.FC = () => {
         </div>
       )}
 
-      <CreateSessionDialog open={showCreate} onOpenChange={setShowCreate} />
+      <CreateSessionDialog
+        open={showCreate}
+        onOpenChange={(open) => {
+          setShowCreate(open);
+          if (!open) setPreselectedWorkerId('');
+        }}
+        preselectedWorkerId={preselectedWorkerId}
+      />
 
       {selectedSession && (
         <SessionDetailsDialog
