@@ -154,7 +154,28 @@ export const useStockAlerts = () => {
 
 export const useWorkerLoadSuggestions = (workerId: string | null) => {
   const { activeBranch } = useAuth();
+  const queryClient = useQueryClient();
   const branchId = activeBranch?.id;
+
+  // Realtime subscription for worker-specific data
+  useEffect(() => {
+    if (!workerId) return;
+
+    const channel = supabase
+      .channel(`worker-suggestions-${workerId}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'orders' }, () => {
+        queryClient.invalidateQueries({ queryKey: ['worker-load-suggestions', workerId] });
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'worker_stock' }, () => {
+        queryClient.invalidateQueries({ queryKey: ['worker-load-suggestions', workerId] });
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'order_items' }, () => {
+        queryClient.invalidateQueries({ queryKey: ['worker-load-suggestions', workerId] });
+      })
+      .subscribe();
+
+    return () => { supabase.removeChannel(channel); };
+  }, [workerId, queryClient]);
 
   return useQuery({
     queryKey: ['worker-load-suggestions', workerId, branchId],
