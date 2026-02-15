@@ -191,56 +191,38 @@ const MyDeliveries: React.FC = () => {
                         </Badge>
                       )}
 
-                      {/* Invoice type & payment method for delivered orders */}
-                      {order.status === 'delivered' && (
+                      {/* Invoice type & payment details */}
+                      {order.payment_type === 'with_invoice' ? (
                         <>
-                          {(order as any).payment_type === 'with_invoice' ? (
-                            <>
-                              <Badge variant="secondary" className="gap-1 text-xs">
-                                <Receipt className="w-3 h-3" />
-                                {t('orders.with_invoice')}
-                              </Badge>
-                              {(order as any).invoice_payment_method && (
-                                <Badge variant="outline" className="text-xs">
-                                  {(order as any).invoice_payment_method === 'check' ? t('accounting.method_check') :
-                                   (order as any).invoice_payment_method === 'transfer' ? t('accounting.method_transfer') :
-                                   (order as any).invoice_payment_method === 'receipt' ? t('accounting.method_receipt') :
-                                   t('accounting.method_espace_cash')}
-                                </Badge>
-                              )}
-                            </>
-                          ) : (
-                            <>
-                              <Badge variant="secondary" className="gap-1 text-xs">
-                                <Banknote className="w-3 h-3" />
-                                {t('orders.without_invoice')}
-                              </Badge>
-                              {order.customer?.default_price_subtype && (
-                                <Badge variant="outline" className="text-xs">
-                                  {order.customer.default_price_subtype === 'super_gros' ? t('products.price_super_gros') :
-                                   order.customer.default_price_subtype === 'retail' ? t('products.price_retail') :
-                                   t('products.price_gros')}
-                                </Badge>
-                              )}
-                            </>
-                          )}
-                        </>
-                      )}
-
-                      {/* Invoice type for pending/assigned/in_progress orders */}
-                      {(order.status === 'assigned' || order.status === 'in_progress' || order.status === 'pending') && (
-                        (order as any).payment_type === 'with_invoice' ? (
                           <Badge variant="secondary" className="gap-1 text-xs">
                             <Receipt className="w-3 h-3" />
                             {t('orders.with_invoice')}
                           </Badge>
-                        ) : (order as any).payment_type === 'without_invoice' ? (
+                          {order.status === 'delivered' && order.invoice_payment_method && (
+                            <Badge variant="outline" className="text-xs">
+                              {order.invoice_payment_method === 'check' ? t('accounting.method_check') :
+                               order.invoice_payment_method === 'transfer' ? t('accounting.method_transfer') :
+                               order.invoice_payment_method === 'receipt' ? t('accounting.method_receipt') :
+                               order.invoice_payment_method === 'cash' ? t('accounting.method_cash') :
+                               t('accounting.method_espace_cash')}
+                            </Badge>
+                          )}
+                        </>
+                      ) : order.payment_type === 'without_invoice' ? (
+                        <>
                           <Badge variant="secondary" className="gap-1 text-xs">
                             <Banknote className="w-3 h-3" />
                             {t('orders.without_invoice')}
                           </Badge>
-                        ) : null
-                      )}
+                          {order.status === 'delivered' && order.customer?.default_price_subtype && (
+                            <Badge variant="outline" className="text-xs">
+                              {order.customer.default_price_subtype === 'super_gros' ? t('products.price_super_gros') :
+                               order.customer.default_price_subtype === 'retail' ? t('products.price_retail') :
+                               t('products.price_gros')}
+                            </Badge>
+                          )}
+                        </>
+                      ) : null}
                     </div>
                     
                     {order.delivery_date && (
