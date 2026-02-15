@@ -29,7 +29,7 @@ interface ItemRow {
   notes: string;
 }
 
-const ITEM_TYPES = ['sales', 'cash', 'debts', 'debt_collections', 'returns', 'expenses'] as const;
+const ITEM_TYPES = ['sales', 'cash', 'debts', 'debt_collections', 'expenses'] as const;
 
 const CreateSessionDialog: React.FC<CreateSessionDialogProps> = ({ open, onOpenChange }) => {
   const { t, dir } = useLanguage();
@@ -69,7 +69,6 @@ const CreateSessionDialog: React.FC<CreateSessionDialogProps> = ({ open, onOpenC
       cash: t('accounting.cash_received'),
       debts: t('accounting.new_debts'),
       debt_collections: t('accounting.debt_collections'),
-      returns: t('accounting.returns'),
       expenses: t('accounting.expenses'),
     };
     const calcMap: Record<string, number> = {
@@ -77,7 +76,6 @@ const CreateSessionDialog: React.FC<CreateSessionDialogProps> = ({ open, onOpenC
       cash: calculations.cashReceived,
       debts: calculations.newDebts,
       debt_collections: calculations.debtCollections,
-      returns: calculations.returns,
       expenses: calculations.expenses,
     };
     setItems(ITEM_TYPES.map(type => ({

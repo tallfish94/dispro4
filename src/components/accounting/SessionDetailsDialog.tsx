@@ -33,7 +33,6 @@ const SessionDetailsDialog: React.FC<SessionDetailsDialogProps> = ({ open, onOpe
     cash: t('accounting.cash_received'),
     debts: t('accounting.new_debts'),
     debt_collections: t('accounting.debt_collections'),
-    returns: t('accounting.returns'),
     expenses: t('accounting.expenses'),
   };
 
