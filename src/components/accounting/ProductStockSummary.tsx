@@ -18,6 +18,8 @@ interface ProductMovementRow {
   sold: number;
   returned: number;
   remaining: number;
+  unit_price: number;
+  sold_value: number;
 }
 
 interface WorkerStockRow {
@@ -38,7 +40,7 @@ const ProductStockSummary: React.FC<ProductStockSummaryProps> = ({
     queryFn: async (): Promise<ProductMovementRow[]> => {
       const { data: loadMovements } = await supabase
         .from('stock_movements')
-        .select('product_id, quantity, product:products(name)')
+        .select('product_id, quantity, product:products(name, price_gros, price_no_invoice, price_invoice, price_retail)')
         .eq('worker_id', workerId)
         .eq('movement_type', 'load')
         .eq('status', 'approved')
@@ -47,7 +49,7 @@ const ProductStockSummary: React.FC<ProductStockSummaryProps> = ({
 
       const { data: deliveryMovements } = await supabase
         .from('stock_movements')
-        .select('product_id, quantity, product:products(name)')
+        .select('product_id, quantity, product:products(name, price_gros, price_no_invoice, price_invoice, price_retail)')
         .eq('worker_id', workerId)
         .eq('movement_type', 'delivery')
         .eq('status', 'approved')
@@ -56,12 +58,16 @@ const ProductStockSummary: React.FC<ProductStockSummaryProps> = ({
 
       const { data: returnMovements } = await supabase
         .from('stock_movements')
-        .select('product_id, quantity, product:products(name)')
+        .select('product_id, quantity, product:products(name, price_gros, price_no_invoice, price_invoice, price_retail)')
         .eq('worker_id', workerId)
         .eq('movement_type', 'return')
         .eq('status', 'approved')
         .gte('created_at', periodStart)
         .lte('created_at', periodEnd + 'T23:59:59');
+
+      const getPrice = (p: any) => {
+        return Number(p?.price_gros || p?.price_no_invoice || p?.price_invoice || p?.price_retail || 0);
+      };
 
       const productMap: Record<string, ProductMovementRow> = {};
 
@@ -70,8 +76,12 @@ const ProductStockSummary: React.FC<ProductStockSummaryProps> = ({
         for (const item of items) {
           const pid = item.product_id;
           const name = (item as any).product?.name || pid;
+          const price = getPrice(item.product);
           if (!productMap[pid]) {
-            productMap[pid] = { product_name: name, loaded: 0, sold: 0, returned: 0, remaining: 0 };
+            productMap[pid] = { product_name: name, loaded: 0, sold: 0, returned: 0, remaining: 0, unit_price: price, sold_value: 0 };
+          }
+          if (!productMap[pid].unit_price && price) {
+            productMap[pid].unit_price = price;
           }
           productMap[pid][field] += Number(item.quantity || 0);
         }
@@ -84,6 +94,7 @@ const ProductStockSummary: React.FC<ProductStockSummaryProps> = ({
       return Object.values(productMap).map(row => ({
         ...row,
         remaining: row.loaded - row.sold - row.returned,
+        sold_value: row.sold * row.unit_price,
       })).filter(row => row.loaded > 0 || row.sold > 0 || row.returned > 0);
     },
     enabled: !!workerId && !!periodStart && !!periodEnd,
@@ -179,16 +190,18 @@ const ProductStockSummary: React.FC<ProductStockSummaryProps> = ({
             <span className="font-semibold text-sm">{t('accounting.product_tracking')}</span>
           </div>
 
-          <div className="grid grid-cols-5 gap-1 text-xs text-muted-foreground text-center font-medium border-b pb-1">
+          <div className="grid grid-cols-7 gap-1 text-xs text-muted-foreground text-center font-medium border-b pb-1">
             <span className="text-start">{t('stock.product')}</span>
             <span>{t('accounting.loaded')}</span>
             <span>{t('accounting.sold')}</span>
             <span>{t('accounting.returned')}</span>
             <span>{t('accounting.remaining')}</span>
+            <span>{t('accounting.unit_price')}</span>
+            <span>{t('accounting.total_value')}</span>
           </div>
 
           {rows.map((row) => (
-            <div key={row.product_name} className="grid grid-cols-5 gap-1 text-xs text-center items-center py-1 border-b border-dashed last:border-0">
+            <div key={row.product_name} className="grid grid-cols-7 gap-1 text-xs text-center items-center py-1 border-b border-dashed last:border-0">
               <span className="text-start font-medium truncate">{row.product_name}</span>
               <span>{row.loaded}</span>
               <span className="font-bold">{row.sold}</span>
@@ -199,15 +212,19 @@ const ProductStockSummary: React.FC<ProductStockSummaryProps> = ({
               >
                 {row.remaining}
               </Badge>
+              <span>{row.unit_price.toLocaleString()}</span>
+              <span className="font-bold">{row.sold_value.toLocaleString()}</span>
             </div>
           ))}
 
-          <div className="grid grid-cols-5 gap-1 text-xs text-center font-bold border-t pt-1 bg-muted/30 rounded p-1">
+          <div className="grid grid-cols-7 gap-1 text-xs text-center font-bold border-t pt-1 bg-muted/30 rounded p-1">
             <span className="text-start">{t('common.total')}</span>
             <span>{rows.reduce((s, r) => s + r.loaded, 0)}</span>
             <span>{rows.reduce((s, r) => s + r.sold, 0)}</span>
             <span>{rows.reduce((s, r) => s + r.returned, 0)}</span>
             <span>{rows.reduce((s, r) => s + r.remaining, 0)}</span>
+            <span>-</span>
+            <span className="text-primary">{rows.reduce((s, r) => s + r.sold_value, 0).toLocaleString()} DA</span>
           </div>
         </div>
       )}
