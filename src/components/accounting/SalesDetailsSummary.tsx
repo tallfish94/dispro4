@@ -1,9 +1,11 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useLanguage } from '@/contexts/LanguageContext';
-import { Loader2, ShoppingBag } from 'lucide-react';
+import { Loader2, ShoppingBag, User, ChevronLeft } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { ScrollArea } from '@/components/ui/scroll-area';
 
 interface SalesDetailsSummaryProps {
   workerId: string;
@@ -11,30 +13,64 @@ interface SalesDetailsSummaryProps {
   periodEnd: string;
 }
 
+interface OrderItem {
+  product_name: string;
+  quantity: number;
+  unit_price: number;
+  total_price: number;
+}
+
 interface OrderDetail {
   id: string;
+  customer_id: string;
   customer_name: string;
   total_amount: number;
   payment_status: string;
-  items: { product_name: string; quantity: number; unit_price: number; total_price: number }[];
+  payment_type: string;
+  partial_amount: number;
+  notes: string | null;
+  updated_at: string;
+  items: OrderItem[];
+}
+
+interface CustomerSummary {
+  customer_id: string;
+  customer_name: string;
+  orders: OrderDetail[];
+  total_amount: number;
+  order_count: number;
+  has_debt: boolean;
+}
+
+interface CustomerDebt {
+  id: string;
+  total_amount: number;
+  paid_amount: number;
+  remaining_amount: number;
+  status: string;
+  due_date: string | null;
+  notes: string | null;
 }
 
 const paymentStatusColor: Record<string, string> = {
-  cash: 'bg-green-100 text-green-800',
-  pending: 'bg-yellow-100 text-yellow-800',
-  partial: 'bg-orange-100 text-orange-800',
-  debt: 'bg-red-100 text-red-800',
+  cash: 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400',
+  pending: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400',
+  partial: 'bg-orange-100 text-orange-800 dark:bg-orange-900/30 dark:text-orange-400',
+  credit: 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400',
+  check: 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400',
 };
 
 const SalesDetailsSummary: React.FC<SalesDetailsSummaryProps> = ({ workerId, periodStart, periodEnd }) => {
-  const { t } = useLanguage();
+  const { t, dir } = useLanguage();
+  const [selectedCustomer, setSelectedCustomer] = useState<CustomerSummary | null>(null);
 
-  const { data: orders, isLoading } = useQuery({
-    queryKey: ['sales-details', workerId, periodStart, periodEnd],
-    queryFn: async (): Promise<OrderDetail[]> => {
+  // Fetch all orders grouped by customer
+  const { data: customerSummaries, isLoading } = useQuery({
+    queryKey: ['sales-by-customer', workerId, periodStart, periodEnd],
+    queryFn: async (): Promise<CustomerSummary[]> => {
       const { data: deliveredOrders } = await supabase
         .from('orders')
-        .select('id, total_amount, payment_status, customer:customers(name)')
+        .select('id, customer_id, total_amount, payment_status, payment_type, partial_amount, notes, updated_at, customer:customers(name)')
         .eq('assigned_worker_id', workerId)
         .eq('status', 'delivered')
         .gte('updated_at', periodStart)
@@ -50,7 +86,7 @@ const SalesDetailsSummary: React.FC<SalesDetailsSummaryProps> = ({ workerId, per
         .select('order_id, quantity, unit_price, total_price, product:products(name)')
         .in('order_id', orderIds);
 
-      const itemsByOrder: Record<string, any[]> = {};
+      const itemsByOrder: Record<string, OrderItem[]> = {};
       allItems?.forEach(item => {
         if (!itemsByOrder[item.order_id]) itemsByOrder[item.order_id] = [];
         itemsByOrder[item.order_id].push({
@@ -61,15 +97,66 @@ const SalesDetailsSummary: React.FC<SalesDetailsSummaryProps> = ({ workerId, per
         });
       });
 
-      return deliveredOrders.map(o => ({
-        id: o.id,
-        customer_name: (o as any).customer?.name || '',
-        total_amount: Number(o.total_amount || 0),
-        payment_status: o.payment_status || 'pending',
-        items: itemsByOrder[o.id] || [],
-      }));
+      // Group by customer
+      const customerMap: Record<string, CustomerSummary> = {};
+      for (const o of deliveredOrders) {
+        const custId = o.customer_id;
+        const custName = (o as any).customer?.name || '';
+        if (!customerMap[custId]) {
+          customerMap[custId] = {
+            customer_id: custId,
+            customer_name: custName,
+            orders: [],
+            total_amount: 0,
+            order_count: 0,
+            has_debt: false,
+          };
+        }
+        const order: OrderDetail = {
+          id: o.id,
+          customer_id: custId,
+          customer_name: custName,
+          total_amount: Number(o.total_amount || 0),
+          payment_status: o.payment_status || 'pending',
+          payment_type: o.payment_type || '',
+          partial_amount: Number(o.partial_amount || 0),
+          notes: o.notes,
+          updated_at: o.updated_at,
+          items: itemsByOrder[o.id] || [],
+        };
+        customerMap[custId].orders.push(order);
+        customerMap[custId].total_amount += order.total_amount;
+        customerMap[custId].order_count += 1;
+        if (['credit', 'partial'].includes(order.payment_status)) {
+          customerMap[custId].has_debt = true;
+        }
+      }
+
+      return Object.values(customerMap).sort((a, b) => b.total_amount - a.total_amount);
     },
     enabled: !!workerId && !!periodStart && !!periodEnd,
+  });
+
+  // Fetch debts for selected customer in the period
+  const { data: customerDebts } = useQuery({
+    queryKey: ['customer-period-debts', selectedCustomer?.customer_id, workerId, periodStart, periodEnd],
+    queryFn: async (): Promise<CustomerDebt[]> => {
+      if (!selectedCustomer) return [];
+      const { data } = await supabase
+        .from('customer_debts')
+        .select('id, total_amount, paid_amount, remaining_amount, status, due_date, notes')
+        .eq('customer_id', selectedCustomer.customer_id)
+        .eq('worker_id', workerId)
+        .gte('created_at', periodStart)
+        .lte('created_at', periodEnd + 'T23:59:59');
+      return (data || []).map(d => ({
+        ...d,
+        total_amount: Number(d.total_amount),
+        paid_amount: Number(d.paid_amount),
+        remaining_amount: Number(d.remaining_amount || 0),
+      }));
+    },
+    enabled: !!selectedCustomer,
   });
 
   if (isLoading) {
@@ -80,7 +167,7 @@ const SalesDetailsSummary: React.FC<SalesDetailsSummaryProps> = ({ workerId, per
     );
   }
 
-  if (!orders || orders.length === 0) {
+  if (!customerSummaries || customerSummaries.length === 0) {
     return (
       <p className="text-center text-muted-foreground py-3 text-sm">
         {t('accounting.no_sales_details')}
@@ -88,8 +175,8 @@ const SalesDetailsSummary: React.FC<SalesDetailsSummaryProps> = ({ workerId, per
     );
   }
 
-  const totalSalesAmount = orders.reduce((s, o) => s + o.total_amount, 0);
-  const totalItemsCount = orders.reduce((s, o) => s + o.items.reduce((is, i) => is + i.quantity, 0), 0);
+  const totalSalesAmount = customerSummaries.reduce((s, c) => s + c.total_amount, 0);
+  const totalOrdersCount = customerSummaries.reduce((s, c) => s + c.order_count, 0);
 
   return (
     <div className="space-y-3">
@@ -97,53 +184,154 @@ const SalesDetailsSummary: React.FC<SalesDetailsSummaryProps> = ({ workerId, per
         <ShoppingBag className="w-4 h-4 text-primary" />
         <span className="font-semibold text-sm">{t('accounting.sales_details')}</span>
         <Badge variant="secondary" className="text-xs ms-auto">
-          {orders.length} {t('accounting.orders_count')}
+          {totalOrdersCount} {t('accounting.orders_count')}
         </Badge>
       </div>
 
-      {orders.map(order => (
-        <div key={order.id} className="border rounded-lg p-2.5 space-y-1.5">
-          <div className="flex items-center justify-between">
-            <span className="font-medium text-sm truncate flex-1">{order.customer_name}</span>
-            <div className="flex items-center gap-1.5 shrink-0">
-              <Badge className={`text-[10px] ${paymentStatusColor[order.payment_status] || ''}`}>
-                {t(`orders.payment_${order.payment_status}`)}
-              </Badge>
-              <span className="font-bold text-sm">{order.total_amount.toLocaleString()} DA</span>
+      {/* Customer Buttons */}
+      <div className="space-y-1.5">
+        {customerSummaries.map(customer => (
+          <button
+            key={customer.customer_id}
+            className="w-full flex items-center gap-3 p-2.5 rounded-lg border hover:bg-muted/50 transition-colors text-start active:scale-[0.99]"
+            onClick={() => setSelectedCustomer(customer)}
+          >
+            <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
+              <User className="w-4 h-4 text-primary" />
             </div>
-          </div>
-
-          {order.items.length > 0 && (
-            <div className="bg-muted/30 rounded p-1.5 space-y-0.5">
-              {order.items.map((item, idx) => (
-                <div key={idx} className="flex items-center justify-between text-xs">
-                  <span className="truncate flex-1">{item.product_name}</span>
-                  <div className="flex items-center gap-2 shrink-0 text-muted-foreground">
-                    <span>{item.quantity}×</span>
-                    <span>{item.unit_price.toLocaleString()}</span>
-                    <span className="font-medium text-foreground">{item.total_price.toLocaleString()}</span>
-                  </div>
-                </div>
-              ))}
+            <div className="flex-1 min-w-0">
+              <p className="font-medium text-sm text-wrap">{customer.customer_name}</p>
+              <p className="text-xs text-muted-foreground">
+                {customer.order_count} {t('accounting.orders_count')}
+              </p>
             </div>
-          )}
-
-          {order.items.length === 0 && (
-            <p className="text-xs text-muted-foreground">{t('accounting.no_items')}</p>
-          )}
-        </div>
-      ))}
+            <div className="text-end shrink-0">
+              <p className="font-bold text-sm">{customer.total_amount.toLocaleString()} DA</p>
+              {customer.has_debt && (
+                <Badge variant="destructive" className="text-[10px] px-1.5">
+                  {t('accounting.has_debt')}
+                </Badge>
+              )}
+            </div>
+            <ChevronLeft className="w-4 h-4 text-muted-foreground shrink-0" />
+          </button>
+        ))}
+      </div>
 
       {/* Totals */}
       <div className="border-2 border-primary/20 rounded-lg p-2.5 bg-primary/5">
         <div className="flex items-center justify-between text-sm">
           <span className="font-medium">{t('common.total')}</span>
-          <div className="flex items-center gap-3">
-            <span className="text-xs text-muted-foreground">{totalItemsCount} {t('accounting.pieces')}</span>
-            <span className="font-bold text-primary">{totalSalesAmount.toLocaleString()} DA</span>
-          </div>
+          <span className="font-bold text-primary">{totalSalesAmount.toLocaleString()} DA</span>
         </div>
       </div>
+
+      {/* Customer Details Dialog */}
+      {selectedCustomer && (
+        <Dialog open={!!selectedCustomer} onOpenChange={(open) => !open && setSelectedCustomer(null)}>
+          <DialogContent className="max-w-md max-h-[85vh] p-0 gap-0 overflow-hidden" dir={dir}>
+            <DialogHeader className="p-4 pb-2 border-b">
+              <DialogTitle className="flex items-center gap-2 text-base">
+                <User className="w-5 h-5 text-primary" />
+                {selectedCustomer.customer_name}
+              </DialogTitle>
+            </DialogHeader>
+
+            <ScrollArea className="max-h-[calc(85vh-5rem)] px-4 py-3">
+              <div className="space-y-4">
+                {/* Customer Summary */}
+                <div className="bg-muted/50 rounded-lg p-3 grid grid-cols-2 gap-3 text-center">
+                  <div>
+                    <p className="text-xs text-muted-foreground">{t('accounting.orders_count')}</p>
+                    <p className="text-lg font-bold">{selectedCustomer.order_count}</p>
+                  </div>
+                  <div>
+                    <p className="text-xs text-muted-foreground">{t('common.total')}</p>
+                    <p className="text-lg font-bold text-primary">{selectedCustomer.total_amount.toLocaleString()} DA</p>
+                  </div>
+                </div>
+
+                {/* Orders */}
+                <div className="space-y-2">
+                  <p className="font-semibold text-sm">{t('accounting.sales_details')}</p>
+                  {selectedCustomer.orders.map(order => (
+                    <div key={order.id} className="border rounded-lg p-3 space-y-2">
+                      <div className="flex items-center justify-between">
+                        <Badge className={`text-[10px] ${paymentStatusColor[order.payment_status] || ''}`}>
+                          {t(`orders.payment_${order.payment_status}`)}
+                        </Badge>
+                        <span className="font-bold text-sm">{order.total_amount.toLocaleString()} DA</span>
+                      </div>
+
+                      {order.payment_status === 'partial' && order.partial_amount > 0 && (
+                        <div className="text-xs text-muted-foreground flex justify-between bg-orange-50 dark:bg-orange-900/10 rounded p-1.5">
+                          <span>{t('orders.paid_amount')}: {order.partial_amount.toLocaleString()} DA</span>
+                          <span className="text-destructive font-medium">
+                            {t('accounting.remaining')}: {(order.total_amount - order.partial_amount).toLocaleString()} DA
+                          </span>
+                        </div>
+                      )}
+
+                      {/* Order Items */}
+                      {order.items.length > 0 && (
+                        <div className="bg-muted/30 rounded-lg overflow-hidden">
+                          <div className="grid grid-cols-12 gap-1 text-[10px] text-muted-foreground font-medium p-1.5 border-b">
+                            <span className="col-span-5">{t('stock.product')}</span>
+                            <span className="col-span-2 text-center">{t('stock.quantity')}</span>
+                            <span className="col-span-2 text-center">{t('accounting.unit_price')}</span>
+                            <span className="col-span-3 text-end">{t('common.total')}</span>
+                          </div>
+                          {order.items.map((item, idx) => (
+                            <div key={idx} className="grid grid-cols-12 gap-1 text-xs p-1.5 border-b border-dashed last:border-0 items-center">
+                              <span className="col-span-5 text-wrap">{item.product_name}</span>
+                              <span className="col-span-2 text-center font-bold">{item.quantity}</span>
+                              <span className="col-span-2 text-center text-muted-foreground">{item.unit_price.toLocaleString()}</span>
+                              <span className="col-span-3 text-end font-bold">{item.total_price.toLocaleString()}</span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+
+                      {order.notes && (
+                        <p className="text-xs text-muted-foreground bg-muted/30 rounded p-1.5">📝 {order.notes}</p>
+                      )}
+                    </div>
+                  ))}
+                </div>
+
+                {/* Debts Section */}
+                {customerDebts && customerDebts.length > 0 && (
+                  <div className="space-y-2">
+                    <p className="font-semibold text-sm text-destructive">{t('accounting.new_debts')}</p>
+                    {customerDebts.map(debt => (
+                      <div key={debt.id} className="border border-destructive/20 rounded-lg p-3 bg-destructive/5 space-y-1.5">
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs text-muted-foreground">{t('debts.total_debt')}</span>
+                          <span className="font-bold text-sm">{debt.total_amount.toLocaleString()} DA</span>
+                        </div>
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs text-muted-foreground">{t('debts.paid')}</span>
+                          <span className="text-sm text-green-600">{debt.paid_amount.toLocaleString()} DA</span>
+                        </div>
+                        <div className="flex items-center justify-between border-t pt-1.5">
+                          <span className="text-xs font-medium">{t('accounting.remaining')}</span>
+                          <span className="font-bold text-destructive">{debt.remaining_amount.toLocaleString()} DA</span>
+                        </div>
+                        {debt.due_date && (
+                          <p className="text-xs text-muted-foreground">📅 {t('debts.due_date')}: {debt.due_date}</p>
+                        )}
+                        {debt.notes && (
+                          <p className="text-xs text-muted-foreground">📝 {debt.notes}</p>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </ScrollArea>
+          </DialogContent>
+        </Dialog>
+      )}
     </div>
   );
 };
