@@ -73,8 +73,8 @@ const SalesDetailsSummary: React.FC<SalesDetailsSummaryProps> = ({ workerId, per
         .select('id, customer_id, total_amount, payment_status, payment_type, partial_amount, notes, updated_at, customer:customers(name)')
         .eq('assigned_worker_id', workerId)
         .eq('status', 'delivered')
-        .gte('updated_at', periodStart)
-        .lte('updated_at', periodEnd + 'T23:59:59')
+        .gte('updated_at', periodStart + 'T00:00:00+01:00')
+        .lte('updated_at', periodEnd + 'T23:59:59+01:00')
         .order('updated_at', { ascending: false });
 
       if (!deliveredOrders || deliveredOrders.length === 0) return [];
@@ -159,8 +159,8 @@ const SalesDetailsSummary: React.FC<SalesDetailsSummaryProps> = ({ workerId, per
         .select('id, total_amount, paid_amount, remaining_amount, status, due_date, notes')
         .eq('customer_id', selectedCustomer.customer_id)
         .eq('worker_id', workerId)
-        .gte('created_at', periodStart)
-        .lte('created_at', periodEnd + 'T23:59:59');
+        .gte('created_at', periodStart + 'T00:00:00+01:00')
+        .lte('created_at', periodEnd + 'T23:59:59+01:00');
       return (data || []).map(d => ({
         ...d,
         total_amount: Number(d.total_amount),
