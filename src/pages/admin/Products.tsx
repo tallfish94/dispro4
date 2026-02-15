@@ -532,16 +532,21 @@ const Products: React.FC = () => {
                 </div>
 
 
-                {/* Computed box price for kg pricing */}
-                {pricingUnit === 'kg' && weightPerBox > 0 && (
+              {/* Computed box price */}
+                {((pricingUnit === 'kg' && weightPerBox > 0) || (pricingUnit === 'unit' && piecesPerBox > 1)) && (
                   <div className="bg-muted/50 rounded-lg p-3 space-y-1">
                     <p className="text-xs font-medium text-muted-foreground">{t('products.box_price_calculated')}:</p>
-                    <div className="grid grid-cols-2 gap-2 text-xs">
-                      {priceSuperGros > 0 && <p>{t('products.price_super_gros')}: <span className="font-bold">{(priceSuperGros * weightPerBox).toLocaleString()} {t('common.currency')}</span></p>}
-                      {priceGros > 0 && <p>{t('products.price_gros')}: <span className="font-bold">{(priceGros * weightPerBox).toLocaleString()} {t('common.currency')}</span></p>}
-                      {priceRetail > 0 && <p>{t('products.price_retail')}: <span className="font-bold">{(priceRetail * weightPerBox).toLocaleString()} {t('common.currency')}</span></p>}
-                      {priceInvoice > 0 && <p>{t('products.price_invoice')}: <span className="font-bold">{(priceInvoice * weightPerBox).toLocaleString()} {t('common.currency')}</span></p>}
-                    </div>
+                    {(() => {
+                      const multiplier = pricingUnit === 'kg' ? weightPerBox : piecesPerBox;
+                      return (
+                        <div className="grid grid-cols-2 gap-2 text-xs">
+                          {priceSuperGros > 0 && <p>{t('products.price_super_gros')}: <span className="font-bold">{(priceSuperGros * multiplier).toLocaleString()} {t('common.currency')}</span></p>}
+                          {priceGros > 0 && <p>{t('products.price_gros')}: <span className="font-bold">{(priceGros * multiplier).toLocaleString()} {t('common.currency')}</span></p>}
+                          {priceRetail > 0 && <p>{t('products.price_retail')}: <span className="font-bold">{(priceRetail * multiplier).toLocaleString()} {t('common.currency')}</span></p>}
+                          {priceInvoice > 0 && <p>{t('products.invoice1_title')}: <span className="font-bold">{(priceInvoice * multiplier).toLocaleString()} {t('common.currency')}</span></p>}
+                        </div>
+                      );
+                    })()}
                   </div>
                 )}
               </div>
@@ -794,16 +799,21 @@ const Products: React.FC = () => {
               </div>
 
 
-              {/* Computed box price for kg pricing */}
-              {editPricingUnit === 'kg' && editWeightPerBox > 0 && (
+              {/* Computed box price */}
+              {((editPricingUnit === 'kg' && editWeightPerBox > 0) || (editPricingUnit === 'unit' && editPiecesPerBox > 1)) && (
                 <div className="bg-muted/50 rounded-lg p-3 space-y-1">
                   <p className="text-xs font-medium text-muted-foreground">{t('products.box_price_calculated')}:</p>
-                  <div className="grid grid-cols-2 gap-2 text-xs">
-                    {editPriceSuperGros > 0 && <p>{t('products.price_super_gros')}: <span className="font-bold">{(editPriceSuperGros * editWeightPerBox).toLocaleString()} {t('common.currency')}</span></p>}
-                    {editPriceGros > 0 && <p>{t('products.price_gros')}: <span className="font-bold">{(editPriceGros * editWeightPerBox).toLocaleString()} {t('common.currency')}</span></p>}
-                    {editPriceRetail > 0 && <p>{t('products.price_retail')}: <span className="font-bold">{(editPriceRetail * editWeightPerBox).toLocaleString()} {t('common.currency')}</span></p>}
-                    {editPriceInvoice > 0 && <p>{t('products.price_invoice')}: <span className="font-bold">{(editPriceInvoice * editWeightPerBox).toLocaleString()} {t('common.currency')}</span></p>}
-                  </div>
+                  {(() => {
+                    const multiplier = editPricingUnit === 'kg' ? editWeightPerBox : editPiecesPerBox;
+                    return (
+                      <div className="grid grid-cols-2 gap-2 text-xs">
+                        {editPriceSuperGros > 0 && <p>{t('products.price_super_gros')}: <span className="font-bold">{(editPriceSuperGros * multiplier).toLocaleString()} {t('common.currency')}</span></p>}
+                        {editPriceGros > 0 && <p>{t('products.price_gros')}: <span className="font-bold">{(editPriceGros * multiplier).toLocaleString()} {t('common.currency')}</span></p>}
+                        {editPriceRetail > 0 && <p>{t('products.price_retail')}: <span className="font-bold">{(editPriceRetail * multiplier).toLocaleString()} {t('common.currency')}</span></p>}
+                        {editPriceInvoice > 0 && <p>{t('products.invoice1_title')}: <span className="font-bold">{(editPriceInvoice * multiplier).toLocaleString()} {t('common.currency')}</span></p>}
+                      </div>
+                    );
+                  })()}
                 </div>
               )}
             </div>
