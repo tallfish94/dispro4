@@ -39,6 +39,12 @@ export const useStockAlerts = () => {
       .on('postgres_changes', { event: '*', schema: 'public', table: 'stock_movements' }, () => {
         queryClient.invalidateQueries({ queryKey: ['stock-alerts'] });
       })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'worker_stock' }, () => {
+        queryClient.invalidateQueries({ queryKey: ['stock-alerts'] });
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'warehouse_stock' }, () => {
+        queryClient.invalidateQueries({ queryKey: ['stock-alerts'] });
+      })
       .subscribe();
 
     return () => { supabase.removeChannel(channel); };
