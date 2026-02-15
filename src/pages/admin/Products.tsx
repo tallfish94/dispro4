@@ -516,11 +516,6 @@ const Products: React.FC = () => {
                   <Input type="number" min={0} step="0.01" value={priceInvoice} onChange={(e) => setPriceInvoice(parseFloat(e.target.value) || 0)} className="text-right h-9" onFocus={(e) => e.target.select()} />
                 </div>
 
-                {/* سعر فاتورة 2 (القديم) */}
-                <div className="space-y-1">
-                  <Label className="text-xs text-muted-foreground">{t('products.price_no_invoice')}</Label>
-                  <Input type="number" min={0} step="0.01" value={priceNoInvoice} onChange={(e) => setPriceNoInvoice(parseFloat(e.target.value) || 0)} className="text-right h-9" onFocus={(e) => e.target.select()} />
-                </div>
 
                 {/* Computed box price for kg pricing */}
                 {pricingUnit === 'kg' && weightPerBox > 0 && (
@@ -777,11 +772,6 @@ const Products: React.FC = () => {
                 <Input type="number" min={0} step="0.01" value={editPriceInvoice} onChange={(e) => setEditPriceInvoice(parseFloat(e.target.value) || 0)} className="text-right h-9" onFocus={(e) => e.target.select()} />
               </div>
 
-              {/* سعر فاتورة 2 (القديم) */}
-              <div className="space-y-1">
-                <Label className="text-xs text-muted-foreground">سعر فاتورة 2</Label>
-                <Input type="number" min={0} step="0.01" value={editPriceNoInvoice} onChange={(e) => setEditPriceNoInvoice(parseFloat(e.target.value) || 0)} className="text-right h-9" onFocus={(e) => e.target.select()} />
-              </div>
 
               {/* Computed box price for kg pricing */}
               {editPricingUnit === 'kg' && editWeightPerBox > 0 && (
