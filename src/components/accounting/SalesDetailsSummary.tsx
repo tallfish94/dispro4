@@ -177,14 +177,30 @@ const SalesDetailsSummary: React.FC<SalesDetailsSummaryProps> = ({ workerId, per
 
   const totalSalesAmount = customerSummaries.reduce((s, c) => s + c.total_amount, 0);
   const totalOrdersCount = customerSummaries.reduce((s, c) => s + c.order_count, 0);
+  const totalCustomersCount = customerSummaries.length;
+  const totalProductsCount = customerSummaries.reduce((s, c) => {
+    const productSet = new Set<string>();
+    c.orders.forEach(o => o.items.forEach(i => productSet.add(i.product_name)));
+    return s + productSet.size;
+  }, 0);
 
   return (
     <div className="space-y-3">
       <div className="flex items-center gap-2 mb-2">
         <ShoppingBag className="w-4 h-4 text-primary" />
         <span className="font-semibold text-sm">{t('accounting.sales_details')}</span>
-        <Badge variant="secondary" className="text-xs ms-auto">
-          {totalOrdersCount} {t('accounting.orders_count')}
+      </div>
+
+      {/* Summary badges */}
+      <div className="flex flex-wrap gap-2">
+        <Badge variant="outline" className="text-xs">
+          👥 {totalCustomersCount} {t('accounting.customers_count')}
+        </Badge>
+        <Badge variant="outline" className="text-xs">
+          📦 {totalOrdersCount} {t('accounting.orders_count')}
+        </Badge>
+        <Badge variant="outline" className="text-xs">
+          🏷️ {totalProductsCount} {t('accounting.products_count')}
         </Badge>
       </div>
 
