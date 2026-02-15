@@ -772,6 +772,7 @@ export type Database = {
           description: string | null
           expense_date: string
           id: string
+          payment_method: string | null
           receipt_url: string | null
           receipt_urls: string[] | null
           rejection_reason: string | null
@@ -789,6 +790,7 @@ export type Database = {
           description?: string | null
           expense_date?: string
           id?: string
+          payment_method?: string | null
           receipt_url?: string | null
           receipt_urls?: string[] | null
           rejection_reason?: string | null
@@ -806,6 +808,7 @@ export type Database = {
           description?: string | null
           expense_date?: string
           id?: string
+          payment_method?: string | null
           receipt_url?: string | null
           receipt_urls?: string[] | null
           rejection_reason?: string | null
