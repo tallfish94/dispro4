@@ -62,36 +62,26 @@ const ProductStockSummary: React.FC<ProductStockSummaryProps> = ({
 }) => {
   const { t } = useLanguage();
 
-  // Fetch sold products from delivered orders
+  // Fetch sold products from stock_movements (delivery type)
   const { data: soldProducts, isLoading: soldLoading } = useQuery({
     queryKey: ['sold-products-summary', workerId, periodStart, periodEnd],
     queryFn: async (): Promise<SoldProductRow[]> => {
       const periodEndFull = periodEnd + 'T23:59:59';
 
-      // Get delivered orders for this worker in period
-      const { data: orders } = await supabase
-        .from('orders')
-        .select('id')
-        .eq('assigned_worker_id', workerId)
-        .eq('status', 'delivered')
-        .gte('updated_at', periodStart)
-        .lte('updated_at', periodEndFull);
+      // Get delivery movements for this worker in period
+      const { data: movements } = await supabase
+        .from('stock_movements')
+        .select('quantity, product:products(name, price_gros, price_super_gros, price_invoice, price_retail, pricing_unit, weight_per_box, pieces_per_box)')
+        .eq('worker_id', workerId)
+        .eq('movement_type', 'delivery')
+        .gte('created_at', periodStart)
+        .lte('created_at', periodEndFull);
 
-      if (!orders || orders.length === 0) return [];
-
-      const orderIds = orders.map(o => o.id);
-
-      // Get order items with product details
-      const { data: items } = await supabase
-        .from('order_items')
-        .select('quantity, unit_price, total_price, product:products(name, price_gros, price_super_gros, price_invoice, price_retail, pricing_unit, weight_per_box, pieces_per_box)')
-        .in('order_id', orderIds);
-
-      if (!items) return [];
+      if (!movements || movements.length === 0) return [];
 
       // Aggregate by product
       const productMap: Record<string, SoldProductRow> = {};
-      for (const item of items) {
+      for (const item of movements) {
         const product = (item as any).product;
         const name = product?.name || '';
         const boxPrice = calcBoxPrice(product);
@@ -109,7 +99,7 @@ const ProductStockSummary: React.FC<ProductStockSummaryProps> = ({
           };
         }
         productMap[name].quantity += Number(item.quantity || 0);
-        productMap[name].total_value += Number(item.total_price || 0) || (Number(item.quantity || 0) * boxPrice);
+        productMap[name].total_value += Number(item.quantity || 0) * boxPrice;
       }
 
       return Object.values(productMap).filter(r => r.quantity > 0).sort((a, b) => b.total_value - a.total_value);
