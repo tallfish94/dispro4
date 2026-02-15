@@ -7,7 +7,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { 
   ShoppingCart, Loader2, Package, User, Calendar, 
-  CheckCircle, Clock, Truck, XCircle, UserCheck, Phone, MapPin, ChevronDown, ChevronUp, Navigation, Search, Edit2
+  CheckCircle, Clock, Truck, XCircle, UserCheck, Phone, MapPin, ChevronDown, ChevronUp, Navigation, Search, Edit2,
+  Receipt, Banknote
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAssignedOrders, useOrderItems, useUpdateOrderStatus, useCancelOrder } from '@/hooks/useOrders';
@@ -178,16 +179,69 @@ const MyDeliveries: React.FC = () => {
                       </div>
                     )}
                     
-                    <Badge className={STATUS_CONFIG[order.status]?.color}>
-                      <StatusIcon className="w-3 h-3 ml-1" />
-                      {STATUS_CONFIG[order.status]?.label}
-                    </Badge>
-                    
-                    {order.total_amount && Number(order.total_amount) > 0 && (
-                      <Badge variant="outline" className="font-bold text-primary">
-                        {Number(order.total_amount).toLocaleString()} دج
+                    <div className="flex flex-wrap items-center gap-1.5 mb-1">
+                      <Badge className={STATUS_CONFIG[order.status]?.color}>
+                        <StatusIcon className="w-3 h-3 ml-1" />
+                        {STATUS_CONFIG[order.status]?.label}
                       </Badge>
-                    )}
+                      
+                      {order.total_amount && Number(order.total_amount) > 0 && (
+                        <Badge variant="outline" className="font-bold text-primary">
+                          {Number(order.total_amount).toLocaleString()} دج
+                        </Badge>
+                      )}
+
+                      {/* Invoice type & payment method for delivered orders */}
+                      {order.status === 'delivered' && (
+                        <>
+                          {(order as any).payment_type === 'with_invoice' ? (
+                            <>
+                              <Badge variant="secondary" className="gap-1 text-xs">
+                                <Receipt className="w-3 h-3" />
+                                {t('orders.with_invoice')}
+                              </Badge>
+                              {(order as any).invoice_payment_method && (
+                                <Badge variant="outline" className="text-xs">
+                                  {(order as any).invoice_payment_method === 'check' ? t('accounting.method_check') :
+                                   (order as any).invoice_payment_method === 'transfer' ? t('accounting.method_transfer') :
+                                   (order as any).invoice_payment_method === 'receipt' ? t('accounting.method_receipt') :
+                                   t('accounting.method_espace_cash')}
+                                </Badge>
+                              )}
+                            </>
+                          ) : (
+                            <>
+                              <Badge variant="secondary" className="gap-1 text-xs">
+                                <Banknote className="w-3 h-3" />
+                                {t('orders.without_invoice')}
+                              </Badge>
+                              {order.customer?.default_price_subtype && (
+                                <Badge variant="outline" className="text-xs">
+                                  {order.customer.default_price_subtype === 'super_gros' ? t('products.price_super_gros') :
+                                   order.customer.default_price_subtype === 'retail' ? t('products.price_retail') :
+                                   t('products.price_gros')}
+                                </Badge>
+                              )}
+                            </>
+                          )}
+                        </>
+                      )}
+
+                      {/* Invoice type for pending/assigned/in_progress orders */}
+                      {(order.status === 'assigned' || order.status === 'in_progress' || order.status === 'pending') && (
+                        (order as any).payment_type === 'with_invoice' ? (
+                          <Badge variant="secondary" className="gap-1 text-xs">
+                            <Receipt className="w-3 h-3" />
+                            {t('orders.with_invoice')}
+                          </Badge>
+                        ) : (order as any).payment_type === 'without_invoice' ? (
+                          <Badge variant="secondary" className="gap-1 text-xs">
+                            <Banknote className="w-3 h-3" />
+                            {t('orders.without_invoice')}
+                          </Badge>
+                        ) : null
+                      )}
+                    </div>
                     
                     {order.delivery_date && (
                       <div className="flex items-center gap-2 mt-2 text-sm text-muted-foreground">
