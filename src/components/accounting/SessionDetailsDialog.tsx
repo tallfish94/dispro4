@@ -114,7 +114,27 @@ const SessionDetailsDialog: React.FC<SessionDetailsDialogProps> = ({ open, onOpe
             <Wallet className="w-5 h-5 text-primary" />
             <span className="font-bold text-sm">{t('accounting.physical_cash')}</span>
           </div>
-          <div className="grid grid-cols-3 gap-2 text-center text-xs">
+          <div className="space-y-1 text-xs">
+            <div className="flex justify-between text-muted-foreground">
+              <span>{t('accounting.invoice2')} ({t('accounting.method_direct_cash')})</span>
+              <span>{fmt(inv2Cash.expected)} DA</span>
+            </div>
+            <div className="flex justify-between text-muted-foreground">
+              <span>{t('accounting.invoice1')} ({t('accounting.method_espace_cash')})</span>
+              <span>{fmt(inv1EspaceCash.expected)} DA</span>
+            </div>
+            <div className="flex justify-between text-muted-foreground">
+              <span>{t('accounting.debt_collections')} ({t('accounting.method_cash')})</span>
+              <span>{fmt(dcCash.expected)} DA</span>
+            </div>
+            {expenses.expected > 0 && (
+              <div className="flex justify-between text-destructive">
+                <span>{t('accounting.expenses')} ({t('accounting.method_cash')})</span>
+                <span>-{fmt(expenses.expected)} DA</span>
+              </div>
+            )}
+          </div>
+          <div className="grid grid-cols-3 gap-2 text-center text-xs border-t pt-2">
             <div>
               <p className="text-muted-foreground">{t('accounting.expected')}</p>
               <p className="font-bold text-sm">{fmt(physicalCash.expected)}</p>
@@ -133,18 +153,14 @@ const SessionDetailsDialog: React.FC<SessionDetailsDialogProps> = ({ open, onOpe
         </div>
 
         {/* Coin Amount (الصرف) */}
-        {coinAmountItem.actual > 0 && (
-          <div className="border rounded-lg p-3 flex items-center gap-2">
-            <Coins className="w-4 h-4 text-muted-foreground" />
-            <span className="text-sm font-medium">{t('accounting.coin_amount')}</span>
-            <span className="ms-auto font-bold text-sm">{fmt(coinAmountItem.actual)} DA</span>
-          </div>
-        )}
+        <div className="border rounded-lg p-3 flex items-center gap-2">
+          <Coins className="w-4 h-4 text-muted-foreground" />
+          <span className="text-sm font-medium">{t('accounting.coin_amount')}</span>
+          <span className="ms-auto font-bold text-sm">{fmt(coinAmountItem.actual)} DA</span>
+        </div>
 
         {/* Expenses */}
-        {expenses.expected > 0 && (
-          <ValueCard icon={<CreditCard className="w-4 h-4 text-muted-foreground" />} title={t('accounting.expenses')} value={expenses.expected} small />
-        )}
+        <ValueCard icon={<CreditCard className="w-4 h-4 text-muted-foreground" />} title={t('accounting.expenses')} value={expenses.expected} small />
       </div>
     );
   };

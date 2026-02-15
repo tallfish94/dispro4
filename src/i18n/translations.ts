@@ -973,6 +973,13 @@ export const translations: Translations = {
   'accounting.actual_cash_received': { ar: 'المبلغ المسلّم فعلياً', fr: 'Montant réellement remis', en: 'Actually Received Amount' },
   'accounting.coin_amount': { ar: 'الصرف (العملات المعدنية)', fr: 'Monnaie (pièces)', en: 'Coins (Change)' },
   'accounting.grand_summary': { ar: 'الملخص العام', fr: 'Résumé général', en: 'Grand Summary' },
+  'accounting.sales_tracking': { ar: 'تتبع المبيعات', fr: 'Suivi des ventes', en: 'Sales Tracking' },
+  'accounting.customer_sales': { ar: 'مبيعات حسب التاجر', fr: 'Ventes par client', en: 'Sales by Customer' },
+  'accounting.no_sales': { ar: 'لا توجد مبيعات', fr: 'Aucune vente', en: 'No sales' },
+  'expenses.payment_method': { ar: 'طريقة الدفع', fr: 'Mode de paiement', en: 'Payment Method' },
+  'expenses.payment_cash': { ar: 'كاش', fr: 'Espèces', en: 'Cash' },
+  'expenses.payment_card': { ar: 'بطاقة', fr: 'Carte', en: 'Card' },
+  'expenses.card_note': { ar: 'المصاريف بالبطاقة لا تُخصم من الكاش المادي', fr: 'Les dépenses par carte ne sont pas déduites des espèces', en: 'Card expenses are not deducted from physical cash' },
 
   // ==================== Navbar Customization ====================
   'settings.navbar_customization': { ar: 'تخصيص شريط التنقل', fr: 'Personnaliser la barre de navigation', en: 'Customize Navigation Bar' },

@@ -81,12 +81,14 @@ export const useCreateExpense = () => {
       expense_date: string;
       receipt_url?: string;
       receipt_urls?: string[];
+      payment_method?: string;
     }) => {
       const { error } = await supabase.from('expenses').insert({
         ...data,
         worker_id: workerId!,
         branch_id: activeBranch?.id || null,
         receipt_urls: data.receipt_urls || (data.receipt_url ? [data.receipt_url] : []),
+        payment_method: data.payment_method || 'cash',
       });
       if (error) throw error;
     },

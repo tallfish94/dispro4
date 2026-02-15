@@ -13,6 +13,7 @@ import { useCreateSession } from '@/hooks/useAccountingSessions';
 import { toast } from 'sonner';
 import { format } from 'date-fns';
 import ProductStockSummary from './ProductStockSummary';
+import SalesDetailsSummary from './SalesDetailsSummary';
 
 interface CreateSessionDialogProps {
   open: boolean;
@@ -215,6 +216,10 @@ const CreateSessionDialog: React.FC<CreateSessionDialogProps> = ({ open, onOpenC
                       <span>{t('accounting.debt_collections')} ({t('accounting.method_cash')})</span>
                       <span>{fmt(calc.debtCollections.cash)} DA</span>
                     </div>
+                    <div className="flex justify-between text-destructive">
+                      <span>{t('accounting.expenses')} ({t('accounting.method_cash')})</span>
+                      <span>-{fmt(calc.cashExpenses)} DA</span>
+                    </div>
                     <div className="border-t pt-1 flex justify-between font-bold text-sm">
                       <span>{t('accounting.expected')}</span>
                       <span className="text-primary">{fmt(calc.physicalCash)} DA</span>
@@ -266,14 +271,12 @@ const CreateSessionDialog: React.FC<CreateSessionDialogProps> = ({ open, onOpenC
                 </div>
 
                 {/* === Section 7: Expenses === */}
-                {calc.expenses > 0 && (
-                  <SectionCard
-                    icon={<CreditCard className="w-4 h-4 text-muted-foreground" />}
-                    title={t('accounting.expenses')}
-                    value={calc.expenses}
-                    small
-                  />
-                )}
+                <SectionCard
+                  icon={<CreditCard className="w-4 h-4 text-muted-foreground" />}
+                  title={t('accounting.expenses')}
+                  value={calc.expenses}
+                  small
+                />
 
                 {/* === Grand Summary === */}
                 <div className="border-2 rounded-lg p-3 space-y-2 bg-muted/30">
@@ -285,21 +288,31 @@ const CreateSessionDialog: React.FC<CreateSessionDialogProps> = ({ open, onOpenC
                     <SummaryItem label={t('accounting.debt_collections')} value={calc.debtCollections.total} color="orange" />
                     <SummaryItem label={t('accounting.physical_cash')} value={calc.physicalCash} color="primary" />
                     <SummaryItem label={t('accounting.expenses')} value={calc.expenses} />
+                    <SummaryItem label={t('accounting.coin_amount')} value={Number(coinAmount || 0)} />
                   </div>
                 </div>
               </div>
             )}
 
-            {/* Product Stock Tracking */}
+            {/* Sales & Product Tracking */}
             {selectedWorkerId && periodStart && periodEnd && (
-              <div className="border rounded-lg p-3">
-                <ProductStockSummary
-                  workerId={selectedWorkerId}
-                  branchId={activeBranch?.id}
-                  periodStart={periodStart}
-                  periodEnd={periodEnd}
-                />
-              </div>
+              <>
+                <div className="border rounded-lg p-3">
+                  <ProductStockSummary
+                    workerId={selectedWorkerId}
+                    branchId={activeBranch?.id}
+                    periodStart={periodStart}
+                    periodEnd={periodEnd}
+                  />
+                </div>
+                <div className="border rounded-lg p-3">
+                  <SalesDetailsSummary
+                    workerId={selectedWorkerId}
+                    periodStart={periodStart}
+                    periodEnd={periodEnd}
+                  />
+                </div>
+              </>
             )}
 
             {/* Notes */}

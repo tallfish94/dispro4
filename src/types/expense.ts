@@ -25,6 +25,7 @@ export interface Expense {
   reviewed_by: string | null;
   reviewed_at: string | null;
   rejection_reason: string | null;
+  payment_method: string | null;
   created_at: string;
   updated_at: string;
 }

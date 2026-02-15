@@ -50,6 +50,13 @@ const AddExpenseDialog: React.FC<AddExpenseDialogProps> = ({ open, onOpenChange 
   const [expenseDate, setExpenseDate] = useState(format(new Date(), 'yyyy-MM-dd'));
   const [receiptFiles, setReceiptFiles] = useState<File[]>([]);
   const [uploading, setUploading] = useState(false);
+  const [paymentMethod, setPaymentMethod] = useState('cash');
+
+  // Check if selected category is fuel
+  const selectedCategory = filteredCategories.find(c => c.id === categoryId);
+  const isFuelCategory = selectedCategory?.name?.includes('وقود') || 
+    selectedCategory?.name_fr?.toLowerCase().includes('carburant') || 
+    selectedCategory?.name_en?.toLowerCase().includes('fuel');
 
   const resetForm = () => {
     setCategoryId('');
@@ -57,6 +64,7 @@ const AddExpenseDialog: React.FC<AddExpenseDialogProps> = ({ open, onOpenChange 
     setDescription('');
     setExpenseDate(format(new Date(), 'yyyy-MM-dd'));
     setReceiptFiles([]);
+    setPaymentMethod('cash');
   };
 
   const addFiles = (files: FileList | null) => {
@@ -100,6 +108,7 @@ const AddExpenseDialog: React.FC<AddExpenseDialogProps> = ({ open, onOpenChange 
       expense_date: expenseDate,
       receipt_url: receiptUrls[0],
       receipt_urls: receiptUrls,
+      payment_method: isFuelCategory ? paymentMethod : 'cash',
     });
 
     resetForm();
@@ -142,6 +151,25 @@ const AddExpenseDialog: React.FC<AddExpenseDialogProps> = ({ open, onOpenChange 
               required
             />
           </div>
+
+          {/* Fuel Payment Method */}
+          {isFuelCategory && (
+            <div className="space-y-2">
+              <Label>{t('expenses.payment_method')}</Label>
+              <Select value={paymentMethod} onValueChange={setPaymentMethod}>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="cash">{t('expenses.payment_cash')}</SelectItem>
+                  <SelectItem value="card">{t('expenses.payment_card')}</SelectItem>
+                </SelectContent>
+              </Select>
+              {paymentMethod === 'card' && (
+                <p className="text-xs text-muted-foreground">{t('expenses.card_note')}</p>
+              )}
+            </div>
+          )}
 
           <div className="space-y-2">
             <Label>{t('expenses.date')}</Label>

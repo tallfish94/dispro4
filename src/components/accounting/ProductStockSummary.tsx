@@ -2,7 +2,7 @@ import React from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useLanguage } from '@/contexts/LanguageContext';
-import { Loader2, Package, Truck } from 'lucide-react';
+import { Loader2, Package, Truck, ShoppingBag, User } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 
 interface ProductStockSummaryProps {
@@ -12,16 +12,19 @@ interface ProductStockSummaryProps {
   periodEnd: string;
 }
 
-interface ProductMovementRow {
+interface SoldProductRow {
   product_name: string;
-  loaded: number;
-  sold: number;
-  returned: number;
-  remaining: number;
+  quantity: number;
   unit_price: number;
-  sold_value: number;
+  box_price: number;
+  total_value: number;
   selling_unit: string;
-  raw_unit_price: number;
+}
+
+interface CustomerSaleRow {
+  customer_name: string;
+  total_amount: number;
+  order_count: number;
 }
 
 interface WorkerStockRow {
@@ -57,70 +60,91 @@ const calcBoxPrice = (p: any): number => {
 const ProductStockSummary: React.FC<ProductStockSummaryProps> = ({
   workerId, branchId, periodStart, periodEnd,
 }) => {
-  const { t, language } = useLanguage();
+  const { t } = useLanguage();
 
-  // Movement tracking for the period
-  const { data: rows, isLoading } = useQuery({
-    queryKey: ['product-stock-summary', workerId, periodStart, periodEnd],
-    queryFn: async (): Promise<ProductMovementRow[]> => {
-      const productSelect = 'product_id, quantity, product:products(name, price_gros, price_super_gros, price_invoice, price_retail, pricing_unit, weight_per_box, pieces_per_box)';
-      
-      const { data: loadMovements } = await supabase
-        .from('stock_movements')
-        .select(productSelect)
-        .eq('worker_id', workerId)
-        .eq('movement_type', 'load')
-        .eq('status', 'approved')
-        .gte('created_at', periodStart)
-        .lte('created_at', periodEnd + 'T23:59:59');
+  // Fetch sold products from delivered orders
+  const { data: soldProducts, isLoading: soldLoading } = useQuery({
+    queryKey: ['sold-products-summary', workerId, periodStart, periodEnd],
+    queryFn: async (): Promise<SoldProductRow[]> => {
+      const periodEndFull = periodEnd + 'T23:59:59';
 
-      const { data: deliveryMovements } = await supabase
-        .from('stock_movements')
-        .select(productSelect)
-        .eq('worker_id', workerId)
-        .eq('movement_type', 'delivery')
-        .eq('status', 'approved')
-        .gte('created_at', periodStart)
-        .lte('created_at', periodEnd + 'T23:59:59');
+      // Get delivered orders for this worker in period
+      const { data: orders } = await supabase
+        .from('orders')
+        .select('id')
+        .eq('assigned_worker_id', workerId)
+        .eq('status', 'delivered')
+        .gte('updated_at', periodStart)
+        .lte('updated_at', periodEndFull);
 
-      const { data: returnMovements } = await supabase
-        .from('stock_movements')
-        .select(productSelect)
-        .eq('worker_id', workerId)
-        .eq('movement_type', 'return')
-        .eq('status', 'approved')
-        .gte('created_at', periodStart)
-        .lte('created_at', periodEnd + 'T23:59:59');
+      if (!orders || orders.length === 0) return [];
 
-      const productMap: Record<string, ProductMovementRow> = {};
+      const orderIds = orders.map(o => o.id);
 
-      const addToMap = (items: any[] | null, field: 'loaded' | 'sold' | 'returned') => {
-        if (!items) return;
-        for (const item of items) {
-          const pid = item.product_id;
-          const name = (item as any).product?.name || pid;
-          const boxPrice = calcBoxPrice(item.product);
-          const rawPrice = getRawUnitPrice(item.product);
-          const pricingUnit = item.product?.pricing_unit || 'box';
-          if (!productMap[pid]) {
-            productMap[pid] = { product_name: name, loaded: 0, sold: 0, returned: 0, remaining: 0, unit_price: boxPrice, sold_value: 0, selling_unit: pricingUnit, raw_unit_price: rawPrice };
-          }
-          if (!productMap[pid].unit_price && boxPrice) {
-            productMap[pid].unit_price = boxPrice;
-          }
-          productMap[pid][field] += Number(item.quantity || 0);
+      // Get order items with product details
+      const { data: items } = await supabase
+        .from('order_items')
+        .select('quantity, unit_price, total_price, product:products(name, price_gros, price_super_gros, price_invoice, price_retail, pricing_unit, weight_per_box, pieces_per_box)')
+        .in('order_id', orderIds);
+
+      if (!items) return [];
+
+      // Aggregate by product
+      const productMap: Record<string, SoldProductRow> = {};
+      for (const item of items) {
+        const product = (item as any).product;
+        const name = product?.name || '';
+        const boxPrice = calcBoxPrice(product);
+        const rawPrice = getRawUnitPrice(product);
+        const pricingUnit = product?.pricing_unit || 'box';
+
+        if (!productMap[name]) {
+          productMap[name] = {
+            product_name: name,
+            quantity: 0,
+            unit_price: rawPrice,
+            box_price: boxPrice,
+            total_value: 0,
+            selling_unit: pricingUnit,
+          };
         }
-      };
+        productMap[name].quantity += Number(item.quantity || 0);
+        productMap[name].total_value += Number(item.total_price || 0) || (Number(item.quantity || 0) * boxPrice);
+      }
 
-      addToMap(loadMovements, 'loaded');
-      addToMap(deliveryMovements, 'sold');
-      addToMap(returnMovements, 'returned');
+      return Object.values(productMap).filter(r => r.quantity > 0).sort((a, b) => b.total_value - a.total_value);
+    },
+    enabled: !!workerId && !!periodStart && !!periodEnd,
+  });
 
-      return Object.values(productMap).map(row => ({
-        ...row,
-        remaining: row.loaded - row.sold - row.returned,
-        sold_value: row.sold * row.unit_price,
-      })).filter(row => row.loaded > 0 || row.sold > 0 || row.returned > 0);
+  // Fetch customer sales summary
+  const { data: customerSales, isLoading: customersLoading } = useQuery({
+    queryKey: ['customer-sales-summary', workerId, periodStart, periodEnd],
+    queryFn: async (): Promise<CustomerSaleRow[]> => {
+      const periodEndFull = periodEnd + 'T23:59:59';
+
+      const { data: orders } = await supabase
+        .from('orders')
+        .select('customer_id, total_amount, customer:customers(name)')
+        .eq('assigned_worker_id', workerId)
+        .eq('status', 'delivered')
+        .gte('updated_at', periodStart)
+        .lte('updated_at', periodEndFull);
+
+      if (!orders || orders.length === 0) return [];
+
+      const customerMap: Record<string, CustomerSaleRow> = {};
+      for (const o of orders) {
+        const custName = (o as any).customer?.name || '';
+        const custId = o.customer_id;
+        if (!customerMap[custId]) {
+          customerMap[custId] = { customer_name: custName, total_amount: 0, order_count: 0 };
+        }
+        customerMap[custId].total_amount += Number(o.total_amount || 0);
+        customerMap[custId].order_count += 1;
+      }
+
+      return Object.values(customerMap).sort((a, b) => b.total_amount - a.total_amount);
     },
     enabled: !!workerId && !!periodStart && !!periodEnd,
   });
@@ -156,8 +180,11 @@ const ProductStockSummary: React.FC<ProductStockSummaryProps> = ({
 
   const totalTruckValue = truckStock?.reduce((s, r) => s + r.total_value, 0) || 0;
   const totalTruckQty = truckStock?.reduce((s, r) => s + r.quantity, 0) || 0;
+  const totalSoldValue = soldProducts?.reduce((s, r) => s + r.total_value, 0) || 0;
+  const totalSoldQty = soldProducts?.reduce((s, r) => s + r.quantity, 0) || 0;
+  const totalCustomerSales = customerSales?.reduce((s, r) => s + r.total_amount, 0) || 0;
 
-  if (isLoading && truckLoading) {
+  if (soldLoading && truckLoading && customersLoading) {
     return (
       <div className="flex justify-center py-4">
         <Loader2 className="w-5 h-5 animate-spin text-primary" />
@@ -193,7 +220,6 @@ const ProductStockSummary: React.FC<ProductStockSummaryProps> = ({
             </div>
           ))}
 
-          {/* Truck totals */}
           <div className="grid grid-cols-5 gap-1 text-xs text-center font-bold border-t-2 pt-1 bg-primary/5 rounded p-1.5">
             <span className="text-start">{t('common.total')}</span>
             <span>{totalTruckQty}</span>
@@ -210,60 +236,78 @@ const ProductStockSummary: React.FC<ProductStockSummaryProps> = ({
         </p>
       )}
 
-      {/* Period Movement Tracking */}
-      {rows && rows.length > 0 && (
+      {/* Sales Tracking (only sold products) */}
+      {soldProducts && soldProducts.length > 0 && (
         <div className="space-y-2">
           <div className="flex items-center gap-2 mb-2">
-            <Package className="w-4 h-4 text-primary" />
-            <span className="font-semibold text-sm">{t('accounting.product_tracking')}</span>
+            <ShoppingBag className="w-4 h-4 text-primary" />
+            <span className="font-semibold text-sm">{t('accounting.sales_tracking')}</span>
           </div>
 
-          <div className="grid grid-cols-8 gap-1 text-xs text-muted-foreground text-center font-medium border-b pb-1">
+          <div className="grid grid-cols-5 gap-1 text-xs text-muted-foreground text-center font-medium border-b pb-1">
             <span className="text-start">{t('stock.product')}</span>
+            <span>{t('stock.quantity')}</span>
             <span>{t('accounting.unit_price')}</span>
-            <span>{t('accounting.loaded')}</span>
-            <span>{t('accounting.sold')}</span>
-            <span>{t('accounting.returned')}</span>
-            <span>{t('accounting.remaining')}</span>
             <span>{t('accounting.box_price')}</span>
             <span>{t('accounting.total_value')}</span>
           </div>
 
-          {rows.map((row) => (
-            <div key={row.product_name} className="grid grid-cols-8 gap-1 text-xs text-center items-center py-1 border-b border-dashed last:border-0">
+          {soldProducts.map((row) => (
+            <div key={row.product_name} className="grid grid-cols-5 gap-1 text-xs text-center items-center py-1 border-b border-dashed last:border-0">
               <span className="text-start font-medium text-wrap">{row.product_name}</span>
-              <span className="text-muted-foreground">{row.raw_unit_price.toLocaleString()}</span>
-              <span>{row.loaded}</span>
-              <span className="font-bold">{row.sold}</span>
-              <span>{row.returned}</span>
-              <Badge
-                variant="secondary"
-                className={`text-xs justify-center ${row.remaining < 0 ? 'bg-destructive/10 text-destructive' : ''}`}
-              >
-                {row.remaining}
-              </Badge>
-              <span>{row.unit_price.toLocaleString()}</span>
-              <span className="font-bold">{row.sold_value.toLocaleString()}</span>
+              <span className="font-bold">{row.quantity}</span>
+              <span className="text-muted-foreground">{row.unit_price.toLocaleString()}</span>
+              <span>{row.box_price.toLocaleString()}</span>
+              <span className="font-bold">{row.total_value.toLocaleString()}</span>
             </div>
           ))}
 
-          <div className="grid grid-cols-8 gap-1 text-xs text-center font-bold border-t pt-1 bg-muted/30 rounded p-1">
+          <div className="grid grid-cols-5 gap-1 text-xs text-center font-bold border-t-2 pt-1 bg-primary/5 rounded p-1.5">
             <span className="text-start">{t('common.total')}</span>
+            <span>{totalSoldQty}</span>
             <span>-</span>
-            <span>{rows.reduce((s, r) => s + r.loaded, 0)}</span>
-            <span>{rows.reduce((s, r) => s + r.sold, 0)}</span>
-            <span>{rows.reduce((s, r) => s + r.returned, 0)}</span>
-            <span>{rows.reduce((s, r) => s + r.remaining, 0)}</span>
             <span>-</span>
-            <span className="text-primary">{rows.reduce((s, r) => s + r.sold_value, 0).toLocaleString()} DA</span>
+            <span className="text-primary">{totalSoldValue.toLocaleString()} DA</span>
           </div>
         </div>
       )}
 
-      {(!rows || rows.length === 0) && !isLoading && (
+      {(!soldProducts || soldProducts.length === 0) && !soldLoading && (
         <p className="text-center text-muted-foreground py-3 text-sm">
-          {t('accounting.no_product_movements')}
+          {t('accounting.no_sales')}
         </p>
+      )}
+
+      {/* Customer Sales Summary */}
+      {customerSales && customerSales.length > 0 && (
+        <div className="space-y-2">
+          <div className="flex items-center gap-2 mb-2">
+            <User className="w-4 h-4 text-primary" />
+            <span className="font-semibold text-sm">{t('accounting.customer_sales')}</span>
+          </div>
+
+          {customerSales.map((customer) => (
+            <div key={customer.customer_name} className="flex items-center justify-between p-2 rounded-lg border text-sm">
+              <div className="flex items-center gap-2">
+                <div className="w-7 h-7 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
+                  <User className="w-3.5 h-3.5 text-primary" />
+                </div>
+                <div>
+                  <p className="font-medium text-wrap">{customer.customer_name}</p>
+                  <p className="text-xs text-muted-foreground">{customer.order_count} {t('accounting.orders_count')}</p>
+                </div>
+              </div>
+              <span className="font-bold shrink-0">{customer.total_amount.toLocaleString()} DA</span>
+            </div>
+          ))}
+
+          <div className="border-2 border-primary/20 rounded-lg p-2 bg-primary/5">
+            <div className="flex items-center justify-between text-sm">
+              <span className="font-medium">{t('common.total')}</span>
+              <span className="font-bold text-primary">{totalCustomerSales.toLocaleString()} DA</span>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

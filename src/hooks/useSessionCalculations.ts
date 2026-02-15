@@ -40,13 +40,16 @@ export interface SessionCalculations {
   // 5. Debt collections breakdown
   debtCollections: DebtCollectionBreakdown;
 
-  // 6. Physical cash total (Invoice2 cash + Invoice1 espaceCash + debt collection cash)
+  // 6. Physical cash total (Invoice2 cash + Invoice1 espaceCash + debt collection cash - cash expenses)
   physicalCash: number;
 
-  // 7. Expenses
+  // 7. Expenses (all)
   expenses: number;
 
-  // 8. Sales debt collections breakdown (new sales vs old debt)
+  // 8. Cash expenses only (subtracted from physical cash)
+  cashExpenses: number;
+
+  // 9. Sales debt collections breakdown (new sales vs old debt)
   salesDebtCollectionsCash: number;
   salesDebtCollectionsNonCash: number;
 }
@@ -77,10 +80,10 @@ export const useSessionCalculations = (params: SessionCalcParams | null) => {
         .gte('collected_at', periodStart)
         .lte('collected_at', periodEndFull);
 
-      // 3. Fetch expenses
+      // 3. Fetch expenses with payment_method
       const { data: expenseData } = await supabase
         .from('expenses')
-        .select('amount')
+        .select('amount, payment_method, category:expense_categories(name)')
         .eq('worker_id', workerId)
         .in('status', ['approved', 'pending'])
         .gte('expense_date', periodStart)
@@ -191,11 +194,18 @@ export const useSessionCalculations = (params: SessionCalcParams | null) => {
         }
       }
 
-      // === Physical cash = Invoice2 cash + Invoice1 espace cash + debt collections cash ===
-      const physicalCash = invoice2.cash + invoice1.espaceCash + debtCollections.cash;
-
+      // === Physical cash = Invoice2 cash + Invoice1 espace cash + debt collections cash - cash expenses ===
       // === Expenses ===
       const expenses = expenseData?.reduce((sum, e) => sum + Number(e.amount || 0), 0) || 0;
+      
+      // Cash expenses: only expenses paid by cash (not card)
+      const cashExpenses = expenseData?.reduce((sum, e) => {
+        const paymentMethod = (e as any).payment_method || 'cash';
+        if (paymentMethod === 'cash') return sum + Number(e.amount || 0);
+        return sum;
+      }, 0) || 0;
+
+      const physicalCash = invoice2.cash + invoice1.espaceCash + debtCollections.cash - cashExpenses;
 
       return {
         totalSales,
@@ -206,6 +216,7 @@ export const useSessionCalculations = (params: SessionCalcParams | null) => {
         debtCollections,
         physicalCash,
         expenses,
+        cashExpenses,
         salesDebtCollectionsCash: debtCollections.cash,
         salesDebtCollectionsNonCash: debtCollections.total - debtCollections.cash,
       };
@@ -224,6 +235,7 @@ function getEmptyCalculations(): SessionCalculations {
     debtCollections: { total: 0, cash: 0, check: 0, transfer: 0, receipt: 0 },
     physicalCash: 0,
     expenses: 0,
+    cashExpenses: 0,
     salesDebtCollectionsCash: 0,
     salesDebtCollectionsNonCash: 0,
   };
