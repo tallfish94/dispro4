@@ -913,6 +913,7 @@ export const translations: Translations = {
   'accounting.status_completed': { ar: 'مكتملة', fr: 'Terminée', en: 'Completed' },
   'accounting.status_disputed': { ar: 'متنازع عليها', fr: 'Contestée', en: 'Disputed' },
   'accounting.no_sessions': { ar: 'لا توجد جلسات محاسبة', fr: 'Aucune session comptable', en: 'No Accounting Sessions' },
+  'accounting.previous_sessions': { ar: 'الجلسات السابقة', fr: 'Sessions précédentes', en: 'Previous Sessions' },
   'accounting.product_tracking': { ar: 'تتبع المنتجات', fr: 'Suivi des produits', en: 'Product Tracking' },
   'accounting.loaded': { ar: 'مشحون', fr: 'Chargé', en: 'Loaded' },
   'accounting.sold': { ar: 'مباع', fr: 'Vendu', en: 'Sold' },
