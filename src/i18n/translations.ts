@@ -920,6 +920,7 @@ export const translations: Translations = {
   'accounting.unit_price': { ar: 'سعر الوحدة', fr: 'Prix unitaire', en: 'Unit Price' },
   'accounting.selling_unit': { ar: 'وحدة البيع', fr: 'Unité de vente', en: 'Selling Unit' },
   'accounting.total_value': { ar: 'القيمة الإجمالية', fr: 'Valeur totale', en: 'Total Value' },
+  'accounting.box_price': { ar: 'سعر الصندوق', fr: 'Prix carton', en: 'Box Price' },
   'accounting.no_truck_stock': { ar: 'لا يوجد مخزون في الشاحنة', fr: 'Aucun stock dans le camion', en: 'No truck stock' },
   'accounting.sales_details': { ar: 'تفاصيل المبيعات', fr: 'Détails des ventes', en: 'Sales Details' },
   'accounting.orders_count': { ar: 'طلبية', fr: 'commande(s)', en: 'order(s)' },

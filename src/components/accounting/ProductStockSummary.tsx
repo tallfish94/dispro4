@@ -21,6 +21,7 @@ interface ProductMovementRow {
   unit_price: number;
   sold_value: number;
   selling_unit: string;
+  raw_unit_price: number;
 }
 
 interface WorkerStockRow {
@@ -29,27 +30,28 @@ interface WorkerStockRow {
   unit_price: number;
   total_value: number;
   selling_unit: string;
+  raw_unit_price: number;
 }
+
+// Get raw unit price (the price per pricing unit before box conversion)
+const getRawUnitPrice = (p: any): number => {
+  return Number(p?.price_gros || p?.price_super_gros || p?.price_retail || p?.price_invoice || 0);
+};
 
 // Calculate the box price based on pricing unit
 const calcBoxPrice = (p: any): number => {
-  const rawPrice = Number(p?.price_gros || p?.price_super_gros || p?.price_retail || p?.price_invoice || 0);
+  const rawPrice = getRawUnitPrice(p);
   if (!rawPrice) return 0;
   const pricingUnit = p?.pricing_unit || 'box';
   if (pricingUnit === 'kg') {
     const weightPerBox = Number(p?.weight_per_box || 0);
-    return rawPrice * weightPerBox; // price_per_kg * weight = box price
+    return rawPrice * weightPerBox;
   }
   if (pricingUnit === 'unit') {
     const piecesPerBox = Number(p?.pieces_per_box || 1);
-    return rawPrice * piecesPerBox; // price_per_unit * pieces = box price
+    return rawPrice * piecesPerBox;
   }
-  return rawPrice; // box pricing: price is already per box
-};
-
-const getSellingUnit = (p: any, t: (key: string) => string): string => {
-  const pricingUnit = p?.pricing_unit || 'box';
-  return t(`products.pricing_unit_${pricingUnit}`);
+  return rawPrice;
 };
 
 const ProductStockSummary: React.FC<ProductStockSummaryProps> = ({
@@ -61,7 +63,7 @@ const ProductStockSummary: React.FC<ProductStockSummaryProps> = ({
   const { data: rows, isLoading } = useQuery({
     queryKey: ['product-stock-summary', workerId, periodStart, periodEnd],
     queryFn: async (): Promise<ProductMovementRow[]> => {
-      const productSelect = 'product_id, quantity, product:products(name, price_gros, price_no_invoice, price_invoice, price_retail, pricing_unit, weight_per_box, pieces_per_box)';
+      const productSelect = 'product_id, quantity, product:products(name, price_gros, price_super_gros, price_invoice, price_retail, pricing_unit, weight_per_box, pieces_per_box)';
       
       const { data: loadMovements } = await supabase
         .from('stock_movements')
@@ -98,9 +100,10 @@ const ProductStockSummary: React.FC<ProductStockSummaryProps> = ({
           const pid = item.product_id;
           const name = (item as any).product?.name || pid;
           const boxPrice = calcBoxPrice(item.product);
-          const unit = getSellingUnit(item.product, t);
+          const rawPrice = getRawUnitPrice(item.product);
+          const pricingUnit = item.product?.pricing_unit || 'box';
           if (!productMap[pid]) {
-            productMap[pid] = { product_name: name, loaded: 0, sold: 0, returned: 0, remaining: 0, unit_price: boxPrice, sold_value: 0, selling_unit: unit };
+            productMap[pid] = { product_name: name, loaded: 0, sold: 0, returned: 0, remaining: 0, unit_price: boxPrice, sold_value: 0, selling_unit: pricingUnit, raw_unit_price: rawPrice };
           }
           if (!productMap[pid].unit_price && boxPrice) {
             productMap[pid].unit_price = boxPrice;
@@ -128,7 +131,7 @@ const ProductStockSummary: React.FC<ProductStockSummaryProps> = ({
     queryFn: async (): Promise<WorkerStockRow[]> => {
       const { data } = await supabase
         .from('worker_stock')
-        .select('quantity, product:products(name, price_gros, price_no_invoice, price_invoice, price_retail, pricing_unit, weight_per_box, pieces_per_box)')
+        .select('quantity, product:products(name, price_gros, price_super_gros, price_invoice, price_retail, pricing_unit, weight_per_box, pieces_per_box)')
         .eq('worker_id', workerId)
         .gt('quantity', 0);
 
@@ -136,13 +139,15 @@ const ProductStockSummary: React.FC<ProductStockSummaryProps> = ({
 
       return data.map((item: any) => {
         const boxPrice = calcBoxPrice(item.product);
-        const unit = getSellingUnit(item.product, t);
+        const rawPrice = getRawUnitPrice(item.product);
+        const pricingUnit = item.product?.pricing_unit || 'box';
         return {
           product_name: item.product?.name || '',
           quantity: item.quantity,
           unit_price: boxPrice,
           total_value: item.quantity * boxPrice,
-          selling_unit: unit,
+          selling_unit: pricingUnit,
+          raw_unit_price: rawPrice,
         };
       }).filter((r: WorkerStockRow) => r.quantity > 0);
     },
@@ -173,16 +178,16 @@ const ProductStockSummary: React.FC<ProductStockSummaryProps> = ({
           <div className="grid grid-cols-5 gap-1 text-xs text-muted-foreground text-center font-medium border-b pb-1">
             <span className="text-start">{t('stock.product')}</span>
             <span>{t('stock.quantity')}</span>
-            <span>{t('accounting.selling_unit')}</span>
             <span>{t('accounting.unit_price')}</span>
+            <span>{t('accounting.box_price')}</span>
             <span>{t('accounting.total_value')}</span>
           </div>
 
           {truckStock.map((row) => (
             <div key={row.product_name} className="grid grid-cols-5 gap-1 text-xs text-center items-center py-1 border-b border-dashed last:border-0">
-              <span className="text-start font-medium truncate">{row.product_name}</span>
+              <span className="text-start font-medium text-wrap">{row.product_name}</span>
               <span className="font-bold">{row.quantity}</span>
-              <span className="text-muted-foreground">{row.selling_unit}</span>
+              <span className="text-muted-foreground">{row.raw_unit_price.toLocaleString()}</span>
               <span>{row.unit_price.toLocaleString()}</span>
               <span className="font-bold">{row.total_value.toLocaleString()}</span>
             </div>
@@ -215,19 +220,19 @@ const ProductStockSummary: React.FC<ProductStockSummaryProps> = ({
 
           <div className="grid grid-cols-8 gap-1 text-xs text-muted-foreground text-center font-medium border-b pb-1">
             <span className="text-start">{t('stock.product')}</span>
-            <span>{t('accounting.selling_unit')}</span>
+            <span>{t('accounting.unit_price')}</span>
             <span>{t('accounting.loaded')}</span>
             <span>{t('accounting.sold')}</span>
             <span>{t('accounting.returned')}</span>
             <span>{t('accounting.remaining')}</span>
-            <span>{t('accounting.unit_price')}</span>
+            <span>{t('accounting.box_price')}</span>
             <span>{t('accounting.total_value')}</span>
           </div>
 
           {rows.map((row) => (
             <div key={row.product_name} className="grid grid-cols-8 gap-1 text-xs text-center items-center py-1 border-b border-dashed last:border-0">
-              <span className="text-start font-medium truncate">{row.product_name}</span>
-              <span className="text-muted-foreground">{row.selling_unit}</span>
+              <span className="text-start font-medium text-wrap">{row.product_name}</span>
+              <span className="text-muted-foreground">{row.raw_unit_price.toLocaleString()}</span>
               <span>{row.loaded}</span>
               <span className="font-bold">{row.sold}</span>
               <span>{row.returned}</span>
