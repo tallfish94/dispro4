@@ -38,7 +38,7 @@ const Products: React.FC = () => {
   const [priceNoInvoice, setPriceNoInvoice] = useState<number>(0);
   const [pricingUnit, setPricingUnit] = useState<string>('box');
   const [weightPerBox, setWeightPerBox] = useState<number>(0);
-  const [allowUnitSale, setAllowUnitSale] = useState<boolean>(true);
+  const [allowUnitSale, setAllowUnitSale] = useState<boolean>(false);
   const [isSaving, setIsSaving] = useState(false);
   const [productToDelete, setProductToDelete] = useState<Product | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -54,7 +54,7 @@ const Products: React.FC = () => {
   const [editPriceNoInvoice, setEditPriceNoInvoice] = useState<number>(0);
   const [editPricingUnit, setEditPricingUnit] = useState<string>('box');
   const [editWeightPerBox, setEditWeightPerBox] = useState<number>(0);
-  const [editAllowUnitSale, setEditAllowUnitSale] = useState<boolean>(true);
+  const [editAllowUnitSale, setEditAllowUnitSale] = useState<boolean>(false);
   const [isUpdating, setIsUpdating] = useState(false);
   const [showStampPriceDialog, setShowStampPriceDialog] = useState(false);
   const [activeTab, setActiveTab] = useState('products');
