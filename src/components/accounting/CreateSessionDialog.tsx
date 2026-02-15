@@ -5,7 +5,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { Loader2, Calculator, Receipt, Banknote, CreditCard, ArrowDownCircle, ArrowUpCircle, Wallet, TrendingDown } from 'lucide-react';
+import { Loader2, Calculator, Receipt, Banknote, CreditCard, ArrowDownCircle, ArrowUpCircle, Wallet, TrendingDown, Coins } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { useSessionCalculations, SessionCalculations } from '@/hooks/useSessionCalculations';
@@ -32,6 +32,7 @@ const CreateSessionDialog: React.FC<CreateSessionDialogProps> = ({ open, onOpenC
   const [periodEnd, setPeriodEnd] = useState(today);
   const [sessionNotes, setSessionNotes] = useState('');
   const [actualCash, setActualCash] = useState('');
+  const [coinAmount, setCoinAmount] = useState('');
 
   const selectedWorkerId = preselectedWorkerId || '';
 
@@ -42,6 +43,7 @@ const CreateSessionDialog: React.FC<CreateSessionDialogProps> = ({ open, onOpenC
       setPeriodEnd(todayStr);
       setSessionNotes('');
       setActualCash('');
+      setCoinAmount('');
     }
   }, [open]);
 
@@ -79,6 +81,7 @@ const CreateSessionDialog: React.FC<CreateSessionDialogProps> = ({ open, onOpenC
         { item_type: 'debt_collections_transfer', expected_amount: calc.debtCollections.transfer, actual_amount: calc.debtCollections.transfer },
         { item_type: 'debt_collections_receipt', expected_amount: calc.debtCollections.receipt, actual_amount: calc.debtCollections.receipt },
         { item_type: 'physical_cash', expected_amount: calc.physicalCash, actual_amount: Number(actualCash || 0) },
+        { item_type: 'coin_amount', expected_amount: 0, actual_amount: Number(coinAmount || 0) },
         { item_type: 'expenses', expected_amount: calc.expenses, actual_amount: calc.expenses },
       ];
 
@@ -239,6 +242,27 @@ const CreateSessionDialog: React.FC<CreateSessionDialogProps> = ({ open, onOpenC
                       </p>
                     </div>
                   )}
+
+                  {/* Coin amount (الصرف) */}
+                  <div className="space-y-1 border-t pt-3">
+                    <div className="flex items-center gap-2">
+                      <Coins className="w-4 h-4 text-muted-foreground" />
+                      <Label className="text-xs font-medium">{t('accounting.coin_amount')}</Label>
+                    </div>
+                    <Input
+                      type="number"
+                      value={coinAmount}
+                      onChange={e => setCoinAmount(e.target.value)}
+                      onFocus={e => e.target.select()}
+                      className="h-9 text-center"
+                      placeholder="0"
+                    />
+                    {coinAmount && Number(coinAmount) > 0 && actualCash !== '' && (
+                      <p className="text-xs text-muted-foreground text-center">
+                        {t('accounting.coin_amount')}: {fmt(Number(coinAmount))} DA — {t('accounting.method_cash')}: {fmt(Number(actualCash || 0) - Number(coinAmount))} DA
+                      </p>
+                    )}
+                  </div>
                 </div>
 
                 {/* === Section 7: Expenses === */}
