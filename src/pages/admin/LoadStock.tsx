@@ -19,6 +19,8 @@ import { useQueryClient } from '@tanstack/react-query';
 interface LoadItem {
   product_id: string;
   quantity: number;
+  allocationMode: boolean;
+  allocations: KeepAllocation[];
 }
 
 interface KeepAllocation {
@@ -38,6 +40,7 @@ interface EmptyTruckItem {
 }
 
 const KEEP_REASONS = ['cash_sale', 'offer_gifts', 'reserve', 'other'] as const;
+const newLoadItem = (product_id = '', quantity = 1): LoadItem => ({ product_id, quantity, allocationMode: false, allocations: [] });
 
 const LoadStock: React.FC = () => {
   const { t } = useLanguage();
@@ -46,7 +49,7 @@ const LoadStock: React.FC = () => {
   const { warehouseStock, workers, products, loadToWorker, isLoading, branchId, refresh } = useWarehouseStock();
 
   const [selectedWorker, setSelectedWorker] = useState('');
-  const [items, setItems] = useState<LoadItem[]>([{ product_id: '', quantity: 1 }]);
+  const [items, setItems] = useState<LoadItem[]>([newLoadItem()]);
   const [isSaving, setIsSaving] = useState(false);
   const [isEmptying, setIsEmptying] = useState(false);
   const [emptyTruckItems, setEmptyTruckItems] = useState<EmptyTruckItem[]>([]);
@@ -61,18 +64,18 @@ const LoadStock: React.FC = () => {
     if (selectedWorker && suggestions.length > 0) {
       const autoItems = suggestions
         .filter(s => s.suggested_load > 0)
-        .map(s => ({ product_id: s.product_id, quantity: s.suggested_load }));
+        .map(s => newLoadItem(s.product_id, s.suggested_load));
       
       if (autoItems.length > 0) {
         setItems(autoItems);
       } else {
-        setItems([{ product_id: '', quantity: 1 }]);
+        setItems([newLoadItem()]);
       }
     }
   }, [selectedWorker, suggestions]);
 
   const addItem = () => {
-    setItems(prev => [...prev, { product_id: '', quantity: 1 }]);
+    setItems(prev => [...prev, newLoadItem()]);
   };
 
   const removeItem = (index: number) => {
@@ -107,10 +110,20 @@ const LoadStock: React.FC = () => {
 
     setIsSaving(true);
     try {
-      await loadToWorker(selectedWorker, validItems);
+      const loadItems = validItems.map(item => {
+        const allocDetails = item.allocations
+          .filter(a => a.quantity > 0)
+          .map(a => `${a.quantity} ${t(`stock.reason_${a.reason}`)}`)
+          .join(', ');
+        const notes = allocDetails
+          ? `شحن من المخزن | تخصيص: ${allocDetails}`
+          : 'شحن من المخزن إلى عامل التوصيل';
+        return { product_id: item.product_id, quantity: item.quantity, notes };
+      });
+      await loadToWorker(selectedWorker, loadItems);
       toast.success(t('stock.loaded_success'));
       setSelectedWorker('');
-      setItems([{ product_id: '', quantity: 1 }]);
+      setItems([newLoadItem()]);
     } catch (error: any) {
       console.error('Error loading stock:', error);
       toast.error(error.message || t('common.error'));
@@ -364,7 +377,7 @@ const LoadStock: React.FC = () => {
               const available = getAvailableQuantity(item.product_id);
               const suggestion = getSuggestion(item.product_id);
               return (
-                <div key={index} className="space-y-1">
+                <Card key={index} className="border p-3 space-y-2">
                   <div className="flex gap-2 items-end">
                     <div className="flex-1">
                       <Select value={item.product_id} onValueChange={v => updateItem(index, 'product_id', v)}>
@@ -388,6 +401,7 @@ const LoadStock: React.FC = () => {
                         min={1}
                         max={available}
                         value={item.quantity}
+                        onFocus={e => e.target.select()}
                         onChange={e => updateItem(index, 'quantity', parseInt(e.target.value) || 1)}
                         className="text-center"
                       />
@@ -411,7 +425,76 @@ const LoadStock: React.FC = () => {
                       )}
                     </div>
                   )}
-                </div>
+
+                  {/* Allocation section - show when surplus exists */}
+                  {item.product_id && suggestion && (() => {
+                    const surplus = item.quantity - suggestion.suggested_load;
+                    if (surplus <= 0) return null;
+                    const totalAllocated = item.allocations.reduce((s, a) => s + a.quantity, 0);
+                    const forOrders = item.quantity - totalAllocated;
+                    return (
+                      <div className="border-t pt-2 space-y-2">
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center gap-2">
+                            <Badge variant="outline" className="text-xs">
+                              +{surplus} {t('stock.surplus')}
+                            </Badge>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <Label className="text-xs text-muted-foreground">{t('stock.allocate_surplus')}</Label>
+                            <Switch
+                              checked={item.allocationMode}
+                              onCheckedChange={checked => {
+                                setItems(prev => prev.map((it, i) => i === index
+                                  ? { ...it, allocationMode: checked, allocations: [] }
+                                  : it
+                                ));
+                              }}
+                            />
+                          </div>
+                        </div>
+                        {item.allocationMode && (
+                          <div className="space-y-1.5">
+                            {KEEP_REASONS.map(reason => {
+                              const allocation = item.allocations.find(a => a.reason === reason);
+                              return (
+                                <div key={reason} className="flex items-center gap-2">
+                                  <span className="text-xs flex-1">{t(`stock.reason_${reason}`)}</span>
+                                  <Input
+                                    type="number"
+                                    min={0}
+                                    value={allocation?.quantity || 0}
+                                    onFocus={e => e.target.select()}
+                                    onChange={e => {
+                                      const val = Math.max(0, parseInt(e.target.value) || 0);
+                                      setItems(prev => prev.map((it, i) => {
+                                        if (i !== index) return it;
+                                        const newAllocations = it.allocations.filter(a => a.reason !== reason);
+                                        if (val > 0) newAllocations.push({ reason, quantity: val });
+                                        return { ...it, allocations: newAllocations };
+                                      }));
+                                    }}
+                                    className="w-20 text-center h-7 text-xs"
+                                  />
+                                </div>
+                              );
+                            })}
+                            <div className="flex items-center justify-between text-xs bg-muted/50 rounded p-1.5">
+                              <span>{t('stock.for_orders')}: <strong>{forOrders}</strong></span>
+                              <span>{t('stock.allocated')}: <strong>{totalAllocated}</strong></span>
+                            </div>
+                            {totalAllocated > surplus && (
+                              <div className="flex items-center gap-2 text-xs text-amber-600 bg-amber-50 dark:bg-amber-950/30 rounded-md p-2">
+                                <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                                <span>{t('stock.allocation_exceeds_surplus')}</span>
+                              </div>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })()}
+                </Card>
               );
             })}
             <Button variant="outline" size="sm" onClick={addItem} className="w-full">

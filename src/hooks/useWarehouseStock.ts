@@ -215,7 +215,7 @@ export const useWarehouseStock = () => {
   // Load products to worker
   const loadToWorker = async (
     targetWorkerId: string,
-    items: { product_id: string; quantity: number }[]
+    items: { product_id: string; quantity: number; notes?: string }[]
   ) => {
     if (!workerId || !branchId) throw new Error('Missing worker or branch');
 
@@ -262,7 +262,7 @@ export const useWarehouseStock = () => {
         status: 'approved',
         created_by: workerId,
         worker_id: targetWorkerId,
-        notes: 'شحن من المخزن إلى عامل التوصيل',
+        notes: item.notes || 'شحن من المخزن إلى عامل التوصيل',
       });
     }
 
