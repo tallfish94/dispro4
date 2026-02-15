@@ -855,6 +855,7 @@ export const translations: Translations = {
   'stock.return_qty': { ar: 'الكمية المرتجعة', fr: 'Quantité retournée', en: 'Return Qty' },
   'stock.keep_in_truck': { ar: 'إبقاء في الشاحنة', fr: 'Garder dans le camion', en: 'Keep in Truck' },
   'stock.keep_reason': { ar: 'سبب الإبقاء', fr: 'Raison de conservation', en: 'Keep Reason' },
+  'stock.keep_reason_details': { ar: 'توزيع الكميات المتبقية', fr: 'Répartition des quantités restantes', en: 'Keep Quantity Breakdown' },
   'stock.select_reason': { ar: 'اختر السبب', fr: 'Choisir la raison', en: 'Select Reason' },
   'stock.reason_cash_sale': { ar: 'بيع مباشر (كاش فان)', fr: 'Vente directe (cash van)', en: 'Direct Sale (Cash Van)' },
   'stock.reason_offer_gifts': { ar: 'هدايا العروض', fr: 'Cadeaux promotionnels', en: 'Offer Gifts' },
