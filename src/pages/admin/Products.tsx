@@ -488,64 +488,38 @@ const Products: React.FC = () => {
               )}
               
               {/* Pricing Section */}
-              <div className="pt-2 border-t">
-                <Label className="text-base font-semibold mb-3 block">{t('products.prices')}</Label>
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="space-y-1.5">
-                    <Label className="text-xs text-muted-foreground">{t('products.price_super_gros')}</Label>
-                    <Input
-                      type="number"
-                      min={0}
-                      step="0.01"
-                      value={priceSuperGros}
-                      onChange={(e) => setPriceSuperGros(parseFloat(e.target.value) || 0)}
-                      className="text-right"
-                    />
+              <div className="pt-2 border-t space-y-4">
+                <Label className="text-base font-semibold block">{t('products.prices')}</Label>
+                
+                {/* فاتورة 2 */}
+                <div className="border rounded-lg p-3 space-y-3 bg-muted/20">
+                  <Label className="text-sm font-bold text-primary block">{t('products.invoice2_title')}</Label>
+                  <div className="grid grid-cols-3 gap-2">
+                    <div className="space-y-1">
+                      <Label className="text-[11px] text-muted-foreground">{t('products.price_super_gros')}</Label>
+                      <Input type="number" min={0} step="0.01" value={priceSuperGros} onChange={(e) => setPriceSuperGros(parseFloat(e.target.value) || 0)} className="text-right h-9" onFocus={(e) => e.target.select()} />
+                    </div>
+                    <div className="space-y-1">
+                      <Label className="text-[11px] text-muted-foreground">{t('products.price_gros')}</Label>
+                      <Input type="number" min={0} step="0.01" value={priceGros} onChange={(e) => setPriceGros(parseFloat(e.target.value) || 0)} className="text-right h-9" onFocus={(e) => e.target.select()} />
+                    </div>
+                    <div className="space-y-1">
+                      <Label className="text-[11px] text-muted-foreground">{t('products.price_retail')}</Label>
+                      <Input type="number" min={0} step="0.01" value={priceRetail} onChange={(e) => setPriceRetail(parseFloat(e.target.value) || 0)} className="text-right h-9" onFocus={(e) => e.target.select()} />
+                    </div>
                   </div>
-                  <div className="space-y-1.5">
-                    <Label className="text-xs text-muted-foreground">{t('products.price_gros')}</Label>
-                    <Input
-                      type="number"
-                      min={0}
-                      step="0.01"
-                      value={priceGros}
-                      onChange={(e) => setPriceGros(parseFloat(e.target.value) || 0)}
-                      className="text-right"
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label className="text-xs text-muted-foreground">{t('products.price_invoice')}</Label>
-                    <Input
-                      type="number"
-                      min={0}
-                      step="0.01"
-                      value={priceInvoice}
-                      onChange={(e) => setPriceInvoice(parseFloat(e.target.value) || 0)}
-                      className="text-right"
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label className="text-xs text-muted-foreground">{t('products.price_retail')}</Label>
-                    <Input
-                      type="number"
-                      min={0}
-                      step="0.01"
-                      value={priceRetail}
-                      onChange={(e) => setPriceRetail(parseFloat(e.target.value) || 0)}
-                      className="text-right"
-                    />
-                  </div>
-                  <div className="col-span-2 space-y-1.5">
-                    <Label className="text-xs text-muted-foreground">{t('products.price_no_invoice')}</Label>
-                    <Input
-                      type="number"
-                      min={0}
-                      step="0.01"
-                      value={priceNoInvoice}
-                      onChange={(e) => setPriceNoInvoice(parseFloat(e.target.value) || 0)}
-                      className="text-right"
-                    />
-                  </div>
+                </div>
+
+                {/* فاتورة 1 */}
+                <div className="border rounded-lg p-3 space-y-2 bg-muted/20">
+                  <Label className="text-sm font-bold text-primary block">{t('products.invoice1_title')}</Label>
+                  <Input type="number" min={0} step="0.01" value={priceInvoice} onChange={(e) => setPriceInvoice(parseFloat(e.target.value) || 0)} className="text-right h-9" onFocus={(e) => e.target.select()} />
+                </div>
+
+                {/* سعر فاتورة 2 (القديم) */}
+                <div className="space-y-1">
+                  <Label className="text-xs text-muted-foreground">{t('products.price_no_invoice')}</Label>
+                  <Input type="number" min={0} step="0.01" value={priceNoInvoice} onChange={(e) => setPriceNoInvoice(parseFloat(e.target.value) || 0)} className="text-right h-9" onFocus={(e) => e.target.select()} />
                 </div>
 
                 {/* Computed box price for kg pricing */}
@@ -553,10 +527,10 @@ const Products: React.FC = () => {
                   <div className="bg-muted/50 rounded-lg p-3 space-y-1">
                     <p className="text-xs font-medium text-muted-foreground">{t('products.box_price_calculated')}:</p>
                     <div className="grid grid-cols-2 gap-2 text-xs">
-                      {priceInvoice > 0 && <p>{t('products.price_invoice')}: <span className="font-bold">{(priceInvoice * weightPerBox).toLocaleString()} {t('common.currency')}</span></p>}
-                      {priceGros > 0 && <p>{t('products.price_gros')}: <span className="font-bold">{(priceGros * weightPerBox).toLocaleString()} {t('common.currency')}</span></p>}
                       {priceSuperGros > 0 && <p>{t('products.price_super_gros')}: <span className="font-bold">{(priceSuperGros * weightPerBox).toLocaleString()} {t('common.currency')}</span></p>}
+                      {priceGros > 0 && <p>{t('products.price_gros')}: <span className="font-bold">{(priceGros * weightPerBox).toLocaleString()} {t('common.currency')}</span></p>}
                       {priceRetail > 0 && <p>{t('products.price_retail')}: <span className="font-bold">{(priceRetail * weightPerBox).toLocaleString()} {t('common.currency')}</span></p>}
+                      {priceInvoice > 0 && <p>{t('products.price_invoice')}: <span className="font-bold">{(priceInvoice * weightPerBox).toLocaleString()} {t('common.currency')}</span></p>}
                     </div>
                   </div>
                 )}
@@ -775,79 +749,53 @@ const Products: React.FC = () => {
             )}
             
             {/* Pricing Section */}
-            <div className="pt-2 border-t">
-              <Label className="text-base font-semibold mb-3 block">الأسعار (دج)</Label>
-              <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-1.5">
-                  <Label className="text-xs text-muted-foreground">سعر السبر غرو</Label>
-                  <Input
-                    type="number"
-                    min={0}
-                    step="0.01"
-                    value={editPriceSuperGros}
-                    onChange={(e) => setEditPriceSuperGros(parseFloat(e.target.value) || 0)}
-                    className="text-right"
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label className="text-xs text-muted-foreground">سعر الغرو</Label>
-                  <Input
-                    type="number"
-                    min={0}
-                    step="0.01"
-                    value={editPriceGros}
-                    onChange={(e) => setEditPriceGros(parseFloat(e.target.value) || 0)}
-                    className="text-right"
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label className="text-xs text-muted-foreground">سعر الفاتورة</Label>
-                  <Input
-                    type="number"
-                    min={0}
-                    step="0.01"
-                    value={editPriceInvoice}
-                    onChange={(e) => setEditPriceInvoice(parseFloat(e.target.value) || 0)}
-                    className="text-right"
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label className="text-xs text-muted-foreground">سعر التجزئة</Label>
-                  <Input
-                    type="number"
-                    min={0}
-                    step="0.01"
-                    value={editPriceRetail}
-                    onChange={(e) => setEditPriceRetail(parseFloat(e.target.value) || 0)}
-                    className="text-right"
-                  />
-                </div>
-                <div className="col-span-2 space-y-1.5">
-                  <Label className="text-xs text-muted-foreground">سعر فاتورة 2</Label>
-                  <Input
-                    type="number"
-                    min={0}
-                    step="0.01"
-                    value={editPriceNoInvoice}
-                    onChange={(e) => setEditPriceNoInvoice(parseFloat(e.target.value) || 0)}
-                    className="text-right"
-                  />
+            <div className="pt-2 border-t space-y-4">
+              <Label className="text-base font-semibold block">الأسعار (دج)</Label>
+              
+              {/* فاتورة 2 */}
+              <div className="border rounded-lg p-3 space-y-3 bg-muted/20">
+                <Label className="text-sm font-bold text-primary block">{t('products.invoice2_title')}</Label>
+                <div className="grid grid-cols-3 gap-2">
+                  <div className="space-y-1">
+                    <Label className="text-[11px] text-muted-foreground">سعر السبر غرو</Label>
+                    <Input type="number" min={0} step="0.01" value={editPriceSuperGros} onChange={(e) => setEditPriceSuperGros(parseFloat(e.target.value) || 0)} className="text-right h-9" onFocus={(e) => e.target.select()} />
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-[11px] text-muted-foreground">سعر الغرو</Label>
+                    <Input type="number" min={0} step="0.01" value={editPriceGros} onChange={(e) => setEditPriceGros(parseFloat(e.target.value) || 0)} className="text-right h-9" onFocus={(e) => e.target.select()} />
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-[11px] text-muted-foreground">سعر التجزئة</Label>
+                    <Input type="number" min={0} step="0.01" value={editPriceRetail} onChange={(e) => setEditPriceRetail(parseFloat(e.target.value) || 0)} className="text-right h-9" onFocus={(e) => e.target.select()} />
+                  </div>
                 </div>
               </div>
 
-                {/* Computed box price for kg pricing */}
-                {editPricingUnit === 'kg' && editWeightPerBox > 0 && (
-                  <div className="bg-muted/50 rounded-lg p-3 space-y-1">
-                    <p className="text-xs font-medium text-muted-foreground">{t('products.box_price_calculated')}:</p>
-                    <div className="grid grid-cols-2 gap-2 text-xs">
-                      {editPriceInvoice > 0 && <p>{t('products.price_invoice')}: <span className="font-bold">{(editPriceInvoice * editWeightPerBox).toLocaleString()} {t('common.currency')}</span></p>}
-                      {editPriceGros > 0 && <p>{t('products.price_gros')}: <span className="font-bold">{(editPriceGros * editWeightPerBox).toLocaleString()} {t('common.currency')}</span></p>}
-                      {editPriceSuperGros > 0 && <p>{t('products.price_super_gros')}: <span className="font-bold">{(editPriceSuperGros * editWeightPerBox).toLocaleString()} {t('common.currency')}</span></p>}
-                      {editPriceRetail > 0 && <p>{t('products.price_retail')}: <span className="font-bold">{(editPriceRetail * editWeightPerBox).toLocaleString()} {t('common.currency')}</span></p>}
-                    </div>
-                  </div>
-                )}
+              {/* فاتورة 1 */}
+              <div className="border rounded-lg p-3 space-y-2 bg-muted/20">
+                <Label className="text-sm font-bold text-primary block">{t('products.invoice1_title')}</Label>
+                <Input type="number" min={0} step="0.01" value={editPriceInvoice} onChange={(e) => setEditPriceInvoice(parseFloat(e.target.value) || 0)} className="text-right h-9" onFocus={(e) => e.target.select()} />
               </div>
+
+              {/* سعر فاتورة 2 (القديم) */}
+              <div className="space-y-1">
+                <Label className="text-xs text-muted-foreground">سعر فاتورة 2</Label>
+                <Input type="number" min={0} step="0.01" value={editPriceNoInvoice} onChange={(e) => setEditPriceNoInvoice(parseFloat(e.target.value) || 0)} className="text-right h-9" onFocus={(e) => e.target.select()} />
+              </div>
+
+              {/* Computed box price for kg pricing */}
+              {editPricingUnit === 'kg' && editWeightPerBox > 0 && (
+                <div className="bg-muted/50 rounded-lg p-3 space-y-1">
+                  <p className="text-xs font-medium text-muted-foreground">{t('products.box_price_calculated')}:</p>
+                  <div className="grid grid-cols-2 gap-2 text-xs">
+                    {editPriceSuperGros > 0 && <p>{t('products.price_super_gros')}: <span className="font-bold">{(editPriceSuperGros * editWeightPerBox).toLocaleString()} {t('common.currency')}</span></p>}
+                    {editPriceGros > 0 && <p>{t('products.price_gros')}: <span className="font-bold">{(editPriceGros * editWeightPerBox).toLocaleString()} {t('common.currency')}</span></p>}
+                    {editPriceRetail > 0 && <p>{t('products.price_retail')}: <span className="font-bold">{(editPriceRetail * editWeightPerBox).toLocaleString()} {t('common.currency')}</span></p>}
+                    {editPriceInvoice > 0 && <p>{t('products.price_invoice')}: <span className="font-bold">{(editPriceInvoice * editWeightPerBox).toLocaleString()} {t('common.currency')}</span></p>}
+                  </div>
+                </div>
+              )}
+            </div>
             
             {/* Group indicator */}
             {productGroup && (

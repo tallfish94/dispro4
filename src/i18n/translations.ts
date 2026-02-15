@@ -198,6 +198,8 @@ export const translations: Translations = {
   'products.price_invoice': { ar: 'سعر الفاتورة', fr: 'Prix facture', en: 'Invoice Price' },
   'products.price_retail': { ar: 'سعر التجزئة', fr: 'Prix détail', en: 'Retail Price' },
   'products.price_no_invoice': { ar: 'سعر فاتورة 2', fr: 'Prix facture 2', en: 'Invoice 2 Price' },
+  'products.invoice1_title': { ar: 'فاتورة 1', fr: 'Facture 1', en: 'Invoice 1' },
+  'products.invoice2_title': { ar: 'فاتورة 2', fr: 'Facture 2', en: 'Invoice 2' },
   'products.added': { ar: 'تم إضافة المنتج بنجاح', fr: 'Produit ajouté avec succès', en: 'Product Added Successfully' },
   'products.updated': { ar: 'تم تحديث المنتج بنجاح', fr: 'Produit mis à jour avec succès', en: 'Product Updated Successfully' },
   'products.deleted': { ar: 'تم حذف المنتج بنجاح', fr: 'Produit supprimé avec succès', en: 'Product Deleted Successfully' },
