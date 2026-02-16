@@ -117,7 +117,7 @@ const DebtDetailsDialog: React.FC<DebtDetailsDialogProps> = ({
                       <div className="bg-muted/50 px-3 py-1.5 border-b border-border/50">
                         <span className="text-[11px] font-medium text-muted-foreground">سجل المدفوعات</span>
                       </div>
-                      <ScrollArea className="max-h-48">
+                      <ScrollArea className="max-h-52" style={{ overscrollBehavior: 'contain' }}>
                         <div className="p-1.5">
                           {paymentsLoading ? (
                             <Loader2 className="w-4 h-4 animate-spin mx-auto my-3" />
@@ -155,12 +155,12 @@ const DebtDetailsDialog: React.FC<DebtDetailsDialogProps> = ({
                                         {isVisit ? (
                                           <>
                                             {isPhone ? (
-                                              <Phone className="w-3 h-3 text-muted-foreground" />
+                                              <Phone className="w-3.5 h-3.5 text-blue-500 dark:text-blue-400" />
                                             ) : (
-                                              <MapPin className="w-3 h-3 text-muted-foreground" />
+                                              <MapPin className="w-3.5 h-3.5 text-orange-500 dark:text-orange-400" />
                                             )}
-                                            <span className="text-muted-foreground">
-                                              {isPhone ? 'اتصال هاتفي' : 'زيارة ميدانية'}
+                                            <span className={isPhone ? 'text-blue-600 dark:text-blue-400' : 'text-orange-600 dark:text-orange-400'}>
+                                              {isPhone ? '📞 اتصال' : '🏪 محلي'}
                                             </span>
                                           </>
                                         ) : (
