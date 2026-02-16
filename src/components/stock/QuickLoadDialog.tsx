@@ -4,10 +4,13 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { Truck, Package, Loader2, AlertTriangle } from 'lucide-react';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { Truck, Package, Loader2, AlertTriangle, PackageX } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useWarehouseStock } from '@/hooks/useWarehouseStock';
 import { useWorkerLoadSuggestions } from '@/hooks/useStockAlerts';
+import { useMarkProductUnavailable } from '@/hooks/useShortageTracking';
+import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import { useQueryClient } from '@tanstack/react-query';
 
@@ -34,8 +37,48 @@ const QuickLoadDialog: React.FC<QuickLoadDialogProps> = ({
   const queryClient = useQueryClient();
   const { warehouseStock, loadToWorker } = useWarehouseStock();
   const { data: suggestions = [] } = useWorkerLoadSuggestions(open ? workerId : null);
+  const markUnavailable = useMarkProductUnavailable();
   const [entries, setEntries] = useState<LoadEntry[]>([]);
   const [isSaving, setIsSaving] = useState(false);
+  const [markingProduct, setMarkingProduct] = useState<string | null>(null);
+
+  const handleMarkUnavailable = async (productId: string, productName: string) => {
+    setMarkingProduct(productId);
+    try {
+      const { data: orders } = await supabase
+        .from('orders')
+        .select('id, customer_id, assigned_worker_id, created_by, status, order_items!inner(product_id, quantity)')
+        .in('status', ['pending', 'assigned', 'in_progress']);
+
+      const validOrders = (orders || []).filter((o: any) =>
+        (o.order_items || []).some((oi: any) => oi.product_id === productId)
+      );
+
+      if (validOrders.length === 0) {
+        toast.info(t('stock.shortage_no_orders'));
+        return;
+      }
+
+      const mappedOrders = validOrders.map((o: any) => {
+        const item = (o.order_items || []).find((oi: any) => oi.product_id === productId);
+        return {
+          orderId: o.id,
+          customerId: o.customer_id,
+          workerId: o.assigned_worker_id || o.created_by,
+          quantity: item?.quantity || 0,
+        };
+      });
+
+      await markUnavailable.mutateAsync({ productId, orders: mappedOrders });
+      toast.success(`${t('stock.shortage_marked')} ${productName} ${t('stock.shortage_as_unavailable')}`);
+      // Remove from entries list
+      setEntries(prev => prev.filter(e => e.product_id !== productId));
+    } catch (err: any) {
+      toast.error(err.message);
+    } finally {
+      setMarkingProduct(null);
+    }
+  };
 
   useEffect(() => {
     if (!open) return;
@@ -123,10 +166,24 @@ const QuickLoadDialog: React.FC<QuickLoadDialogProps> = ({
                   />
                 </div>
                 {entry.warehouseAvailable === 0 && (
-                  <Badge variant="destructive" className="text-xs shrink-0">
-                    <AlertTriangle className="w-3 h-3 me-1" />
-                    {t('stock.out_of_stock') || '0'}
-                  </Badge>
+                  <TooltipProvider>
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <Button
+                          size="icon"
+                          variant="outline"
+                          className="w-9 h-9 shrink-0 text-orange-700 bg-orange-50 border-orange-300 hover:bg-orange-100 hover:text-orange-800 dark:text-orange-400 dark:bg-orange-900/20 dark:border-orange-700 dark:hover:bg-orange-900/40"
+                          onClick={() => handleMarkUnavailable(entry.product_id, entry.product_name)}
+                          disabled={markingProduct === entry.product_id}
+                        >
+                          <PackageX className="w-4 h-4" />
+                        </Button>
+                      </TooltipTrigger>
+                      <TooltipContent>
+                        <p>{t('stock.product_unavailable_short')}</p>
+                      </TooltipContent>
+                    </Tooltip>
+                  </TooltipProvider>
                 )}
               </div>
             ))}
