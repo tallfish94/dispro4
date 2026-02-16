@@ -8,8 +8,9 @@ import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import {
   Truck, Plus, Minus, Loader2,
-  XCircle, Package, PlusCircle, Stamp, CheckCircle
+  XCircle, Package, PlusCircle, Stamp, CheckCircle, PackageX
 } from 'lucide-react';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
@@ -62,6 +63,22 @@ const DeliverySaleDialog: React.FC<DeliverySaleDialogProps> = ({ open, onOpenCha
     },
     enabled: !!workerId && open,
   });
+
+  // Shortage tracking - products marked as unavailable for this order
+  const { data: shortageProducts } = useQuery({
+    queryKey: ['order-shortage', order.id],
+    queryFn: async () => {
+      const { data } = await supabase
+        .from('product_shortage_tracking')
+        .select('product_id')
+        .eq('order_id', order.id)
+        .eq('status', 'pending');
+      return new Set((data || []).map(d => d.product_id));
+    },
+    enabled: open,
+  });
+
+  const shortageProductIds = shortageProducts || new Set<string>();
 
   // All active products for adding new ones
   const [allProducts, setAllProducts] = useState<Product[]>([]);
@@ -169,19 +186,20 @@ const DeliverySaleDialog: React.FC<DeliverySaleDialogProps> = ({ open, onOpenCha
 
   // Totals
   const totals = useMemo(() => {
-    const totalItems = saleItems.reduce((sum, item) => sum + item.quantity, 0);
-    const subtotal = saleItems.reduce((sum, item) => sum + item.totalPrice, 0);
+    const activeItems = saleItems.filter(i => !shortageProductIds.has(i.productId));
+    const totalItems = activeItems.reduce((sum, item) => sum + item.quantity, 0);
+    const subtotal = activeItems.reduce((sum, item) => sum + item.totalPrice, 0);
     let stampAmount = 0;
     const invoiceMethod = (order as any).invoice_payment_method;
     if (order.payment_type === 'with_invoice' && invoiceMethod === 'cash' && stampTiers?.length) {
       stampAmount = calculateStampAmount(subtotal, stampTiers);
     }
     return { totalItems, subtotal, stampAmount, totalAmount: subtotal + stampAmount };
-  }, [saleItems, order.payment_type, order, stampTiers]);
+  }, [saleItems, order.payment_type, order, stampTiers, shortageProductIds]);
 
   // Validate and show payment dialog
   const handleProceedToPayment = () => {
-    const activeItems = saleItems.filter(i => i.quantity > 0);
+    const activeItems = saleItems.filter(i => i.quantity > 0 && !shortageProductIds.has(i.productId));
     if (activeItems.length === 0) {
       toast.error(t('orders.add_products_error'));
       return;
@@ -206,7 +224,7 @@ const DeliverySaleDialog: React.FC<DeliverySaleDialogProps> = ({ open, onOpenCha
   }) => {
     setIsSaving(true);
     try {
-      const activeItems = saleItems.filter(i => i.quantity > 0);
+      const activeItems = saleItems.filter(i => i.quantity > 0 && !shortageProductIds.has(i.productId));
       const changes: Record<string, any>[] = [];
 
       // Update order items in DB
@@ -377,55 +395,81 @@ const DeliverySaleDialog: React.FC<DeliverySaleDialogProps> = ({ open, onOpenCha
                   {saleItems.map((item) => {
                     const available = getAvailable(item.productId);
                     const changed = item.quantity !== item.originalQuantity;
+                    const isShortage = shortageProductIds.has(item.productId);
                     return (
                       <div
                         key={item.productId}
                         className={`flex items-center justify-between gap-2 p-2 rounded-lg ${
+                          isShortage ? 'opacity-50 bg-orange-50 dark:bg-orange-900/10 border border-orange-200 dark:border-orange-800' :
                           item.quantity === 0 ? 'opacity-40 bg-destructive/5' :
                           changed ? 'bg-primary/5 border border-primary/20' : ''
                         }`}
                       >
                         <div className="flex-1 min-w-0">
-                          <span className="font-medium text-sm truncate block">{item.productName}</span>
-                          {item.unitPrice > 0 && item.quantity > 0 && (
-                            <span className="text-xs text-muted-foreground">
-                              {item.unitPrice.toLocaleString()} {t('common.currency')} × {item.quantity} = {item.totalPrice.toLocaleString()} {t('common.currency')}
+                          <div className="flex items-center gap-1.5">
+                            <span className={`font-medium text-sm truncate block ${isShortage ? 'line-through text-muted-foreground' : ''}`}>{item.productName}</span>
+                            {isShortage && (
+                              <TooltipProvider>
+                                <Tooltip>
+                                  <TooltipTrigger asChild>
+                                    <PackageX className="w-4 h-4 text-orange-600 dark:text-orange-400 shrink-0" />
+                                  </TooltipTrigger>
+                                  <TooltipContent>
+                                    <p>{t('stock.product_unavailable_short')}</p>
+                                  </TooltipContent>
+                                </Tooltip>
+                              </TooltipProvider>
+                            )}
+                          </div>
+                          {isShortage ? (
+                            <span className="text-xs font-semibold text-orange-600 dark:text-orange-400">
+                              {t('stock.product_unavailable_short')}
                             </span>
-                          )}
-                          {available > 0 && (
-                            <span className="text-xs text-muted-foreground block">
-                              {t('stock.available')}: {available}
-                            </span>
+                          ) : (
+                            <>
+                              {item.unitPrice > 0 && item.quantity > 0 && (
+                                <span className="text-xs text-muted-foreground">
+                                  {item.unitPrice.toLocaleString()} {t('common.currency')} × {item.quantity} = {item.totalPrice.toLocaleString()} {t('common.currency')}
+                                </span>
+                              )}
+                              {available > 0 && (
+                                <span className="text-xs text-muted-foreground block">
+                                  {t('stock.available')}: {available}
+                                </span>
+                              )}
+                            </>
                           )}
                         </div>
-                        <div className="flex items-center gap-1.5">
-                          <Button
-                            type="button" variant="outline" size="icon" className="h-7 w-7"
-                            onClick={() => handleUpdateQuantity(item.productId, -1)}
-                          >
-                            <Minus className="w-3 h-3" />
-                          </Button>
-                          <span className="w-8 text-center font-bold text-sm">{item.quantity}</span>
-                          <Button
-                            type="button" variant="outline" size="icon" className="h-7 w-7"
-                            onClick={() => handleUpdateQuantity(item.productId, 1)}
-                            disabled={item.quantity >= available}
-                          >
-                            <Plus className="w-3 h-3" />
-                          </Button>
-                          <Button
-                            type="button" variant="ghost" size="icon" className="h-7 w-7 text-destructive hover:text-destructive"
-                            onClick={() => handleRemoveItem(item.productId)}
-                          >
-                            <XCircle className="w-4 h-4" />
-                          </Button>
-                        </div>
-                        {changed && item.originalQuantity > 0 && (
+                        {!isShortage && (
+                          <div className="flex items-center gap-1.5">
+                            <Button
+                              type="button" variant="outline" size="icon" className="h-7 w-7"
+                              onClick={() => handleUpdateQuantity(item.productId, -1)}
+                            >
+                              <Minus className="w-3 h-3" />
+                            </Button>
+                            <span className="w-8 text-center font-bold text-sm">{item.quantity}</span>
+                            <Button
+                              type="button" variant="outline" size="icon" className="h-7 w-7"
+                              onClick={() => handleUpdateQuantity(item.productId, 1)}
+                              disabled={item.quantity >= available}
+                            >
+                              <Plus className="w-3 h-3" />
+                            </Button>
+                            <Button
+                              type="button" variant="ghost" size="icon" className="h-7 w-7 text-destructive hover:text-destructive"
+                              onClick={() => handleRemoveItem(item.productId)}
+                            >
+                              <XCircle className="w-4 h-4" />
+                            </Button>
+                          </div>
+                        )}
+                        {changed && item.originalQuantity > 0 && !isShortage && (
                           <Badge variant="secondary" className="text-[10px]">
                             {item.originalQuantity} → {item.quantity}
                           </Badge>
                         )}
-                        {!item.originalItemId && (
+                        {!item.originalItemId && !isShortage && (
                           <Badge className="bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400 text-[10px]">
                             {t('common.new')}
                           </Badge>
@@ -512,7 +556,7 @@ const DeliverySaleDialog: React.FC<DeliverySaleDialogProps> = ({ open, onOpenCha
             <Button
               onClick={handleProceedToPayment}
               className="w-full h-12 text-base bg-green-600 hover:bg-green-700"
-              disabled={isSaving || !saleItems.some(i => i.quantity > 0)}
+              disabled={isSaving || !saleItems.some(i => i.quantity > 0 && !shortageProductIds.has(i.productId))}
             >
               {isSaving ? (
                 <Loader2 className="w-5 h-5 animate-spin" />
