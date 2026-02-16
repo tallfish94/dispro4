@@ -6,17 +6,26 @@ import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Loader2, Banknote, Search, Users, AlertCircle } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
+import { useAuth } from '@/contexts/AuthContext';
 import { useCustomerDebts } from '@/hooks/useCustomerDebts';
+import { useWorkerPermissions } from '@/hooks/usePermissions';
 import { CustomerDebtWithDetails } from '@/types/accounting';
 import DebtDetailsDialog from '@/components/debts/DebtDetailsDialog';
+import PermissionGate from '@/components/auth/PermissionGate';
 
 const CustomerDebts: React.FC = () => {
   const { t } = useLanguage();
+  const { role, workerId } = useAuth();
+  const isAdmin = role === 'admin' || role === 'branch_admin';
   const [statusFilter, setStatusFilter] = useState('active');
   const [search, setSearch] = useState('');
   const [selectedCustomer, setSelectedCustomer] = useState<{ id: string; name: string; debts: CustomerDebtWithDetails[] } | null>(null);
 
-  const { data: debts, isLoading } = useCustomerDebts({ status: statusFilter });
+  // Workers only see debts they created; admins see all
+  const { data: debts, isLoading } = useCustomerDebts({ 
+    status: statusFilter,
+    workerId: isAdmin ? undefined : workerId || undefined,
+  });
 
   // Group debts by customer
   const customerGroups = useMemo(() => {
@@ -59,6 +68,7 @@ const CustomerDebts: React.FC = () => {
   }
 
   return (
+    <PermissionGate requiredPermissions={['page_customer_debts', 'view_customer_debts', 'collect_debts']}>
     <div className="p-4 space-y-4">
       <h2 className="text-xl font-bold flex items-center gap-2">
         <Banknote className="w-5 h-5 text-primary" />
@@ -150,6 +160,7 @@ const CustomerDebts: React.FC = () => {
         />
       )}
     </div>
+    </PermissionGate>
   );
 };
 

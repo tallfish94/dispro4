@@ -249,7 +249,7 @@ const AppRoutes = () => {
       } />
 
       <Route path="/customer-debts" element={
-        <ProtectedRoute allowedRoles={['admin', 'branch_admin']}>
+        <ProtectedRoute>
           <CustomerDebts />
         </ProtectedRoute>
       } />

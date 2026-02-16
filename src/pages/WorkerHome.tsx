@@ -8,7 +8,7 @@ import ProductGrid from '@/components/promo/ProductGrid';
 import AddPromoDialog from '@/components/promo/AddPromoDialog';
 import DirectSaleDialog from '@/components/warehouse/DirectSaleDialog';
 import { toast } from 'sonner';
-import { ShoppingCart, Gift, Loader2, ShoppingBag, Truck, Package } from 'lucide-react';
+import { ShoppingCart, Gift, Loader2, ShoppingBag, Truck, Package, Banknote } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
@@ -48,6 +48,9 @@ const WorkerHome: React.FC = () => {
   );
   const hasDeliveryAccess = permissions.some(p => 
     ['view_assigned_orders', 'update_order_status'].includes(p.permission_code)
+  );
+  const hasDebtAccess = permissions.some(p => 
+    ['page_customer_debts', 'view_customer_debts', 'collect_debts'].includes(p.permission_code)
   );
 
   useEffect(() => {
@@ -152,7 +155,7 @@ const WorkerHome: React.FC = () => {
             }}
           />
         </>
-      ) : (hasOrdersAccess || hasDeliveryAccess) ? (
+      ) : (hasOrdersAccess || hasDeliveryAccess || hasDebtAccess) ? (
         <div className="p-4 space-y-4">
           <h3 className="text-base font-bold">{t('common.quick_actions')}</h3>
           
@@ -188,6 +191,18 @@ const WorkerHome: React.FC = () => {
                 <span className="text-xs font-bold">{t('stock.my_stock')}</span>
               </button>
             </div>
+          )}
+
+          {hasDebtAccess && (
+            <button
+              onClick={() => navigate('/customer-debts')}
+              className="rounded-xl bg-orange-500/10 border border-orange-500/30 text-foreground p-3 flex flex-col items-center justify-center gap-2 shadow-md active:scale-[0.97] transition-all duration-200 group w-full"
+            >
+              <div className="bg-orange-500/20 rounded-lg p-2 group-hover:scale-110 transition-transform duration-200">
+                <Banknote className="w-5 h-5 text-orange-600" />
+              </div>
+              <span className="text-xs font-bold">{t('debts.title')}</span>
+            </button>
           )}
 
           {hasOrdersAccess && (
