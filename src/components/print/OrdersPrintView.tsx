@@ -109,6 +109,26 @@ const OrdersPrintView = forwardRef<HTMLDivElement, OrdersPrintViewProps>(
       return orderId.substring(0, 8).toUpperCase();
     };
 
+    // Get unit pricing label for a product (e.g. "kg × 150" or "5kg × 30")
+    const getProductUnitLabel = (product: Product): string => {
+      const unit = product.pricing_unit; // 'kg', 'piece', 'box'
+      const price = product.price_invoice || product.price_gros || product.price_no_invoice || 0;
+      if (!price) return '';
+      
+      if (unit === 'kg') {
+        if (product.weight_per_box && product.weight_per_box > 1) {
+          return `${product.weight_per_box}${tp('print.unit.kg')} × ${price}`;
+        }
+        return `${tp('print.unit.kg')} × ${price}`;
+      } else if (unit === 'piece') {
+        if (product.pieces_per_box && product.pieces_per_box > 1) {
+          return `${product.pieces_per_box}${tp('print.unit.pc')} × ${price}`;
+        }
+        return `${tp('print.unit.pc')} × ${price}`;
+      }
+      return price > 0 ? `${price}` : '';
+    };
+
     // Get payment/pricing symbols for an order (dynamic with print language)
     const getOrderSymbols = (order: OrderWithDetails): string => {
       const symbols: string[] = [];
@@ -183,7 +203,10 @@ const OrdersPrintView = forwardRef<HTMLDivElement, OrdersPrintViewProps>(
               <th style={{ width: '80px' }}>{tp('print.header.delivery_worker')}</th>
               <th style={{ width: '45px' }}>{tp('print.header.payment_info')}</th>
               {productsWithOrders.map((product) => (
-                <th key={product.id} style={{ width: '50px' }}>{product.name}</th>
+                <th key={product.id} style={{ width: '55px', fontSize: '8pt', lineHeight: '1.2' }}>
+                  <div>{product.name}</div>
+                  <div style={{ fontSize: '6pt', fontWeight: 'normal', opacity: 0.7 }}>{getProductUnitLabel(product)}</div>
+                </th>
               ))}
               <th style={{ width: '70px' }}>{tp('print.header.total_amount')}</th>
             </tr>
