@@ -75,18 +75,26 @@ export const useDueDebts = (targetDate?: string) => {
       const { data, error } = await query;
       if (error) throw error;
 
-      // Filter debts: include if due_date <= target OR schedule matches target day
+      // Filter debts using priority logic:
+      // 1. If debt has a schedule (daily/weekly), use schedule ONLY (ignore due_date for matching)
+      // 2. If no schedule, use due_date
       const targetDayJs = new Date(dateToFilter + 'T00:00:00').getDay();
       const filtered = (data || []).filter(d => {
-        // Check schedule match
-        if (d.collection_type === 'daily') return true;
-        if (d.collection_type === 'weekly' && d.collection_days?.length) {
-          const matchesDay = d.collection_days.some(
-            dayKey => DAY_KEY_TO_JS[dayKey] === targetDayJs
-          );
-          if (matchesDay) return true;
+        const hasSchedule = d.collection_type === 'daily' || 
+          (d.collection_type === 'weekly' && d.collection_days?.length);
+
+        if (hasSchedule) {
+          // Schedule takes priority — match only by schedule day
+          if (d.collection_type === 'daily') return true;
+          if (d.collection_type === 'weekly' && d.collection_days?.length) {
+            return d.collection_days.some(
+              dayKey => DAY_KEY_TO_JS[dayKey] === targetDayJs
+            );
+          }
+          return false;
         }
-        // Fallback: check due_date
+
+        // No schedule: use due_date
         if (d.due_date && d.due_date <= dateToFilter) return true;
         return false;
       });
