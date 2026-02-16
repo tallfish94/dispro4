@@ -129,31 +129,30 @@ const LocationPicker: React.FC<LocationPickerProps> = ({
 
   // Generate Plus Code from coordinates
   const generatePlusCodeAddress = async (lat: number, lng: number): Promise<string> => {
+    const plusCode = OpenLocationCode.encode(lat, lng, 10);
+    const shortCode = plusCode.substring(4);
+    
     try {
-      // Generate Plus Code (short format with 8 characters)
-      const plusCode = OpenLocationCode.encode(lat, lng, 10);
-      const shortCode = plusCode.substring(4); // Get shorter version like X38W+PV2
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 5000);
       
-      // Reverse geocode to get city name
       const response = await fetch(
-        `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&accept-language=ar&zoom=10`
+        `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&accept-language=ar&zoom=10`,
+        { signal: controller.signal }
       );
+      clearTimeout(timeoutId);
       const data = await response.json();
       
-      // Extract city name
       const city = data.address?.city || 
                    data.address?.town || 
                    data.address?.village || 
                    data.address?.state ||
                    data.address?.county || '';
       
-      // Format: PlusCode, City (like Google Maps)
       return city ? `${shortCode}, ${city}` : shortCode;
     } catch (error) {
       console.error('Error generating Plus Code:', error);
-      // Fallback to just the Plus Code
-      const plusCode = OpenLocationCode.encode(lat, lng, 10);
-      return plusCode.substring(4);
+      return shortCode;
     }
   };
 
@@ -220,20 +219,24 @@ const LocationPicker: React.FC<LocationPickerProps> = ({
     setIsLocating(true);
     navigator.geolocation.getCurrentPosition(
       async (pos) => {
-        const lat = pos.coords.latitude;
-        const lng = pos.coords.longitude;
-        setPosition([lat, lng]);
-        
-        // Generate Plus Code address like Google Maps
-        const plusCodeAddress = await generatePlusCodeAddress(lat, lng);
-        onLocationChange(lat, lng, plusCodeAddress);
-        setIsLocating(false);
+        try {
+          const lat = pos.coords.latitude;
+          const lng = pos.coords.longitude;
+          setPosition([lat, lng]);
+          
+          const plusCodeAddress = await generatePlusCodeAddress(lat, lng);
+          onLocationChange(lat, lng, plusCodeAddress);
+        } catch (error) {
+          console.error('Error processing location:', error);
+        } finally {
+          setIsLocating(false);
+        }
       },
       (error) => {
         console.error('Geolocation error:', error);
         setIsLocating(false);
       },
-      { enableHighAccuracy: true }
+      { enableHighAccuracy: true, timeout: 10000 }
     );
   };
 
