@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -64,6 +64,10 @@ const DirectSaleDialog: React.FC<DirectSaleDialogProps> = ({ open, onOpenChange,
   const [priceSubType, setPriceSubType] = useState<PriceSubType>('gros');
   const [invoicePaymentMethod, setInvoicePaymentMethod] = useState<InvoicePaymentMethod | null>(null);
   const [isSaving, setIsSaving] = useState(false);
+
+  // Refs to capture payment values at save time (prevents stale closure issues)
+  const savedPaymentTypeRef = useRef<PaymentType>(paymentType);
+  const savedInvoiceMethodRef = useRef<InvoicePaymentMethod | null>(invoicePaymentMethod);
 
   // Pricing groups
   const [pricingGroupMappings, setPricingGroupMappings] = useState<{ group_id: string; product_id: string }[]>([]);
@@ -271,6 +275,11 @@ const DirectSaleDialog: React.FC<DirectSaleDialogProps> = ({ open, onOpenChange,
       }
     }
 
+    // Capture payment values at save time to prevent stale closure issues
+    savedPaymentTypeRef.current = paymentType;
+    savedInvoiceMethodRef.current = invoicePaymentMethod;
+    console.log('[DirectSale] Captured payment values:', { paymentType, invoicePaymentMethod });
+
     setShowPaymentDialog(true);
   };
 
@@ -284,11 +293,16 @@ const DirectSaleDialog: React.FC<DirectSaleDialogProps> = ({ open, onOpenChange,
     if (isSaving) return; // Prevent double submission
     setIsSaving(true);
     try {
+      // Use captured ref values to prevent stale closure issues
+      const finalPaymentType = savedPaymentTypeRef.current;
+      const finalInvoiceMethod = savedInvoiceMethodRef.current;
+      console.log('[DirectSale] Saving with:', { finalPaymentType, finalInvoiceMethod });
+
       // Determine payment status based on invoice payment method
       let paymentStatus: string;
       if (!paymentData.isFullPayment) {
         paymentStatus = 'partial';
-      } else if (paymentType === 'with_invoice' && invoicePaymentMethod === 'check') {
+      } else if (finalPaymentType === 'with_invoice' && finalInvoiceMethod === 'check') {
         paymentStatus = 'check';
       } else {
         paymentStatus = 'cash';
@@ -302,9 +316,9 @@ const DirectSaleDialog: React.FC<DirectSaleDialogProps> = ({ open, onOpenChange,
           assigned_worker_id: workerId!,
           branch_id: activeBranch?.id || null,
           status: 'delivered',
-          payment_type: paymentType,
+          payment_type: finalPaymentType,
           payment_status: paymentStatus,
-          invoice_payment_method: paymentType === 'with_invoice' ? (invoicePaymentMethod || null) : null,
+          invoice_payment_method: finalPaymentType === 'with_invoice' ? (finalInvoiceMethod || null) : null,
           partial_amount: paymentData.isFullPayment ? null : paymentData.paidAmount,
           total_amount: orderTotals.totalAmount,
           notes: notes || 'بيع مباشر من الشاحنة',
