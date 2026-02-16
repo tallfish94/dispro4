@@ -7,6 +7,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Loader2, AlertTriangle } from 'lucide-react';
 import QuickDayPicker, { DAY_NAMES } from './QuickDayPicker';
+import ScheduleOverrideAlert from './ScheduleOverrideAlert';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { useUpdateDebtPayment } from '@/hooks/useCustomerDebts';
@@ -202,22 +203,12 @@ const CollectDebtDialog: React.FC<CollectDebtDialogProps> = ({
                 )}
               </div>
 
-              {showScheduleWarning && (
-                <div className="bg-amber-50 dark:bg-amber-950/30 border border-amber-300 dark:border-amber-700 rounded-md p-2 space-y-1.5">
-                  <div className="flex items-start gap-1.5">
-                    <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-                    <p className="text-xs text-amber-800 dark:text-amber-300 leading-tight">{t('debts.schedule_override_msg')}</p>
-                  </div>
-                  <div className="flex gap-2">
-                    <Button size="sm" variant="default" className="flex-1 h-7 text-xs" onClick={handleConfirmOverride}>
-                      {t('debts.confirm_override')}
-                    </Button>
-                    <Button size="sm" variant="outline" className="flex-1 h-7 text-xs" onClick={handleCancelOverride}>
-                      {t('debts.keep_schedule')}
-                    </Button>
-                  </div>
-                </div>
-              )}
+              <ScheduleOverrideAlert
+                open={showScheduleWarning}
+                onConfirm={handleConfirmOverride}
+                onCancel={handleCancelOverride}
+                scheduleLabel={scheduleLabel}
+              />
             </div>
           )}
 
