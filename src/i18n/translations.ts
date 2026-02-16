@@ -934,8 +934,14 @@ export const translations: Translations = {
   'stock.product_unavailable': { ar: 'غير متوفر', fr: 'Non disponible', en: 'Unavailable' },
   'stock.product_unavailable_warning': { ar: 'هذا المنتج غير متوفر حالياً في المخزن. سيتم تسجيل الطلب وقد يتوفر قبل موعد التوصيل، وإن لم يتوفر سيُسجل في الطلبات المعلقة.', fr: 'Ce produit est actuellement indisponible. La commande sera enregistrée et pourrait être disponible avant la livraison.', en: 'This product is currently unavailable. The order will be recorded and may become available before delivery.' },
   'stock.product_unavailable_short': { ar: 'غير متوفر في المخزن', fr: 'Indisponible en stock', en: 'Out of stock' },
-
-  // ==================== Debts ====================
+  'stock.tab_shipping_gap': { ar: 'فجوة الشحن', fr: 'Écart livraison', en: 'Shipping Gap' },
+  'stock.tab_warehouse_gap': { ar: 'فجوة المخزن', fr: 'Écart entrepôt', en: 'Warehouse Gap' },
+  'stock.warehouse_gap_empty': { ar: 'جميع المنتجات المطلوبة متوفرة في المخزن', fr: 'Tous les produits demandés sont disponibles', en: 'All requested products are available' },
+  'stock.warehouse_gap_orders': { ar: 'طلبية', fr: 'commande(s)', en: 'order(s)' },
+  'stock.warehouse_gap_customers': { ar: 'عميل', fr: 'client(s)', en: 'customer(s)' },
+  'stock.warehouse_gap_needed': { ar: 'مطلوب', fr: 'Requis', en: 'Needed' },
+  'stock.warehouse_gap_available': { ar: 'متوفر', fr: 'Disponible', en: 'Available' },
+  'stock.warehouse_gap_deficit': { ar: 'عجز', fr: 'Déficit', en: 'Deficit' },
   'debts.payment_confirmation': { ar: 'تأكيد الدفع', fr: 'Confirmation de paiement', en: 'Payment Confirmation' },
   'debts.full_payment': { ar: 'دفع كامل', fr: 'Paiement intégral', en: 'Full Payment' },
   'debts.partial_payment': { ar: 'دفع جزئي', fr: 'Paiement partiel', en: 'Partial Payment' },
