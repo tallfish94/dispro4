@@ -29,6 +29,7 @@ const CollectDebtDialog: React.FC<CollectDebtDialogProps> = ({
   const [paymentMethod, setPaymentMethod] = useState('cash');
   const [notes, setNotes] = useState('');
   const [nextDueDate, setNextDueDate] = useState('');
+  const [nextDueTime, setNextDueTime] = useState('');
 
   const numAmount = Number(amount) || 0;
   const isPartial = numAmount > 0 && numAmount < remainingAmount;
@@ -50,12 +51,15 @@ const CollectDebtDialog: React.FC<CollectDebtDialogProps> = ({
         workerId: workerId!,
         paymentMethod,
         notes: notes || undefined,
-        nextDueDate: nextDueDate || undefined,
+        nextDueDate: nextDueDate 
+          ? (nextDueTime ? `${nextDueDate}T${nextDueTime}` : nextDueDate) 
+          : undefined,
       });
       toast.success(t('debts.payment_success'));
       setAmount('');
       setNotes('');
       setNextDueDate('');
+      setNextDueTime('');
       onOpenChange(false);
     } catch (error: any) {
       toast.error(error.message);
@@ -112,14 +116,27 @@ const CollectDebtDialog: React.FC<CollectDebtDialogProps> = ({
           )}
 
           {isPartial && (
-            <div className="space-y-2">
-              <Label>{t('debts.next_due_date')}</Label>
-              <Input
-                type="date"
-                value={nextDueDate}
-                onChange={e => setNextDueDate(e.target.value)}
-                min={new Date().toISOString().split('T')[0]}
-              />
+            <div className="space-y-3">
+              <div className="space-y-2">
+                <Label>{t('debts.next_due_date')}</Label>
+                <Input
+                  type="date"
+                  value={nextDueDate}
+                  onChange={e => setNextDueDate(e.target.value)}
+                  min={new Date().toISOString().split('T')[0]}
+                />
+              </div>
+              {nextDueDate && (
+                <div className="space-y-2">
+                  <Label>{t('debts.next_due_time')}</Label>
+                  <Input
+                    type="time"
+                    value={nextDueTime}
+                    onChange={e => setNextDueTime(e.target.value)}
+                  />
+                  <p className="text-xs text-muted-foreground">{t('debts.time_optional_hint')}</p>
+                </div>
+              )}
             </div>
           )}
 

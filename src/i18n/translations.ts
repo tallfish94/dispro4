@@ -924,6 +924,9 @@ export const translations: Translations = {
   'debts.visit_recorded': { ar: 'تم تسجيل الزيارة بنجاح', fr: 'Visite enregistrée', en: 'Visit recorded successfully' },
   'debts.visit_no_payment': { ar: 'زيارة بدون تحصيل', fr: 'Visite sans encaissement', en: 'Visit without payment' },
   'debts.collector': { ar: 'المحصّل', fr: 'Collecteur', en: 'Collector' },
+  'debts.next_due_time': { ar: 'توقيت الزيارة القادمة', fr: 'Heure de la prochaine visite', en: 'Next Visit Time' },
+  'debts.time_optional_hint': { ar: 'اختياري - اتركه فارغاً إذا لم يحدد توقيت معين', fr: 'Optionnel - laissez vide si pas d\'heure précise', en: 'Optional - leave empty if no specific time' },
+  'debts.record_visit': { ar: 'تسجيل الزيارة', fr: 'Enregistrer la visite', en: 'Record Visit' },
 
   // ==================== Accounting ====================
   'accounting.title': { ar: 'جلسات المحاسبة', fr: 'Sessions comptables', en: 'Accounting Sessions' },
