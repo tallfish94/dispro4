@@ -39,10 +39,12 @@ const getNextDateForJsDay = (jsDay: number): string => {
 const DebtCollectionsPopover: React.FC = () => {
   const { t } = useLanguage();
   const { role } = useAuth();
+  // -1 = all, null = today (default), 0-5 = specific work day
   const [selectedDayNum, setSelectedDayNum] = useState<number | null>(null);
 
   // Calculate target date based on selected day
   const targetDate = useMemo(() => {
+    if (selectedDayNum === -1) return '__all__';
     if (selectedDayNum === null) return undefined;
     const workDay = WORK_DAYS.find(d => d.num === selectedDayNum);
     if (!workDay) return undefined;
@@ -84,6 +86,18 @@ const DebtCollectionsPopover: React.FC = () => {
 
   const dayButtons = (
     <div className="flex gap-1 p-2 border-b overflow-x-auto">
+      {/* "All" button */}
+      <button
+        onClick={() => setSelectedDayNum(-1)}
+        className={`flex flex-col items-center min-w-[40px] px-1.5 py-1 rounded-lg text-xs font-bold transition-colors ${
+          selectedDayNum === -1
+            ? 'bg-primary text-primary-foreground'
+            : 'bg-muted/60 hover:bg-muted text-foreground'
+        }`}
+      >
+        <span className="text-[10px] leading-tight">الكل</span>
+        <span className="text-sm leading-tight">∞</span>
+      </button>
       {WORK_DAYS.map(day => {
         const isToday = day.jsDay === todayJsDay;
         const isSelected = selectedDayNum === day.num || (selectedDayNum === null && isToday);
@@ -105,9 +119,11 @@ const DebtCollectionsPopover: React.FC = () => {
     </div>
   );
 
-  const selectedDateLabel = targetDate
-    ? format(new Date(targetDate + 'T00:00:00'), 'dd/MM/yyyy')
-    : 'اليوم والمتأخرة';
+  const selectedDateLabel = targetDate === '__all__'
+    ? 'جميع الديون المستحقة'
+    : targetDate
+      ? format(new Date(targetDate + 'T00:00:00'), 'dd/MM/yyyy')
+      : 'اليوم والمتأخرة';
 
   const remaining = selectedDebt ? Number(selectedDebt.remaining_amount) : 0;
 

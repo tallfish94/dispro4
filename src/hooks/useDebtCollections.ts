@@ -52,11 +52,12 @@ export interface DebtCollection {
 export const useDueDebts = (targetDate?: string) => {
   const { user, role } = useAuth();
   const isAdmin = role === 'admin' || role === 'branch_admin';
+  const showAll = targetDate === '__all__';
 
   return useQuery({
     queryKey: ['due-debts', user?.id, targetDate, isAdmin],
     queryFn: async () => {
-      const dateToFilter = targetDate || new Date().toISOString().split('T')[0];
+      const dateToFilter = (!targetDate || showAll) ? new Date().toISOString().split('T')[0] : targetDate;
 
       let query = supabase
         .from('customer_debts')
@@ -65,7 +66,7 @@ export const useDueDebts = (targetDate?: string) => {
           customer:customers(id, name, phone)
         `)
         .in('status', ['active', 'partially_paid'])
-        .order('due_date', { ascending: true });
+        .order('due_date', { ascending: false });
 
       // Workers see only their own debts, admins see all
       if (!isAdmin) {
@@ -75,29 +76,42 @@ export const useDueDebts = (targetDate?: string) => {
       const { data, error } = await query;
       if (error) throw error;
 
-      // Filter debts using priority logic:
-      // 1. If debt has a schedule (daily/weekly), use schedule ONLY (ignore due_date for matching)
-      // 2. If no schedule, use due_date
-      const targetDayJs = new Date(dateToFilter + 'T00:00:00').getDay();
-      const filtered = (data || []).filter(d => {
-        const hasSchedule = d.collection_type === 'daily' || 
-          (d.collection_type === 'weekly' && d.collection_days?.length);
+      let filtered: typeof data;
 
-        if (hasSchedule) {
-          // Schedule takes priority — match only by schedule day
-          if (d.collection_type === 'daily') return true;
-          if (d.collection_type === 'weekly' && d.collection_days?.length) {
-            return d.collection_days.some(
-              dayKey => DAY_KEY_TO_JS[dayKey] === targetDayJs
-            );
+      if (showAll) {
+        // Show ALL active debts, sorted by due_date desc then remaining_amount desc
+        filtered = (data || []).sort((a, b) => {
+          // due_date descending (newest first)
+          const dateA = a.due_date || '';
+          const dateB = b.due_date || '';
+          if (dateB !== dateA) return dateB.localeCompare(dateA);
+          // remaining_amount descending (largest first)
+          return Number(b.remaining_amount) - Number(a.remaining_amount);
+        });
+      } else {
+        // Filter debts using priority logic:
+        // 1. If debt has a schedule (daily/weekly), use schedule ONLY (ignore due_date for matching)
+        // 2. If no schedule, use due_date
+        const targetDayJs = new Date(dateToFilter + 'T00:00:00').getDay();
+        filtered = (data || []).filter(d => {
+          const hasSchedule = d.collection_type === 'daily' || 
+            (d.collection_type === 'weekly' && d.collection_days?.length);
+
+          if (hasSchedule) {
+            if (d.collection_type === 'daily') return true;
+            if (d.collection_type === 'weekly' && d.collection_days?.length) {
+              return d.collection_days.some(
+                dayKey => DAY_KEY_TO_JS[dayKey] === targetDayJs
+              );
+            }
+            return false;
           }
-          return false;
-        }
 
-        // No schedule: use due_date
-        if (d.due_date && d.due_date <= dateToFilter) return true;
-        return false;
-      });
+          // No schedule: use due_date
+          if (d.due_date && d.due_date <= dateToFilter) return true;
+          return false;
+        });
+      }
 
       // Filter out debts that have a pending collection
       const debtIds = filtered.map(d => d.id);
