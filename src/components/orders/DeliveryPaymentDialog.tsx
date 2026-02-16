@@ -15,12 +15,19 @@ interface DeliveryPaymentDialogProps {
   onOpenChange: (open: boolean) => void;
   orderTotal: number;
   customerName: string;
+  /** Frozen payment type passed at dialog open time */
+  frozenPaymentType?: string;
+  /** Frozen invoice method passed at dialog open time */
+  frozenInvoiceMethod?: string | null;
   onConfirm: (data: {
     paidAmount: number;
     remainingAmount: number;
     paymentMethod: string;
     notes?: string;
     isFullPayment: boolean;
+    /** Echo back frozen values so caller can use them directly */
+    confirmedPaymentType?: string;
+    confirmedInvoiceMethod?: string | null;
   }) => Promise<void>;
 }
 
@@ -29,6 +36,8 @@ const DeliveryPaymentDialog: React.FC<DeliveryPaymentDialogProps> = ({
   onOpenChange,
   orderTotal,
   customerName,
+  frozenPaymentType,
+  frozenInvoiceMethod,
   onConfirm,
 }) => {
   const { t, language, dir } = useLanguage();
@@ -56,6 +65,8 @@ const DeliveryPaymentDialog: React.FC<DeliveryPaymentDialogProps> = ({
         paymentMethod,
         notes: notes || undefined,
         isFullPayment: paymentMode === 'full',
+        confirmedPaymentType: frozenPaymentType,
+        confirmedInvoiceMethod: frozenInvoiceMethod,
       });
       // Reset
       setPaymentMode('full');
