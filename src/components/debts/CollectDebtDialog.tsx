@@ -31,21 +31,15 @@ const CollectDebtDialog: React.FC<CollectDebtDialogProps> = ({
   const [nextDueDate, setNextDueDate] = useState('');
 
   const numAmount = Number(amount) || 0;
-  const isPartialOrZero = numAmount < remainingAmount;
+  const isPartial = numAmount > 0 && numAmount < remainingAmount;
 
   const handleSubmit = async () => {
+    if (!numAmount || numAmount <= 0) {
+      toast.error(t('debts.paid_amount'));
+      return;
+    }
     if (numAmount > remainingAmount) {
       toast.error(`المبلغ أكبر من المتبقي (${remainingAmount})`);
-      return;
-    }
-    if (numAmount < 0) {
-      toast.error('المبلغ غير صالح');
-      return;
-    }
-
-    // If zero amount, require next due date
-    if (numAmount === 0 && !nextDueDate) {
-      toast.error('يجب تحديد موعد التسديد القادم عند تسجيل زيارة بدون تحصيل');
       return;
     }
 
@@ -54,13 +48,11 @@ const CollectDebtDialog: React.FC<CollectDebtDialogProps> = ({
         debtId,
         amount: numAmount,
         workerId: workerId!,
-        paymentMethod: numAmount === 0 ? 'visit' : paymentMethod,
-        notes: numAmount === 0 
-          ? (notes || 'زيارة بدون تحصيل') 
-          : (notes || undefined),
+        paymentMethod,
+        notes: notes || undefined,
         nextDueDate: nextDueDate || undefined,
       });
-      toast.success(numAmount === 0 ? t('debts.visit_recorded') : t('debts.payment_success'));
+      toast.success(t('debts.payment_success'));
       setAmount('');
       setNotes('');
       setNextDueDate('');
@@ -101,14 +93,6 @@ const CollectDebtDialog: React.FC<CollectDebtDialogProps> = ({
               >
                 {t('debts.full_payment')} ({remainingAmount.toLocaleString()} DA)
               </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                className="flex-1"
-                onClick={() => setAmount('0')}
-              >
-                {t('debts.visit_no_payment')}
-              </Button>
             </div>
           </div>
 
@@ -127,7 +111,7 @@ const CollectDebtDialog: React.FC<CollectDebtDialogProps> = ({
             </div>
           )}
 
-          {isPartialOrZero && (
+          {isPartial && (
             <div className="space-y-2">
               <Label>{t('debts.next_due_date')}</Label>
               <Input
@@ -151,10 +135,10 @@ const CollectDebtDialog: React.FC<CollectDebtDialogProps> = ({
           <Button
             className="w-full"
             onClick={handleSubmit}
-            disabled={updatePayment.isPending}
+            disabled={updatePayment.isPending || !amount || numAmount <= 0}
           >
             {updatePayment.isPending && <Loader2 className="w-4 h-4 animate-spin ml-2" />}
-            {numAmount === 0 ? t('debts.visit_no_payment') : t('debts.collect')}
+            {t('debts.collect')}
           </Button>
         </div>
       </DialogContent>

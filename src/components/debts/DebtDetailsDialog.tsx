@@ -1,11 +1,14 @@
 import React, { useState } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
+import { toast } from 'sonner';
 import { Badge } from '@/components/ui/badge';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { Loader2, Banknote, Calendar } from 'lucide-react';
+import { Loader2, Banknote, Calendar, Eye } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useDebtPayments } from '@/hooks/useDebtPayments';
+import { useUpdateDebtPayment } from '@/hooks/useCustomerDebts';
+import { useAuth } from '@/contexts/AuthContext';
 import { CustomerDebtWithDetails } from '@/types/accounting';
 import { format } from 'date-fns';
 import CollectDebtDialog from './CollectDebtDialog';
@@ -21,6 +24,8 @@ const DebtDetailsDialog: React.FC<DebtDetailsDialogProps> = ({
   open, onOpenChange, debts, customerName,
 }) => {
   const { t, dir } = useLanguage();
+  const { workerId } = useAuth();
+  const updatePayment = useUpdateDebtPayment();
   const [selectedDebtId, setSelectedDebtId] = useState<string | null>(null);
   const [showCollect, setShowCollect] = useState(false);
   const [collectDebt, setCollectDebt] = useState<CustomerDebtWithDetails | null>(null);
@@ -40,6 +45,22 @@ const DebtDetailsDialog: React.FC<DebtDetailsDialogProps> = ({
   const handleCollect = (debt: CustomerDebtWithDetails) => {
     setCollectDebt(debt);
     setShowCollect(true);
+  };
+
+  const handleVisitNoPayment = async (debt: CustomerDebtWithDetails) => {
+    if (!workerId) return;
+    try {
+      await updatePayment.mutateAsync({
+        debtId: debt.id,
+        amount: 0,
+        workerId,
+        paymentMethod: 'visit',
+        notes: 'زيارة بدون تحصيل',
+      });
+      toast.success(t('debts.visit_recorded'));
+    } catch (error: any) {
+      toast.error(error.message);
+    }
   };
 
   return (
@@ -136,14 +157,26 @@ const DebtDetailsDialog: React.FC<DebtDetailsDialogProps> = ({
                   )}
 
                   {debt.status !== 'paid' && (
-                    <Button
-                      size="sm"
-                      className="w-full"
-                      onClick={() => handleCollect(debt)}
-                    >
-                      <Banknote className="w-4 h-4 ml-1" />
-                      {t('debts.collect')}
-                    </Button>
+                    <div className="flex gap-2">
+                      <Button
+                        size="sm"
+                        className="flex-1"
+                        onClick={() => handleCollect(debt)}
+                      >
+                        <Banknote className="w-4 h-4 ml-1" />
+                        {t('debts.collect')}
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="flex-1"
+                        onClick={() => handleVisitNoPayment(debt)}
+                        disabled={updatePayment.isPending}
+                      >
+                        <Eye className="w-4 h-4 ml-1" />
+                        {t('debts.visit_no_payment')}
+                      </Button>
+                    </div>
                   )}
                 </div>
               ))}
