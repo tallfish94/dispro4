@@ -370,8 +370,8 @@ const DirectSaleDialog: React.FC<DirectSaleDialogProps> = ({ open, onOpenChange,
           order_id: order.id,
           worker_id: workerId!,
           branch_id: activeBranch?.id,
-          total_amount: orderTotals.totalAmount,
-          paid_amount: paymentData.paidAmount,
+          total_amount: paymentData.remainingAmount,
+          paid_amount: 0,
           notes: paymentData.notes,
         });
         toast.success(t('debts.debt_recorded'));
