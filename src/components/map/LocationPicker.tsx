@@ -127,8 +127,8 @@ const LocationPicker: React.FC<LocationPickerProps> = ({
     }
   }, [position, mapReady]);
 
-  // Generate Plus Code from coordinates
-  const generatePlusCodeAddress = async (lat: number, lng: number): Promise<string> => {
+  // Generate detailed address from coordinates
+  const generateDetailedAddress = async (lat: number, lng: number): Promise<string> => {
     const plusCode = OpenLocationCode.encode(lat, lng, 10);
     const shortCode = plusCode.substring(4);
     
@@ -137,21 +137,43 @@ const LocationPicker: React.FC<LocationPickerProps> = ({
       const timeoutId = setTimeout(() => controller.abort(), 5000);
       
       const response = await fetch(
-        `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&accept-language=ar&zoom=10`,
+        `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&accept-language=ar&zoom=18&addressdetails=1`,
         { signal: controller.signal }
       );
       clearTimeout(timeoutId);
       const data = await response.json();
+      const addr = data.address || {};
       
-      const city = data.address?.city || 
-                   data.address?.town || 
-                   data.address?.village || 
-                   data.address?.state ||
-                   data.address?.county || '';
+      // Build detailed address parts
+      const parts: string[] = [];
       
-      return city ? `${shortCode}, ${city}` : shortCode;
+      // Street / road
+      const street = addr.road || addr.pedestrian || addr.footway || '';
+      if (street) parts.push(street);
+      
+      // Neighbourhood / quarter
+      const neighbourhood = addr.neighbourhood || addr.suburb || addr.quarter || '';
+      if (neighbourhood) parts.push(neighbourhood);
+      
+      // Town / city / village (municipality)
+      const municipality = addr.town || addr.city || addr.village || addr.municipality || '';
+      if (municipality) parts.push(municipality);
+      
+      // County / district
+      const county = addr.county || addr.state_district || '';
+      if (county && county !== municipality) parts.push(county);
+      
+      // State (wilaya)
+      const state = addr.state || '';
+      if (state && state !== county && state !== municipality) parts.push(state);
+      
+      if (parts.length > 0) {
+        return `${shortCode} - ${parts.join('، ')}`;
+      }
+      
+      return shortCode;
     } catch (error) {
-      console.error('Error generating Plus Code:', error);
+      console.error('Error generating address:', error);
       return shortCode;
     }
   };
@@ -161,7 +183,7 @@ const LocationPicker: React.FC<LocationPickerProps> = ({
     setShowResults(false);
     
     // Generate Plus Code address like Google Maps
-    const plusCodeAddress = await generatePlusCodeAddress(lat, lng);
+    const plusCodeAddress = await generateDetailedAddress(lat, lng);
     onLocationChange(lat, lng, plusCodeAddress);
   }, [onLocationChange]);
 
@@ -206,7 +228,7 @@ const LocationPicker: React.FC<LocationPickerProps> = ({
     setShowResults(false);
     
     // Generate Plus Code address like Google Maps
-    const plusCodeAddress = await generatePlusCodeAddress(lat, lng);
+    const plusCodeAddress = await generateDetailedAddress(lat, lng);
     setSearchQuery(plusCodeAddress);
     onLocationChange(lat, lng, plusCodeAddress);
   };
@@ -224,7 +246,7 @@ const LocationPicker: React.FC<LocationPickerProps> = ({
           const lng = pos.coords.longitude;
           setPosition([lat, lng]);
           
-          const plusCodeAddress = await generatePlusCodeAddress(lat, lng);
+          const plusCodeAddress = await generateDetailedAddress(lat, lng);
           onLocationChange(lat, lng, plusCodeAddress);
         } catch (error) {
           console.error('Error processing location:', error);
