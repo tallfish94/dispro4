@@ -5,6 +5,7 @@ import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Loader2, Eye } from 'lucide-react';
+import QuickDayPicker from './QuickDayPicker';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { useUpdateDebtPayment } from '@/hooks/useCustomerDebts';
@@ -67,6 +68,11 @@ const VisitNoPaymentDialog: React.FC<VisitNoPaymentDialogProps> = ({
           </DialogTitle>
         </DialogHeader>
         <div className="space-y-4">
+          <div className="space-y-2">
+            <Label>{t('debts.quick_day_pick')}</Label>
+            <QuickDayPicker onSelectDate={setNextDueDate} selectedDate={nextDueDate} />
+          </div>
+
           <div className="space-y-2">
             <Label>{t('debts.next_due_date')}</Label>
             <Input

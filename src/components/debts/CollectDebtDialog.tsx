@@ -6,6 +6,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Loader2 } from 'lucide-react';
+import QuickDayPicker from './QuickDayPicker';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { useUpdateDebtPayment } from '@/hooks/useCustomerDebts';
@@ -117,6 +118,10 @@ const CollectDebtDialog: React.FC<CollectDebtDialogProps> = ({
 
           {isPartial && (
             <div className="space-y-3">
+              <div className="space-y-2">
+                <Label>{t('debts.quick_day_pick')}</Label>
+                <QuickDayPicker onSelectDate={setNextDueDate} selectedDate={nextDueDate} />
+              </div>
               <div className="space-y-2">
                 <Label>{t('debts.next_due_date')}</Label>
                 <Input

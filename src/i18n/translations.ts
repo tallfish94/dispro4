@@ -927,6 +927,9 @@ export const translations: Translations = {
   'debts.next_due_time': { ar: 'توقيت الزيارة القادمة', fr: 'Heure de la prochaine visite', en: 'Next Visit Time' },
   'debts.time_optional_hint': { ar: 'اختياري - اتركه فارغاً إذا لم يحدد توقيت معين', fr: 'Optionnel - laissez vide si pas d\'heure précise', en: 'Optional - leave empty if no specific time' },
   'debts.record_visit': { ar: 'تسجيل الزيارة', fr: 'Enregistrer la visite', en: 'Record Visit' },
+  'debts.today': { ar: 'اليوم', fr: 'Aujourd\'hui', en: 'Today' },
+  'debts.tomorrow': { ar: 'غداً', fr: 'Demain', en: 'Tomorrow' },
+  'debts.quick_day_pick': { ar: 'اختيار سريع', fr: 'Sélection rapide', en: 'Quick Pick' },
 
   // ==================== Accounting ====================
   'accounting.title': { ar: 'جلسات المحاسبة', fr: 'Sessions comptables', en: 'Accounting Sessions' },
