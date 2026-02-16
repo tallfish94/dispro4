@@ -10,6 +10,8 @@ interface OrderItemWithProduct {
   order_id: string;
   product_id: string;
   quantity: number;
+  unit_price?: number | null;
+  total_price?: number | null;
   product?: Product;
 }
 
@@ -76,6 +78,17 @@ const OrdersPrintView = forwardRef<HTMLDivElement, OrdersPrintViewProps>(
       return acc;
     }, {} as Record<string, number>);
 
+    // Calculate total amount per order
+    const getOrderTotalAmount = (order: OrderWithDetails): number => {
+      if (order.total_amount) return order.total_amount;
+      const items = orderItems.get(order.id);
+      if (!items) return 0;
+      return items.reduce((sum, item) => sum + (item.total_price || 0), 0);
+    };
+
+    // Grand total of all orders
+    const grandTotal = orders.reduce((sum, order) => sum + getOrderTotalAmount(order), 0);
+
     // Generate short order ID (first 8 characters)
     const getShortOrderId = (orderId: string): string => {
       return orderId.substring(0, 8).toUpperCase();
@@ -136,6 +149,7 @@ const OrdersPrintView = forwardRef<HTMLDivElement, OrdersPrintViewProps>(
               {productsWithOrders.map((product) => (
                 <th key={product.id} style={{ width: '50px' }}>{product.name}</th>
               ))}
+              <th style={{ width: '70px' }}>{tp('print.header.total_amount')}</th>
             </tr>
           </thead>
           <tbody>
@@ -165,10 +179,13 @@ const OrdersPrintView = forwardRef<HTMLDivElement, OrdersPrintViewProps>(
                     </td>
                   );
                 })}
+                <td className="center bold">
+                  {getOrderTotalAmount(order) > 0 ? getOrderTotalAmount(order).toLocaleString() : ''}
+                </td>
               </tr>
             ))}
             
-            {/* Totals row - no empty rows, direct after orders */}
+            {/* Totals row */}
             <tr className="totals-row">
               <td colSpan={7} className="totals-label">{tp('print.header.total')}</td>
               {productsWithOrders.map((product) => (
@@ -176,6 +193,9 @@ const OrdersPrintView = forwardRef<HTMLDivElement, OrdersPrintViewProps>(
                   {productTotals[product.id] > 0 ? productTotals[product.id] : ''}
                 </td>
               ))}
+              <td className="center bold">
+                {grandTotal > 0 ? grandTotal.toLocaleString() : ''}
+              </td>
             </tr>
           </tbody>
         </table>
