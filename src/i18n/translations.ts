@@ -942,6 +942,12 @@ export const translations: Translations = {
   'debts.visits_to_complete': { ar: 'زيارة لإتمام التحصيل', fr: 'visites pour terminer', en: 'visits to complete' },
   'debts.weeks': { ar: 'أسابيع', fr: 'semaines', en: 'weeks' },
   'debts.daily_all_days': { ar: 'سيتم التحصيل كل يوم', fr: 'Collecte tous les jours', en: 'Collection every day' },
+  'debts.schedule_override_title': { ar: 'تنبيه: يوجد جدول تحصيل', fr: 'Attention: Calendrier existant', en: 'Notice: Existing schedule' },
+  'debts.schedule_override_msg': { ar: 'يوجد جدول تحصيل مفعّل لهذا الدين. الموعد اليدوي سيأخذ الأولوية مؤقتاً دون إلغاء الجدول.', fr: 'Un calendrier de collecte est actif. La date manuelle aura temporairement la priorité sans annuler le calendrier.', en: 'A collection schedule is active. The manual date will temporarily take priority without canceling the schedule.' },
+  'debts.confirm_override': { ar: 'تأكيد الموعد اليدوي', fr: 'Confirmer la date manuelle', en: 'Confirm manual date' },
+  'debts.keep_schedule': { ar: 'الإبقاء على الجدول', fr: 'Garder le calendrier', en: 'Keep schedule' },
+  'debts.schedule_type_daily': { ar: 'يومي', fr: 'Quotidien', en: 'Daily' },
+  'debts.schedule_type_weekly': { ar: 'أسبوعي', fr: 'Hebdomadaire', en: 'Weekly' },
 
   // ==================== Accounting ====================
   'accounting.title': { ar: 'جلسات المحاسبة', fr: 'Sessions comptables', en: 'Accounting Sessions' },

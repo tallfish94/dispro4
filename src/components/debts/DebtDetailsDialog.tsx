@@ -184,6 +184,8 @@ const DebtDetailsDialog: React.FC<DebtDetailsDialogProps> = ({
           remainingAmount={Number(collectDebt.remaining_amount)}
           customerName={customerName}
           defaultAmount={collectDebt.collection_amount || undefined}
+          collectionType={collectDebt.collection_type}
+          collectionDays={collectDebt.collection_days}
         />
       )}
 
@@ -193,6 +195,8 @@ const DebtDetailsDialog: React.FC<DebtDetailsDialogProps> = ({
           onOpenChange={setShowVisit}
           debtId={visitDebt.id}
           customerName={customerName}
+          collectionType={visitDebt.collection_type}
+          collectionDays={visitDebt.collection_days}
         />
       )}
     </>
