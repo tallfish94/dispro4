@@ -7,11 +7,12 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Checkbox } from '@/components/ui/checkbox';
 import { Switch } from '@/components/ui/switch';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { Printer, Users, UserCheck, Calendar, Download, Layers, Package } from 'lucide-react';
+import { Printer, Users, UserCheck, Calendar, Download, Layers, Package, Settings2 } from 'lucide-react';
 import { Worker, OrderWithDetails, Product } from '@/types/database';
 import { format } from 'date-fns';
 import { ar, fr, enUS } from 'date-fns/locale';
 import { useLanguage } from '@/contexts/LanguageContext';
+import PrintColumnsConfigDialog, { PrintColumnConfig, DEFAULT_PRINT_COLUMNS } from '@/components/print/PrintColumnsConfigDialog';
 
 interface PrintOrdersDialogProps {
   open: boolean;
@@ -19,7 +20,7 @@ interface PrintOrdersDialogProps {
   workers: Worker[];
   orders: OrderWithDetails[];
   products: Product[];
-  onPrint: (filterWorkerId: string | null, printPerWorker: boolean, filteredOrders: OrderWithDetails[], groupCustomers: boolean, groupProducts: boolean) => void;
+  onPrint: (filterWorkerId: string | null, printPerWorker: boolean, filteredOrders: OrderWithDetails[], groupCustomers: boolean, groupProducts: boolean, columnConfig: PrintColumnConfig[]) => void;
   onExportCSV: (filteredOrders: OrderWithDetails[]) => void;
 }
 
@@ -39,6 +40,19 @@ const PrintOrdersDialog: React.FC<PrintOrdersDialogProps> = ({
   const [deliveryDateTo, setDeliveryDateTo] = useState<string>('');
   const [groupCustomers, setGroupCustomers] = useState(true);
   const [groupProducts, setGroupProducts] = useState(true);
+  const [showColumnsConfig, setShowColumnsConfig] = useState(false);
+  const [columnConfig, setColumnConfig] = useState<PrintColumnConfig[]>(() => {
+    const saved = localStorage.getItem('print_columns_config');
+    if (saved) {
+      try { return JSON.parse(saved); } catch { return DEFAULT_PRINT_COLUMNS; }
+    }
+    return DEFAULT_PRINT_COLUMNS;
+  });
+
+  const handleColumnsChange = (cols: PrintColumnConfig[]) => {
+    setColumnConfig(cols);
+    localStorage.setItem('print_columns_config', JSON.stringify(cols));
+  };
 
   const getDateLocale = () => {
     switch (language) {
@@ -88,7 +102,7 @@ const PrintOrdersDialog: React.FC<PrintOrdersDialogProps> = ({
     const filterWorkerId = selectedWorkerFilter === 'all' ? null : 
                           selectedWorkerFilter === 'unassigned' ? 'unassigned' : 
                           selectedWorkerFilter;
-    onPrint(filterWorkerId, printPerWorker, filteredOrders, groupCustomers, groupProducts);
+    onPrint(filterWorkerId, printPerWorker, filteredOrders, groupCustomers, groupProducts, columnConfig);
     onOpenChange(false);
   };
 
@@ -120,13 +134,19 @@ const PrintOrdersDialog: React.FC<PrintOrdersDialogProps> = ({
   };
 
   return (
+    <>
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-[95vw] sm:max-w-md p-4" dir={dir}>
         <DialogHeader className="pb-2">
-          <DialogTitle className="flex items-center gap-2 text-base">
-            <Printer className="w-4 h-4" />
-            {t('print.title')}
-          </DialogTitle>
+          <div className="flex items-center justify-between">
+            <DialogTitle className="flex items-center gap-2 text-base">
+              <Printer className="w-4 h-4" />
+              {t('print.title')}
+            </DialogTitle>
+            <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setShowColumnsConfig(true)}>
+              <Settings2 className="w-4 h-4" />
+            </Button>
+          </div>
         </DialogHeader>
 
         <ScrollArea className="max-h-[75vh]">
@@ -305,6 +325,14 @@ const PrintOrdersDialog: React.FC<PrintOrdersDialogProps> = ({
         </ScrollArea>
       </DialogContent>
     </Dialog>
+
+    <PrintColumnsConfigDialog
+      open={showColumnsConfig}
+      onOpenChange={setShowColumnsConfig}
+      columns={columnConfig}
+      onColumnsChange={handleColumnsChange}
+    />
+    </>
   );
 };
 

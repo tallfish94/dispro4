@@ -604,6 +604,9 @@ export const translations: Translations = {
   'print.group_customers_desc': { ar: 'دمج الطلبات المتعددة لنفس العميل في سطر واحد', fr: 'Fusionner les commandes multiples du même client en une seule ligne', en: 'Merge multiple orders of the same customer into one row' },
   'print.group_products': { ar: 'تجميع كميات المنتجات', fr: 'Regrouper les quantités des produits', en: 'Group product quantities' },
   'print.group_products_desc': { ar: 'جمع كميات نفس المنتج من طلبات مختلفة لنفس العميل', fr: 'Additionner les quantités du même produit de différentes commandes', en: 'Sum quantities of same product from different orders' },
+  'print.columns_config': { ar: 'إعدادات الأعمدة', fr: 'Configuration des colonnes', en: 'Column Settings' },
+  'print.columns.products': { ar: 'أعمدة المنتجات', fr: 'Colonnes produits', en: 'Product Columns' },
+  'print.visible_columns': { ar: 'الأعمدة المرئية', fr: 'Colonnes visibles', en: 'Visible columns' },
 
   // ==================== Print Settings ====================
   'print_settings.title': { ar: 'إعدادات الطباعة', fr: 'Paramètres d\'impression', en: 'Print Settings' },

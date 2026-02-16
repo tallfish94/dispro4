@@ -15,6 +15,12 @@ interface OrderItemWithProduct {
   product?: Product;
 }
 
+interface PrintColumnConfig {
+  id: string;
+  labelKey: string;
+  visible: boolean;
+}
+
 interface OrdersPrintViewProps {
   orders: OrderWithDetails[];
   orderItems: Map<string, OrderItemWithProduct[]>;
@@ -22,15 +28,30 @@ interface OrdersPrintViewProps {
   title?: string;
   dateRange?: string;
   isVisible?: boolean;
+  columnConfig?: PrintColumnConfig[];
 }
 
 const OrdersPrintView = forwardRef<HTMLDivElement, OrdersPrintViewProps>(
-  ({ orders, orderItems, products, title, dateRange, isVisible = false }, ref) => {
+  ({ orders, orderItems, products, title, dateRange, isVisible = false, columnConfig = [] }, ref) => {
     const [container, setContainer] = useState<HTMLDivElement | null>(null);
     const { tp, printDir } = useLanguage();
     
     // Use translated title if not provided
     const displayTitle = title || tp('print.order_list');
+
+    // Column visibility helper
+    const isColVisible = (id: string): boolean => {
+      if (!columnConfig || columnConfig.length === 0) {
+        // Default: all visible except order_id and qr
+        return id !== 'order_id' && id !== 'qr';
+      }
+      const col = columnConfig.find(c => c.id === id);
+      return col ? col.visible : true;
+    };
+
+    // Count visible static columns for totals row colspan
+    const staticColIds = ['number', 'order_id', 'qr', 'customer', 'phone', 'address', 'delivery_worker', 'payment_info'];
+    const visibleStaticCols = staticColIds.filter(id => isColVisible(id)).length;
 
     useEffect(() => {
       // Create container directly in body for printing
@@ -209,15 +230,15 @@ const OrdersPrintView = forwardRef<HTMLDivElement, OrdersPrintViewProps>(
         <table className="word-table" style={{ position: 'relative', zIndex: 1 }}>
           <thead>
             <tr>
-              <th style={{ width: '30px' }}>{tp('print.header.number')}</th>
-              <th style={{ width: '55px' }}>{tp('print.header.order_id')}</th>
-              <th style={{ width: '45px' }}>{tp('print.header.qr')}</th>
-              <th>{tp('print.header.customer')}</th>
-              <th style={{ width: '90px' }}>{tp('print.header.phone')}</th>
-              <th>{tp('print.header.address')}</th>
-              <th style={{ width: '80px' }}>{tp('print.header.delivery_worker')}</th>
-              <th style={{ width: '45px' }}>{tp('print.header.payment_info')}</th>
-              {productsWithOrders.map((product) => {
+              {isColVisible('number') && <th style={{ width: '30px' }}>{tp('print.header.number')}</th>}
+              {isColVisible('order_id') && <th style={{ width: '55px' }}>{tp('print.header.order_id')}</th>}
+              {isColVisible('qr') && <th style={{ width: '45px' }}>{tp('print.header.qr')}</th>}
+              {isColVisible('customer') && <th>{tp('print.header.customer')}</th>}
+              {isColVisible('phone') && <th style={{ width: '90px' }}>{tp('print.header.phone')}</th>}
+              {isColVisible('address') && <th>{tp('print.header.address')}</th>}
+              {isColVisible('delivery_worker') && <th style={{ width: '80px' }}>{tp('print.header.delivery_worker')}</th>}
+              {isColVisible('payment_info') && <th style={{ width: '45px' }}>{tp('print.header.payment_info')}</th>}
+              {isColVisible('products') && productsWithOrders.map((product) => {
                 const boxLabel = getProductBoxLabel(product);
                 return (
                   <th key={product.id} style={{ width: '55px', fontSize: '8pt', lineHeight: '1.2' }}>
@@ -226,30 +247,34 @@ const OrdersPrintView = forwardRef<HTMLDivElement, OrdersPrintViewProps>(
                   </th>
                 );
               })}
-              <th style={{ width: '70px' }}>{tp('print.header.total_amount')}</th>
+              {isColVisible('total_amount') && <th style={{ width: '70px' }}>{tp('print.header.total_amount')}</th>}
             </tr>
           </thead>
           <tbody>
             {orders.map((order, index) => (
               <tr key={order.id}>
-                <td className="center">{index + 1}</td>
-                <td className="center small-text" style={{ fontSize: '7pt', fontFamily: 'monospace' }}>
-                  {getShortOrderId(order.id)}
-                </td>
-                <td className="center" style={{ padding: '2px' }}>
-                  <QRCodeSVG 
-                    value={order.id} 
-                    size={28}
-                    level="L"
-                    style={{ display: 'block', margin: '0 auto' }}
-                  />
-                </td>
-                <td>{order.customer?.name || ''}</td>
-                <td className="ltr-text">{order.customer?.phone || ''}</td>
-                <td className="small-text">{order.customer?.address || ''}</td>
-                <td className="small-text">{order.assigned_worker?.full_name || '-'}</td>
-                <td className="center small-text" style={{ fontSize: '8pt' }}>{getOrderSymbols(order)}</td>
-                {productsWithOrders.map((product) => {
+                {isColVisible('number') && <td className="center">{index + 1}</td>}
+                {isColVisible('order_id') && (
+                  <td className="center small-text" style={{ fontSize: '7pt', fontFamily: 'monospace' }}>
+                    {getShortOrderId(order.id)}
+                  </td>
+                )}
+                {isColVisible('qr') && (
+                  <td className="center" style={{ padding: '2px' }}>
+                    <QRCodeSVG 
+                      value={order.id} 
+                      size={28}
+                      level="L"
+                      style={{ display: 'block', margin: '0 auto' }}
+                    />
+                  </td>
+                )}
+                {isColVisible('customer') && <td>{order.customer?.name || ''}</td>}
+                {isColVisible('phone') && <td className="ltr-text">{order.customer?.phone || ''}</td>}
+                {isColVisible('address') && <td className="small-text">{order.customer?.address || ''}</td>}
+                {isColVisible('delivery_worker') && <td className="small-text">{order.assigned_worker?.full_name || '-'}</td>}
+                {isColVisible('payment_info') && <td className="center small-text" style={{ fontSize: '8pt' }}>{getOrderSymbols(order)}</td>}
+                {isColVisible('products') && productsWithOrders.map((product) => {
                   const qty = getQuantity(order.id, product.id);
                   const unitPrice = getItemUnitPrice(order, product.id);
                   return (
@@ -267,23 +292,27 @@ const OrdersPrintView = forwardRef<HTMLDivElement, OrdersPrintViewProps>(
                     </td>
                   );
                 })}
-                <td className="center bold">
-                  {getOrderTotalAmount(order) > 0 ? getOrderTotalAmount(order).toLocaleString() : ''}
-                </td>
+                {isColVisible('total_amount') && (
+                  <td className="center bold">
+                    {getOrderTotalAmount(order) > 0 ? getOrderTotalAmount(order).toLocaleString() : ''}
+                  </td>
+                )}
               </tr>
             ))}
             
             {/* Totals row */}
             <tr className="totals-row">
-              <td colSpan={8} className="totals-label">{tp('print.header.total')}</td>
-              {productsWithOrders.map((product) => (
+              <td colSpan={visibleStaticCols} className="totals-label">{tp('print.header.total')}</td>
+              {isColVisible('products') && productsWithOrders.map((product) => (
                 <td key={product.id} className="center bold">
                   {productTotals[product.id] > 0 ? productTotals[product.id] : ''}
                 </td>
               ))}
-              <td className="center bold">
-                {grandTotal > 0 ? grandTotal.toLocaleString() : ''}
-              </td>
+              {isColVisible('total_amount') && (
+                <td className="center bold">
+                  {grandTotal > 0 ? grandTotal.toLocaleString() : ''}
+                </td>
+              )}
             </tr>
           </tbody>
         </table>
