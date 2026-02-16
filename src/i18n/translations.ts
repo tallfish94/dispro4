@@ -621,6 +621,7 @@ export const translations: Translations = {
   'print.header.phone': { ar: 'الهاتف', fr: 'Téléphone', en: 'Phone' },
   'print.header.address': { ar: 'العنوان', fr: 'Adresse', en: 'Address' },
   'print.header.delivery_worker': { ar: 'عامل التوصيل', fr: 'Livreur', en: 'Delivery Worker' },
+  'print.header.payment_info': { ar: 'الدفع', fr: 'Paiem.', en: 'Pay.' },
   'print.header.total': { ar: 'المجموع', fr: 'Total', en: 'Total' },
   'print.header.total_amount': { ar: 'المبلغ', fr: 'Montant', en: 'Amount' },
   'print.header.print_date': { ar: 'تاريخ الطباعة', fr: 'Date d\'impression', en: 'Print Date' },
