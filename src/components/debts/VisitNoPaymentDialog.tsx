@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
-import { Loader2, Eye, AlertTriangle } from 'lucide-react';
+import { Loader2, Eye, AlertTriangle, MapPin, Phone } from 'lucide-react';
 import QuickDayPicker, { DAY_NAMES } from './QuickDayPicker';
 import ScheduleOverrideAlert from './ScheduleOverrideAlert';
 import { useLanguage } from '@/contexts/LanguageContext';
@@ -30,6 +30,7 @@ const VisitNoPaymentDialog: React.FC<VisitNoPaymentDialogProps> = ({
   const updatePayment = useUpdateDebtPayment();
   const [nextDueDate, setNextDueDate] = useState('');
   const [nextDueTime, setNextDueTime] = useState('');
+  const [visitType, setVisitType] = useState<'in_person' | 'phone'>('in_person');
   const [notes, setNotes] = useState('');
   const [showScheduleWarning, setShowScheduleWarning] = useState(false);
   const [scheduleOverrideConfirmed, setScheduleOverrideConfirmed] = useState(false);
@@ -42,6 +43,7 @@ const VisitNoPaymentDialog: React.FC<VisitNoPaymentDialogProps> = ({
       setScheduleOverrideConfirmed(false);
       setNextDueDate('');
       setNextDueTime('');
+      setVisitType('in_person');
       setNotes('');
     }
   }, [open]);
@@ -83,12 +85,13 @@ const VisitNoPaymentDialog: React.FC<VisitNoPaymentDialogProps> = ({
       : nextDueDate;
 
     try {
+      const visitLabel = visitType === 'phone' ? '📞 اتصال هاتفي' : '🏪 زيارة ميدانية';
       await updatePayment.mutateAsync({
         debtId,
         amount: 0,
         workerId,
         paymentMethod: 'visit',
-        notes: notes || 'زيارة بدون تحصيل',
+        notes: `[${visitLabel}] ${notes || 'بدون تحصيل'}`,
         nextDueDate: dueDateValue,
       });
       toast.success(t('debts.visit_recorded'));
@@ -119,6 +122,37 @@ const VisitNoPaymentDialog: React.FC<VisitNoPaymentDialogProps> = ({
               <span className="leading-tight">{t('debts.schedule_override_title')}: <strong>{scheduleLabel}</strong></span>
             </div>
           )}
+
+          {/* Visit type selector */}
+          <div className="space-y-1">
+            <Label className="text-xs">{t('debts.visit_type')}</Label>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => setVisitType('in_person')}
+                className={`flex items-center justify-center gap-1.5 h-9 rounded-md border text-xs font-medium transition-colors ${
+                  visitType === 'in_person'
+                    ? 'bg-primary text-primary-foreground border-primary'
+                    : 'bg-background hover:bg-muted border-input'
+                }`}
+              >
+                <MapPin className="w-3.5 h-3.5" />
+                {t('debts.visit_in_person')}
+              </button>
+              <button
+                type="button"
+                onClick={() => setVisitType('phone')}
+                className={`flex items-center justify-center gap-1.5 h-9 rounded-md border text-xs font-medium transition-colors ${
+                  visitType === 'phone'
+                    ? 'bg-primary text-primary-foreground border-primary'
+                    : 'bg-background hover:bg-muted border-input'
+                }`}
+              >
+                <Phone className="w-3.5 h-3.5" />
+                {t('debts.visit_phone')}
+              </button>
+            </div>
+          </div>
 
           {/* Quick day picker */}
           <div className="space-y-1">
