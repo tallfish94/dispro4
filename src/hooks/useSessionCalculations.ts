@@ -57,6 +57,7 @@ export interface SessionCalculations {
 export const useSessionCalculations = (params: SessionCalcParams | null) => {
   return useQuery({
     queryKey: ['session-calculations', params],
+    refetchInterval: 30000,
     queryFn: async (): Promise<SessionCalculations> => {
       if (!params) return getEmptyCalculations();
 

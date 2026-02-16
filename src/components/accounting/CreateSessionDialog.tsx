@@ -106,6 +106,15 @@ const CreateSessionDialog: React.FC<CreateSessionDialogProps> = ({ open, onOpenC
     }
   }, [open, editSession, selectedWorkerId]);
 
+  // Auto-update periodEnd to current time every 30 seconds (only in create mode)
+  useEffect(() => {
+    if (!open || isEditMode) return;
+    const interval = setInterval(() => {
+      setPeriodEnd(nowLocal());
+    }, 30000);
+    return () => clearInterval(interval);
+  }, [open, isEditMode]);
+
   const calcParams = selectedWorkerId && periodStart && periodEnd
     ? { workerId: selectedWorkerId, branchId: activeBranch?.id, periodStart, periodEnd }
     : null;
