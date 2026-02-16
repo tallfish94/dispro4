@@ -105,7 +105,7 @@ const DebtCollectionsPopover: React.FC = () => {
 
   return (
     <>
-      <Popover>
+      <Popover onOpenChange={(open) => { if (open) setSelectedDayNum(null); }}>
         <PopoverTrigger asChild>
           <button
             className="relative flex items-center justify-center w-8 h-8 rounded-lg bg-orange-500/10 hover:bg-orange-500/20 transition-colors"
