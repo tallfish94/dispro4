@@ -2,7 +2,7 @@ import React from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useLanguage } from '@/contexts/LanguageContext';
-import { Loader2, Package, Truck, ShoppingBag, User } from 'lucide-react';
+import { Loader2, Package, Truck, ShoppingBag } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 
 interface ProductStockSummaryProps {
@@ -21,11 +21,6 @@ interface SoldProductRow {
   selling_unit: string;
 }
 
-interface CustomerSaleRow {
-  customer_name: string;
-  total_amount: number;
-  order_count: number;
-}
 
 interface WorkerStockRow {
   product_name: string;
@@ -133,36 +128,6 @@ const ProductStockSummary: React.FC<ProductStockSummaryProps> = ({
 
   const soldProducts = salesData?.soldProducts || [];
 
-  // Fetch customer sales summary
-  const { data: customerSales, isLoading: customersLoading } = useQuery({
-    queryKey: ['customer-sales-summary', workerId, periodStart, periodEnd],
-    queryFn: async (): Promise<CustomerSaleRow[]> => {
-      const { data: orders } = await supabase
-        .from('orders')
-        .select('customer_id, total_amount, customer:customers(name)')
-        .eq('assigned_worker_id', workerId)
-        .eq('status', 'delivered')
-        .gte('updated_at', toTz(periodStart, false))
-        .lte('updated_at', toTz(periodEnd, true));
-
-      if (!orders || orders.length === 0) return [];
-
-      const customerMap: Record<string, CustomerSaleRow> = {};
-      for (const o of orders) {
-        const custName = (o as any).customer?.name || '';
-        const custId = o.customer_id;
-        if (!customerMap[custId]) {
-          customerMap[custId] = { customer_name: custName, total_amount: 0, order_count: 0 };
-        }
-        customerMap[custId].total_amount += Number(o.total_amount || 0);
-        customerMap[custId].order_count += 1;
-      }
-
-      return Object.values(customerMap).sort((a, b) => b.total_amount - a.total_amount);
-    },
-    enabled: !!workerId && !!periodStart && !!periodEnd,
-  });
-
   // Current worker stock (truck inventory)
   const { data: truckStock, isLoading: truckLoading } = useQuery({
     queryKey: ['worker-truck-stock', workerId],
@@ -198,9 +163,8 @@ const ProductStockSummary: React.FC<ProductStockSummaryProps> = ({
   const trackedSoldValue = salesData?.trackedTotal || 0;
   const totalSoldQty = soldProducts.reduce((s, r) => s + r.quantity, 0);
   const untrackedCount = salesData?.untrackedCount || 0;
-  const totalCustomerSales = customerSales?.reduce((s, r) => s + r.total_amount, 0) || 0;
 
-  if (soldLoading && truckLoading && customersLoading) {
+  if (soldLoading && truckLoading) {
     return (
       <div className="flex justify-center py-4">
         <Loader2 className="w-5 h-5 animate-spin text-primary" />
@@ -300,37 +264,6 @@ const ProductStockSummary: React.FC<ProductStockSummaryProps> = ({
         </p>
       )}
 
-      {/* Customer Sales Summary */}
-      {customerSales && customerSales.length > 0 && (
-        <div className="space-y-2">
-          <div className="flex items-center gap-2 mb-2">
-            <User className="w-4 h-4 text-primary" />
-            <span className="font-semibold text-sm">{t('accounting.customer_sales')}</span>
-          </div>
-
-          {customerSales.map((customer) => (
-            <div key={customer.customer_name} className="flex items-center justify-between p-2 rounded-lg border text-sm">
-              <div className="flex items-center gap-2">
-                <div className="w-7 h-7 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
-                  <User className="w-3.5 h-3.5 text-primary" />
-                </div>
-                <div>
-                  <p className="font-medium text-wrap">{customer.customer_name}</p>
-                  <p className="text-xs text-muted-foreground">{customer.order_count} {t('accounting.orders_count')}</p>
-                </div>
-              </div>
-              <span className="font-bold shrink-0">{customer.total_amount.toLocaleString()} DA</span>
-            </div>
-          ))}
-
-          <div className="border-2 border-primary/20 rounded-lg p-2 bg-primary/5">
-            <div className="flex items-center justify-between text-sm">
-              <span className="font-medium">{t('common.total')}</span>
-              <span className="font-bold text-primary">{totalCustomerSales.toLocaleString()} DA</span>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 };
