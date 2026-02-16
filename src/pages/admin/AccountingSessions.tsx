@@ -2,8 +2,9 @@ import React, { useState, useEffect } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Loader2, Calculator, User, Calendar, ClipboardList, TrendingUp, TrendingDown, Banknote, ArrowDownCircle, CreditCard, AlertTriangle } from 'lucide-react';
+import { Loader2, Calculator, User, Calendar, ClipboardList, TrendingUp, TrendingDown, Banknote, ArrowDownCircle, CreditCard, AlertTriangle, ChevronDown } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { useAccountingSessions, AccountingSession, AccountingSessionItem } from '@/hooks/useAccountingSessions';
@@ -149,31 +150,42 @@ const AccountingSessions: React.FC = () => {
                       {t(`accounting.status_${session.status}`)}
                     </Badge>
                   </div>
-                  <div className="flex items-center gap-2 text-xs text-muted-foreground mb-2">
+                  <div className="flex items-center gap-2 text-xs text-muted-foreground">
                     <Calendar className="w-3 h-3" />
                     <span>{format(new Date(session.session_date), 'dd/MM/yyyy')}</span>
                     <span>•</span>
                     <span>{t('accounting.period')}: {session.period_start} → {session.period_end}</span>
                   </div>
 
-                  {/* Financial Summary */}
+                  {/* Collapsible Financial Summary */}
                   {session.items && session.items.length > 0 && (
-                    <div className="grid grid-cols-3 gap-1.5 pt-2 border-t">
-                      <MiniStat icon={<TrendingUp className="w-3 h-3" />} label={t('accounting.total_sales')} value={totalSales} />
-                      <MiniStat icon={<Banknote className="w-3 h-3" />} label={t('accounting.physical_cash')} value={physicalCashActual} color="green" />
-                      <MiniStat icon={<TrendingDown className="w-3 h-3" />} label={t('accounting.new_debts')} value={newDebts} color="red" />
-                      <MiniStat icon={<ArrowDownCircle className="w-3 h-3" />} label={t('accounting.debt_collections')} value={debtCollections} color="orange" />
-                      <MiniStat icon={<CreditCard className="w-3 h-3" />} label={t('accounting.expenses')} value={expenses} />
-                      <div className={`rounded p-1.5 text-center ${cashDiff >= 0 ? 'bg-green-50 dark:bg-green-900/10' : 'bg-destructive/10'}`}>
-                        <p className="text-[9px] text-muted-foreground flex items-center justify-center gap-0.5">
-                          <AlertTriangle className="w-2.5 h-2.5" />
-                          {cashDiff >= 0 ? t('accounting.surplus') || 'فائض' : t('accounting.deficit') || 'عجز'}
-                        </p>
-                        <p className={`text-xs font-bold ${cashDiff >= 0 ? 'text-green-600' : 'text-destructive'}`}>
-                          {cashDiff >= 0 ? '+' : ''}{fmt(cashDiff)}
-                        </p>
-                      </div>
-                    </div>
+                    <Collapsible>
+                      <CollapsibleTrigger
+                        className="w-full flex items-center justify-center gap-1 pt-2 mt-2 border-t text-xs text-muted-foreground hover:text-foreground transition-colors"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <ChevronDown className="w-3.5 h-3.5 transition-transform [[data-state=open]>&]:rotate-180" />
+                        <span>{t('accounting.financial_summary') || 'ملخص مالي'}</span>
+                      </CollapsibleTrigger>
+                      <CollapsibleContent>
+                        <div className="grid grid-cols-3 gap-1.5 pt-2">
+                          <MiniStat icon={<TrendingUp className="w-3 h-3" />} label={t('accounting.total_sales')} value={totalSales} />
+                          <MiniStat icon={<Banknote className="w-3 h-3" />} label={t('accounting.physical_cash')} value={physicalCashActual} color="green" />
+                          <MiniStat icon={<TrendingDown className="w-3 h-3" />} label={t('accounting.new_debts')} value={newDebts} color="red" />
+                          <MiniStat icon={<ArrowDownCircle className="w-3 h-3" />} label={t('accounting.debt_collections')} value={debtCollections} color="orange" />
+                          <MiniStat icon={<CreditCard className="w-3 h-3" />} label={t('accounting.expenses')} value={expenses} />
+                          <div className={`rounded p-1.5 text-center ${cashDiff >= 0 ? 'bg-green-50 dark:bg-green-900/10' : 'bg-destructive/10'}`}>
+                            <p className="text-[9px] text-muted-foreground flex items-center justify-center gap-0.5">
+                              <AlertTriangle className="w-2.5 h-2.5" />
+                              {cashDiff >= 0 ? t('accounting.surplus') || 'فائض' : t('accounting.deficit') || 'عجز'}
+                            </p>
+                            <p className={`text-xs font-bold ${cashDiff >= 0 ? 'text-green-600' : 'text-destructive'}`}>
+                              {cashDiff >= 0 ? '+' : ''}{fmt(cashDiff)}
+                            </p>
+                          </div>
+                        </div>
+                      </CollapsibleContent>
+                    </Collapsible>
                   )}
 
                   {session.notes && (
