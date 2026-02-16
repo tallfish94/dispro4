@@ -120,12 +120,28 @@ const OrdersPrintView = forwardRef<HTMLDivElement, OrdersPrintViewProps>(
       return '';
     };
 
-    // Get unit price for a specific order item
-    const getItemUnitPrice = (orderId: string, productId: string): number => {
-      const items = orderItems.get(orderId);
-      if (!items) return 0;
-      const item = items.find(i => i.product_id === productId);
-      return item?.unit_price || 0;
+    // Get unit price for a specific order and product based on payment type
+    const getItemUnitPrice = (order: OrderWithDetails, productId: string): number => {
+      // First try from order_items
+      const items = orderItems.get(order.id);
+      if (items) {
+        const item = items.find(i => i.product_id === productId);
+        if (item?.unit_price && item.unit_price > 0) return item.unit_price;
+      }
+      // Fallback: calculate from product pricing based on order payment type
+      const product = products.find(p => p.id === productId);
+      if (!product) return 0;
+      
+      if (order.payment_type === 'with_invoice') {
+        return product.price_invoice || 0;
+      } else {
+        // without_invoice - use customer's default_price_subtype
+        const subtype = order.customer?.default_price_subtype;
+        if (subtype === 'super_gros') return product.price_super_gros || 0;
+        if (subtype === 'gros') return product.price_gros || 0;
+        if (subtype === 'retail') return product.price_retail || 0;
+        return product.price_no_invoice || product.price_gros || 0;
+      }
     };
 
     // Get payment/pricing symbols for an order (dynamic with print language)
@@ -235,7 +251,7 @@ const OrdersPrintView = forwardRef<HTMLDivElement, OrdersPrintViewProps>(
                 <td className="center small-text" style={{ fontSize: '8pt' }}>{getOrderSymbols(order)}</td>
                 {productsWithOrders.map((product) => {
                   const qty = getQuantity(order.id, product.id);
-                  const unitPrice = getItemUnitPrice(order.id, product.id);
+                  const unitPrice = getItemUnitPrice(order, product.id);
                   return (
                     <td key={product.id} className="center" style={{ padding: '2px 1px' }}>
                       {qty > 0 && (
