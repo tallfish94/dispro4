@@ -10,6 +10,9 @@ export interface CustomerDebt {
   status: 'active' | 'partially_paid' | 'paid';
   notes: string | null;
   due_date: string | null;
+  collection_type: 'none' | 'daily' | 'weekly';
+  collection_amount: number | null;
+  collection_days: string[] | null;
   created_at: string;
   updated_at: string;
 }

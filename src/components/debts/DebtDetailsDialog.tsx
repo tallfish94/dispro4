@@ -10,6 +10,7 @@ import { CustomerDebtWithDetails } from '@/types/accounting';
 import { format } from 'date-fns';
 import CollectDebtDialog from './CollectDebtDialog';
 import VisitNoPaymentDialog from './VisitNoPaymentDialog';
+import DebtScheduleSection from './DebtScheduleSection';
 
 interface DebtDetailsDialogProps {
   open: boolean;
@@ -144,26 +145,29 @@ const DebtDetailsDialog: React.FC<DebtDetailsDialogProps> = ({
                   )}
 
                   {debt.status !== 'paid' && (
-                    <div className="flex gap-2">
-                      <Button
-                        size="sm"
-                        className="flex-1"
-                        onClick={() => handleCollect(debt)}
-                      >
-                        <Banknote className="w-4 h-4 ml-1" />
-                        {t('debts.collect')}
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        className="flex-1"
-                        onClick={() => handleVisitNoPayment(debt)}
-                        disabled={false}
-                      >
-                        <Eye className="w-4 h-4 ml-1" />
-                        {t('debts.visit_no_payment')}
-                      </Button>
-                    </div>
+                    <>
+                      <div className="flex gap-2">
+                        <Button
+                          size="sm"
+                          className="flex-1"
+                          onClick={() => handleCollect(debt)}
+                        >
+                          <Banknote className="w-4 h-4 ml-1" />
+                          {t('debts.collect')}
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="flex-1"
+                          onClick={() => handleVisitNoPayment(debt)}
+                          disabled={false}
+                        >
+                          <Eye className="w-4 h-4 ml-1" />
+                          {t('debts.visit_no_payment')}
+                        </Button>
+                      </div>
+                      <DebtScheduleSection debt={debt} />
+                    </>
                   )}
                 </div>
               ))}
@@ -179,6 +183,7 @@ const DebtDetailsDialog: React.FC<DebtDetailsDialogProps> = ({
           debtId={collectDebt.id}
           remainingAmount={Number(collectDebt.remaining_amount)}
           customerName={customerName}
+          defaultAmount={collectDebt.collection_amount || undefined}
         />
       )}
 

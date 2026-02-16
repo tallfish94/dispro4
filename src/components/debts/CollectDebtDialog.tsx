@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -18,19 +18,26 @@ interface CollectDebtDialogProps {
   debtId: string;
   remainingAmount: number;
   customerName: string;
+  defaultAmount?: number;
 }
 
 const CollectDebtDialog: React.FC<CollectDebtDialogProps> = ({
-  open, onOpenChange, debtId, remainingAmount, customerName,
+  open, onOpenChange, debtId, remainingAmount, customerName, defaultAmount,
 }) => {
   const { t, dir } = useLanguage();
   const { workerId } = useAuth();
   const updatePayment = useUpdateDebtPayment();
-  const [amount, setAmount] = useState('');
+  const [amount, setAmount] = useState(defaultAmount ? String(defaultAmount) : '');
   const [paymentMethod, setPaymentMethod] = useState('cash');
   const [notes, setNotes] = useState('');
   const [nextDueDate, setNextDueDate] = useState('');
   const [nextDueTime, setNextDueTime] = useState('');
+
+  useEffect(() => {
+    if (open) {
+      setAmount(defaultAmount ? String(defaultAmount) : '');
+    }
+  }, [open, defaultAmount]);
 
   const numAmount = Number(amount) || 0;
   const isPartial = numAmount > 0 && numAmount < remainingAmount;

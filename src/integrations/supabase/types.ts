@@ -363,6 +363,9 @@ export type Database = {
       customer_debts: {
         Row: {
           branch_id: string | null
+          collection_amount: number | null
+          collection_days: string[] | null
+          collection_type: string | null
           created_at: string
           customer_id: string
           due_date: string | null
@@ -378,6 +381,9 @@ export type Database = {
         }
         Insert: {
           branch_id?: string | null
+          collection_amount?: number | null
+          collection_days?: string[] | null
+          collection_type?: string | null
           created_at?: string
           customer_id: string
           due_date?: string | null
@@ -393,6 +399,9 @@ export type Database = {
         }
         Update: {
           branch_id?: string | null
+          collection_amount?: number | null
+          collection_days?: string[] | null
+          collection_type?: string | null
           created_at?: string
           customer_id?: string
           due_date?: string | null
