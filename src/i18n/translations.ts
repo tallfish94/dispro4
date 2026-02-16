@@ -641,6 +641,10 @@ export const translations: Translations = {
   'print.header.print_date': { ar: 'تاريخ الطباعة', fr: 'Date d\'impression', en: 'Print Date' },
   'print.header.orders_count': { ar: 'عدد الطلبات', fr: 'Nombre de commandes', en: 'Number of Orders' },
   'print.header.period': { ar: 'الفترة', fr: 'Période', en: 'Period' },
+  'print.filter_by_status': { ar: 'تصفية حسب الحالة', fr: 'Filtrer par statut', en: 'Filter by status' },
+  'print.all_statuses': { ar: 'جميع الحالات', fr: 'Tous les statuts', en: 'All statuses' },
+  'print.status_pending_assigned': { ar: 'قيد الانتظار والمعينة', fr: 'En attente et assignées', en: 'Pending & Assigned' },
+  'print.status_delivered': { ar: 'تم التوصيل', fr: 'Livrées', en: 'Delivered' },
   
   // Promo print headers
   'print.promo.title': { ar: 'سجل البرومو', fr: 'Registre des promotions', en: 'Promo Register' },

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -23,7 +23,7 @@ import ModifyOrderDialog from '@/components/orders/ModifyOrderDialog';
 import DeliverySaleDialog from '@/components/orders/DeliverySaleDialog';
 
 const MyDeliveries: React.FC = () => {
-  const { t, language } = useLanguage();
+  const { t, language, loadPrintSettingsFromDB } = useLanguage();
   
   const [showDetailsDialog, setShowDetailsDialog] = useState(false);
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
@@ -37,7 +37,10 @@ const MyDeliveries: React.FC = () => {
   const updateStatus = useUpdateOrderStatus();
   const cancelOrder = useCancelOrder();
   const logActivity = useLogActivity();
-  
+
+  useEffect(() => {
+    loadPrintSettingsFromDB(null);
+  }, []);
   
   const getDateLocale = (lang: Language) => {
     switch (lang) {

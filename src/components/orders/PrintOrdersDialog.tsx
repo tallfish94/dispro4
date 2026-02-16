@@ -7,7 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Checkbox } from '@/components/ui/checkbox';
 import { Switch } from '@/components/ui/switch';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { Printer, Users, UserCheck, Calendar, Download, Layers, Package, Settings2 } from 'lucide-react';
+import { Printer, Users, UserCheck, Calendar, Download, Layers, Package, Settings2, Filter } from 'lucide-react';
 import { Worker, OrderWithDetails, Product } from '@/types/database';
 import { format } from 'date-fns';
 import { ar, fr, enUS } from 'date-fns/locale';
@@ -35,6 +35,7 @@ const PrintOrdersDialog: React.FC<PrintOrdersDialogProps> = ({
 }) => {
   const { t, language, dir } = useLanguage();
   const [selectedWorkerFilter, setSelectedWorkerFilter] = useState<string>('all');
+  const [statusFilter, setStatusFilter] = useState<string>('active');
   const [printPerWorker, setPrintPerWorker] = useState(false);
   const [deliveryDateFrom, setDeliveryDateFrom] = useState<string>('');
   const [deliveryDateTo, setDeliveryDateTo] = useState<string>('');
@@ -66,6 +67,13 @@ const PrintOrdersDialog: React.FC<PrintOrdersDialogProps> = ({
   const filteredOrders = useMemo(() => {
     let result = [...orders];
 
+    // Filter by status
+    if (statusFilter === 'active') {
+      result = result.filter(o => o.status === 'pending' || o.status === 'assigned' || o.status === 'in_progress');
+    } else if (statusFilter === 'delivered') {
+      result = result.filter(o => o.status === 'delivered');
+    }
+
     if (deliveryDateFrom) {
       result = result.filter(o => o.delivery_date && o.delivery_date >= deliveryDateFrom);
     }
@@ -82,7 +90,7 @@ const PrintOrdersDialog: React.FC<PrintOrdersDialogProps> = ({
     }
 
     return result;
-  }, [orders, deliveryDateFrom, deliveryDateTo, selectedWorkerFilter, printPerWorker]);
+  }, [orders, deliveryDateFrom, deliveryDateTo, selectedWorkerFilter, printPerWorker, statusFilter]);
 
   const workersWithOrders = useMemo(() => {
     return workers.filter(worker => 
@@ -151,6 +159,24 @@ const PrintOrdersDialog: React.FC<PrintOrdersDialogProps> = ({
 
         <ScrollArea className="max-h-[75vh]">
           <div className="space-y-3 py-2 px-1">
+            {/* Filter by Status */}
+            <div className="space-y-2">
+              <Label className="flex items-center gap-2 text-sm">
+                <Filter className="w-3.5 h-3.5" />
+                {t('print.filter_by_status')}
+              </Label>
+              <Select value={statusFilter} onValueChange={setStatusFilter}>
+                <SelectTrigger className="h-9">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">{t('print.all_statuses')}</SelectItem>
+                  <SelectItem value="active">{t('print.status_pending_assigned')}</SelectItem>
+                  <SelectItem value="delivered">{t('print.status_delivered')}</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
             {/* Filter by Delivery Date */}
             <div className="space-y-2">
               <Label className="flex items-center gap-2 text-sm">
