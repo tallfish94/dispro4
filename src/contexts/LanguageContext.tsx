@@ -28,7 +28,7 @@ const PRINT_LANGUAGE_KEY = 'laser_food_print_language';
 
 export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [language, setLanguageState] = useState<Language>('ar');
-  const [printLanguage, setPrintLanguageState] = useState<Language>('ar');
+  const [printLanguage, setPrintLanguageState] = useState<Language>('fr');
 
   useEffect(() => {
     const stored = localStorage.getItem(LANGUAGE_KEY) as Language | null;
