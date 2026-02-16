@@ -78,12 +78,27 @@ const OrdersPrintView = forwardRef<HTMLDivElement, OrdersPrintViewProps>(
       return acc;
     }, {} as Record<string, number>);
 
-    // Calculate total amount per order
+    // Calculate total amount per order from items
     const getOrderTotalAmount = (order: OrderWithDetails): number => {
-      if (order.total_amount) return order.total_amount;
+      // First try order.total_amount
+      if (order.total_amount && order.total_amount > 0) return order.total_amount;
+      
+      // Then calculate from items
       const items = orderItems.get(order.id);
       if (!items) return 0;
-      return items.reduce((sum, item) => sum + (item.total_price || 0), 0);
+      
+      return items.reduce((sum, item) => {
+        // Try total_price first
+        if (item.total_price && item.total_price > 0) return sum + item.total_price;
+        // Then try unit_price * quantity
+        if (item.unit_price && item.unit_price > 0) return sum + (item.unit_price * item.quantity);
+        // Fallback: use product prices
+        if (item.product) {
+          const price = item.product.price_invoice || item.product.price_no_invoice || item.product.price_gros || 0;
+          return sum + (price * item.quantity);
+        }
+        return sum;
+      }, 0);
     };
 
     // Grand total of all orders
