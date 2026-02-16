@@ -14,6 +14,43 @@ import { CustomerDebtWithDetails } from '@/types/accounting';
 import DebtDetailsDialog from '@/components/debts/DebtDetailsDialog';
 import PermissionGate from '@/components/auth/PermissionGate';
 
+const DAY_INDEX_MAP: Record<string, number> = {
+  sunday: 0, monday: 1, tuesday: 2, wednesday: 3,
+  thursday: 4, friday: 5, saturday: 6,
+};
+
+/** Compute next collection date: schedule takes priority over manual due_date */
+const getNextCollectionDate = (debt: CustomerDebtWithDetails): string | null => {
+  if (debt.status === 'paid') return null;
+
+  const collectionType = debt.collection_type;
+  const collectionDays = debt.collection_days;
+
+  if (collectionType === 'daily') {
+    return new Date().toISOString().slice(0, 10);
+  }
+
+  if (collectionType === 'weekly' && collectionDays && collectionDays.length > 0) {
+    const now = new Date();
+    const todayIndex = now.getDay();
+    let minOffset = 8;
+    for (const dayKey of collectionDays) {
+      const targetIndex = DAY_INDEX_MAP[dayKey];
+      if (targetIndex === undefined) continue;
+      let offset = (targetIndex - todayIndex + 7) % 7;
+      if (offset === 0) offset = 0;
+      if (offset < minOffset) minOffset = offset;
+    }
+    if (minOffset <= 7) {
+      const next = new Date(now);
+      next.setDate(next.getDate() + minOffset);
+      return next.toISOString().slice(0, 10);
+    }
+  }
+
+  return debt.due_date || null;
+};
+
 const CustomerDebts: React.FC = () => {
   const { t, language } = useLanguage();
   const { role, workerId } = useAuth();
@@ -49,11 +86,12 @@ const CustomerDebts: React.FC = () => {
       }
       groups[cId].debts.push(debt);
       groups[cId].totalRemaining += Number(debt.remaining_amount);
-      // Track nearest upcoming due_date (or most recent if all past)
-      if (debt.due_date && debt.status !== 'paid') {
+      // Use schedule-aware next collection date (schedule > manual due_date)
+      const nextDate = getNextCollectionDate(debt);
+      if (nextDate) {
         const current = groups[cId].nextDueDate;
-        if (!current || debt.due_date < current) {
-          groups[cId].nextDueDate = debt.due_date;
+        if (!current || nextDate < current) {
+          groups[cId].nextDueDate = nextDate;
         }
       }
     });
