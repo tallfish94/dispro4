@@ -32,7 +32,7 @@ const getDateLocale = (lang: string) => {
 
 const OrdersContent: React.FC = () => {
   const { workerId, activeBranch } = useAuth();
-  const { t, language } = useLanguage();
+  const { t, tp, language } = useLanguage();
   
   const STATUS_CONFIG = {
     pending: { label: t('orders.pending'), color: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400', icon: Clock },
@@ -257,7 +257,7 @@ const OrdersContent: React.FC = () => {
         let workerName: string | null = null;
 
         if (filterWorkerId === 'unassigned') {
-          workerName = t('print.orders_without_worker');
+          workerName = tp('print.orders_without_worker');
         } else if (filterWorkerId) {
           workerName = workers.find(w => w.id === filterWorkerId)?.full_name || null;
         }
@@ -359,7 +359,7 @@ const OrdersContent: React.FC = () => {
         orders={filteredOrdersForPrint.length > 0 ? filteredOrdersForPrint : orders || []}
         orderItems={allOrderItems}
         products={products}
-        title={printWorkerName ? `${t('print.orders_for')} - ${printWorkerName}` : t('print.order_list')}
+        title={printWorkerName ? `${tp('print.orders_for')} - ${printWorkerName}` : tp('print.order_list')}
         isVisible={isPrintReady}
         columnConfig={printColumnConfig}
       />
