@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -65,9 +65,9 @@ const DirectSaleDialog: React.FC<DirectSaleDialogProps> = ({ open, onOpenChange,
   const [invoicePaymentMethod, setInvoicePaymentMethod] = useState<InvoicePaymentMethod | null>(null);
   const [isSaving, setIsSaving] = useState(false);
 
-  // Refs to capture payment values at save time (prevents stale closure issues)
-  const savedPaymentTypeRef = useRef<PaymentType>(paymentType);
-  const savedInvoiceMethodRef = useRef<InvoicePaymentMethod | null>(invoicePaymentMethod);
+  // Frozen payment values captured when payment dialog opens
+  const [frozenPaymentType, setFrozenPaymentType] = useState<PaymentType>('with_invoice');
+  const [frozenInvoiceMethod, setFrozenInvoiceMethod] = useState<InvoicePaymentMethod | null>(null);
 
   // Pricing groups
   const [pricingGroupMappings, setPricingGroupMappings] = useState<{ group_id: string; product_id: string }[]>([]);
@@ -275,10 +275,12 @@ const DirectSaleDialog: React.FC<DirectSaleDialogProps> = ({ open, onOpenChange,
       }
     }
 
-    // Capture payment values at save time to prevent stale closure issues
-    savedPaymentTypeRef.current = paymentType;
-    savedInvoiceMethodRef.current = invoicePaymentMethod;
-    console.log('[DirectSale] Captured payment values:', { paymentType, invoicePaymentMethod });
+    // Freeze payment values into state for the payment dialog
+    const capturedPaymentType = paymentType;
+    const capturedInvoiceMethod = invoicePaymentMethod;
+    setFrozenPaymentType(capturedPaymentType);
+    setFrozenInvoiceMethod(capturedInvoiceMethod);
+    console.log('[DirectSale] Frozen payment values:', { capturedPaymentType, capturedInvoiceMethod });
 
     setShowPaymentDialog(true);
   };
@@ -289,14 +291,18 @@ const DirectSaleDialog: React.FC<DirectSaleDialogProps> = ({ open, onOpenChange,
     paymentMethod: string;
     notes?: string;
     isFullPayment: boolean;
+    confirmedPaymentType?: string;
+    confirmedInvoiceMethod?: string | null;
   }) => {
     if (isSaving) return; // Prevent double submission
     setIsSaving(true);
     try {
-      // Use captured ref values to prevent stale closure issues
-      const finalPaymentType = savedPaymentTypeRef.current;
-      const finalInvoiceMethod = savedInvoiceMethodRef.current;
-      console.log('[DirectSale] Saving with:', { finalPaymentType, finalInvoiceMethod });
+      // Use the frozen values echoed back from the payment dialog
+      const finalPaymentType = (paymentData.confirmedPaymentType || frozenPaymentType) as PaymentType;
+      const finalInvoiceMethod = (paymentData.confirmedInvoiceMethod !== undefined 
+        ? paymentData.confirmedInvoiceMethod 
+        : frozenInvoiceMethod) as InvoicePaymentMethod | null;
+      console.log('[DirectSale] Saving with FINAL values:', { finalPaymentType, finalInvoiceMethod });
 
       // Determine payment status based on invoice payment method
       let paymentStatus: string;
@@ -742,6 +748,8 @@ const DirectSaleDialog: React.FC<DirectSaleDialogProps> = ({ open, onOpenChange,
         onOpenChange={setShowPaymentDialog}
         orderTotal={orderTotals.totalAmount}
         customerName={selectedCustomer?.name || ''}
+        frozenPaymentType={frozenPaymentType}
+        frozenInvoiceMethod={frozenInvoiceMethod}
         onConfirm={handlePaymentConfirm}
       />
     </>
