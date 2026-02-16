@@ -509,7 +509,7 @@ const DeliverySaleDialog: React.FC<DeliverySaleDialogProps> = ({ open, onOpenCha
                 <section className="bg-muted/50 rounded-lg p-3 space-y-1">
                   <div className="flex items-center justify-between text-sm">
                     <span className="text-muted-foreground">{t('common.quantity')}:</span>
-                    <span className="font-medium">{totals.totalItems} {t('common.piece')}</span>
+                    <span className="font-medium">{totals.totalItems} {totals.totalItems > 1 ? t('common.boxes') : t('common.box')}</span>
                   </div>
                   {totals.subtotal > 0 && (
                     <>
