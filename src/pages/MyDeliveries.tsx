@@ -8,7 +8,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/component
 import { 
   ShoppingCart, Loader2, Package, User, Calendar, 
   CheckCircle, Clock, Truck, XCircle, UserCheck, Phone, MapPin, ChevronDown, ChevronUp, Navigation, Search, Edit2,
-  Receipt, Banknote
+  Receipt, Banknote, Route
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAssignedOrders, useOrderItems, useUpdateOrderStatus, useCancelOrder } from '@/hooks/useOrders';
@@ -18,9 +18,11 @@ import { OrderStatus, OrderWithDetails } from '@/types/database';
 import { format } from 'date-fns';
 import { ar, fr, enUS } from 'date-fns/locale';
 import LazyCustomerLocationView from '@/components/map/LazyCustomerLocationView';
+import LazyNavigationMapView from '@/components/map/LazyNavigationMapView';
 import OrderSearchDialog from '@/components/orders/OrderSearchDialog';
 import ModifyOrderDialog from '@/components/orders/ModifyOrderDialog';
 import DeliverySaleDialog from '@/components/orders/DeliverySaleDialog';
+import { useLocationBroadcast } from '@/hooks/useWorkerLocation';
 
 const MyDeliveries: React.FC = () => {
   const { t, language, loadPrintSettingsFromDB } = useLanguage();
@@ -31,13 +33,24 @@ const MyDeliveries: React.FC = () => {
   const [showDeliverySaleDialog, setShowDeliverySaleDialog] = useState(false);
   const [pendingDeliveryOrder, setPendingDeliveryOrder] = useState<OrderWithDetails | null>(null);
   const [modifyOrder, setModifyOrder] = useState<OrderWithDetails | null>(null);
+  const [navigationTarget, setNavigationTarget] = useState<{
+    lat: number; lng: number; name: string; address?: string;
+  } | null>(null);
   
   const { data: orders, isLoading } = useAssignedOrders();
   const { data: selectedOrderItems } = useOrderItems(selectedOrderId);
   const updateStatus = useUpdateOrderStatus();
   const cancelOrder = useCancelOrder();
   const logActivity = useLogActivity();
+  const { isTracking, startTracking } = useLocationBroadcast();
 
+  // Auto-start location broadcasting when there are active orders
+  useEffect(() => {
+    const hasActiveOrders = orders?.some(o => o.status === 'in_progress' || o.status === 'assigned');
+    if (hasActiveOrders && !isTracking) {
+      startTracking();
+    }
+  }, [orders, isTracking, startTracking]);
   useEffect(() => {
     loadPrintSettingsFromDB(null);
   }, []);
@@ -260,6 +273,21 @@ const MyDeliveries: React.FC = () => {
                     
                     {order.status === 'assigned' && (
                       <>
+                        {order.customer?.latitude && order.customer?.longitude && (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="text-blue-600 border-blue-300 hover:bg-blue-50"
+                            onClick={() => setNavigationTarget({
+                              lat: order.customer!.latitude!,
+                              lng: order.customer!.longitude!,
+                              name: order.customer!.name,
+                              address: order.customer?.address || undefined,
+                            })}
+                          >
+                            <Route className="w-4 h-4" />
+                          </Button>
+                        )}
                         <Button
                           size="sm"
                           variant="outline"
@@ -287,6 +315,21 @@ const MyDeliveries: React.FC = () => {
                     
                     {order.status === 'in_progress' && (
                       <>
+                        {order.customer?.latitude && order.customer?.longitude && (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="text-blue-600 border-blue-300 hover:bg-blue-50"
+                            onClick={() => setNavigationTarget({
+                              lat: order.customer!.latitude!,
+                              lng: order.customer!.longitude!,
+                              name: order.customer!.name,
+                              address: order.customer?.address || undefined,
+                            })}
+                          >
+                            <Route className="w-4 h-4" />
+                          </Button>
+                        )}
                         <Button
                           size="sm"
                           variant="outline"
@@ -446,6 +489,16 @@ const MyDeliveries: React.FC = () => {
         <ModifyOrderWithItems
           order={modifyOrder}
           onClose={() => setModifyOrder(null)}
+        />
+      )}
+      {/* Navigation Map Overlay */}
+      {navigationTarget && (
+        <LazyNavigationMapView
+          destinationLat={navigationTarget.lat}
+          destinationLng={navigationTarget.lng}
+          customerName={navigationTarget.name}
+          address={navigationTarget.address}
+          onClose={() => setNavigationTarget(null)}
         />
       )}
     </div>

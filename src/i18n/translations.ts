@@ -1124,4 +1124,20 @@ export const translations: Translations = {
   'requests.move_to_done': { ar: 'أنجز', fr: 'Terminer', en: 'Done' },
   'requests.move_to_todo': { ar: 'أعد', fr: 'Réouvrir', en: 'Reopen' },
   'requests.no_tasks': { ar: 'لا توجد طلبات', fr: 'Aucune demande', en: 'No requests' },
+
+  // ==================== Navigation & Tracking ====================
+  'navigation.start_trip': { ar: 'ابدأ الرحلة', fr: 'Démarrer le trajet', en: 'Start Trip' },
+  'navigation.navigate': { ar: 'الملاحة', fr: 'Naviguer', en: 'Navigate' },
+  'navigation.getting_location': { ar: 'جاري تحديد موقعك...', fr: 'Localisation en cours...', en: 'Getting your location...' },
+  'navigation.route_not_found': { ar: 'لم يتم العثور على مسار', fr: 'Itinéraire introuvable', en: 'Route not found' },
+  'navigation.route_error': { ar: 'خطأ في تحميل المسار', fr: 'Erreur de chargement', en: 'Route loading error' },
+  'navigation.your_location': { ar: 'موقعك', fr: 'Votre position', en: 'Your location' },
+  'navigation.destination': { ar: 'الوجهة', fr: 'Destination', en: 'Destination' },
+  'navigation.worker_tracking': { ar: 'تتبع العمال', fr: 'Suivi des employés', en: 'Worker Tracking' },
+  'navigation.active_workers': { ar: 'عامل نشط', fr: 'employés actifs', en: 'active workers' },
+  'navigation.no_active_workers': { ar: 'لا يوجد عمال نشطون حالياً', fr: 'Aucun employé actif', en: 'No active workers' },
+  'navigation.last_update': { ar: 'آخر تحديث', fr: 'Dernière MAJ', en: 'Last update' },
+  'navigation.speed': { ar: 'السرعة', fr: 'Vitesse', en: 'Speed' },
+  'navigation.no_location': { ar: 'لا يوجد موقع محدد لهذا العميل', fr: 'Aucune position pour ce client', en: 'No location set for this customer' },
+  'navigation.tracking_title': { ar: 'تتبع مواقع العمال', fr: 'Suivi des positions', en: 'Worker Location Tracking' },
 };
