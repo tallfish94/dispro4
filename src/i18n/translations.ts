@@ -930,6 +930,17 @@ export const translations: Translations = {
   'debts.today': { ar: 'اليوم', fr: 'Aujourd\'hui', en: 'Today' },
   'debts.tomorrow': { ar: 'غداً', fr: 'Demain', en: 'Tomorrow' },
   'debts.quick_day_pick': { ar: 'اختيار سريع', fr: 'Sélection rapide', en: 'Quick Pick' },
+  'debts.collection_schedule': { ar: 'جدول التحصيل', fr: 'Calendrier de collecte', en: 'Collection Schedule' },
+  'debts.daily_collection': { ar: 'تحصيل يومي', fr: 'Collecte quotidienne', en: 'Daily Collection' },
+  'debts.weekly_collection': { ar: 'تحصيل أسبوعي', fr: 'Collecte hebdomadaire', en: 'Weekly Collection' },
+  'debts.select_days': { ar: 'اختر أيام التحصيل', fr: 'Choisir les jours', en: 'Select Collection Days' },
+  'debts.collection_amount': { ar: 'قيمة التحصيل', fr: 'Montant de collecte', en: 'Collection Amount' },
+  'debts.amount_optional': { ar: 'اختياري - مبلغ كل تحصيل', fr: 'Optionnel - montant par collecte', en: 'Optional - amount per collection' },
+  'debts.save_schedule': { ar: 'حفظ الجدول', fr: 'Enregistrer', en: 'Save Schedule' },
+  'debts.schedule_saved': { ar: 'تم حفظ جدول التحصيل', fr: 'Calendrier enregistré', en: 'Schedule saved' },
+  'debts.days_to_complete': { ar: 'يوم لإتمام التحصيل', fr: 'jours pour terminer', en: 'days to complete' },
+  'debts.visits_to_complete': { ar: 'زيارة لإتمام التحصيل', fr: 'visites pour terminer', en: 'visits to complete' },
+  'debts.weeks': { ar: 'أسابيع', fr: 'semaines', en: 'weeks' },
 
   // ==================== Accounting ====================
   'accounting.title': { ar: 'جلسات المحاسبة', fr: 'Sessions comptables', en: 'Accounting Sessions' },
