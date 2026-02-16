@@ -66,22 +66,27 @@ const OrdersPrintView = forwardRef<HTMLDivElement, OrdersPrintViewProps>(
     // Fetch active customer debts
     useEffect(() => {
       const customerIds = [...new Set(orders.map(o => o.customer_id).filter(Boolean))];
-      if (customerIds.length === 0) return;
+      if (customerIds.length === 0) {
+        setCustomerDebts({});
+        return;
+      }
       
-      supabase
-        .from('customer_debts')
-        .select('customer_id, remaining_amount')
-        .in('customer_id', customerIds)
-        .eq('status', 'active')
-        .then(({ data }) => {
-          if (!data) return;
-          const debts: Record<string, number> = {};
-          data.forEach(d => {
-            debts[d.customer_id] = (debts[d.customer_id] || 0) + (d.remaining_amount || 0);
-          });
-          setCustomerDebts(debts);
+      const fetchDebts = async () => {
+        const { data } = await supabase
+          .from('customer_debts')
+          .select('customer_id, remaining_amount')
+          .in('customer_id', customerIds)
+          .eq('status', 'active');
+        
+        if (!data) return;
+        const debts: Record<string, number> = {};
+        data.forEach(d => {
+          debts[d.customer_id] = (debts[d.customer_id] || 0) + (d.remaining_amount || 0);
         });
-    }, [orders]);
+        setCustomerDebts(debts);
+      };
+      fetchDebts();
+    }, [orders.length, orders.map(o => o.customer_id).join(',')]);
 
     // Build filter criteria text
     const getFilterCriteria = () => {

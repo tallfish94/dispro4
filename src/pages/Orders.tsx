@@ -251,7 +251,7 @@ const OrdersContent: React.FC = () => {
           setPrintWorkerName(worker.full_name);
           setIsPrintReady(true);
 
-          await new Promise(resolve => setTimeout(resolve, 150));
+          await new Promise(resolve => setTimeout(resolve, 500));
           window.print();
           await new Promise(resolve => setTimeout(resolve, 500));
         }
@@ -275,7 +275,7 @@ const OrdersContent: React.FC = () => {
           window.print();
           setIsPrintReady(false);
           setPrintWorkerName(null);
-        }, 100);
+        }, 500);
       }
     } catch (error: any) {
       toast.error(t('print.print_error'));
