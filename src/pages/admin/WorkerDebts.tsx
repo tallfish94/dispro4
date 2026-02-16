@@ -233,8 +233,8 @@ const WorkerDebtsPage: React.FC = () => {
           onOpenChange={(o) => !o && setSelectedDebt(null)}
           onPay={(d) => {
             setPayDebt(d);
-            setPayAmount('');
-            setPayMethod('cash');
+            setPayAmount(String(Number(d.remaining_amount)));
+            setPayMethod('deduction');
             setPayNotes('');
             setShowPay(true);
           }}
