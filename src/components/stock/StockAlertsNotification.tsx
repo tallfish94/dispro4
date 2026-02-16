@@ -18,6 +18,8 @@ import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import QuickLoadDialog from './QuickLoadDialog';
 import ShortageDetailsDialog from './ShortageDetailsDialog';
+import WarehouseGapDetailsDialog from './WarehouseGapDetailsDialog';
+import { WarehouseGapItem } from '@/hooks/useWarehouseGap';
 
 const StockAlertsNotification: React.FC = () => {
   const { t, dir } = useLanguage();
@@ -40,13 +42,17 @@ const StockAlertsNotification: React.FC = () => {
     records: ShortageWithDetails[];
   } | null>(null);
 
+  const [warehouseGapDetails, setWarehouseGapDetails] = useState<WarehouseGapItem | null>(null);
+
   const [markingProduct, setMarkingProduct] = useState<string | null>(null);
+  const [dismissedAlerts, setDismissedAlerts] = useState<Set<string>>(new Set());
 
   const isAdmin = role === 'admin' || role === 'branch_admin';
   if (!isAdmin) return null;
 
-  // Group alerts by worker
-  const alertsByWorker = alerts.reduce((acc, alert) => {
+  // Filter out dismissed alerts then group by worker
+  const filteredAlerts = alerts.filter(a => !dismissedAlerts.has(a.product_id));
+  const alertsByWorker = filteredAlerts.reduce((acc, alert) => {
     if (!acc[alert.worker_id]) {
       acc[alert.worker_id] = { worker_name: alert.worker_name, items: [] };
     }
@@ -66,7 +72,7 @@ const StockAlertsNotification: React.FC = () => {
   }, {} as Record<string, { productName: string; records: ShortageWithDetails[] }>);
   const availableCount = Object.keys(availableByProduct).length;
 
-  const shippingBadge = alerts.length + availableCount;
+  const shippingBadge = filteredAlerts.length + availableCount;
   const warehouseBadge = warehouseGaps.length;
   const totalBadge = shippingBadge + warehouseBadge;
 
@@ -83,8 +89,8 @@ const StockAlertsNotification: React.FC = () => {
     });
   };
 
-  const handleMarkUnavailable = async (productId: string, productName: string, e: React.MouseEvent) => {
-    e.stopPropagation();
+  const handleMarkUnavailable = async (productId: string, productName: string, e?: React.MouseEvent) => {
+    if (e) e.stopPropagation();
     setMarkingProduct(productId);
 
     try {
@@ -113,6 +119,8 @@ const StockAlertsNotification: React.FC = () => {
       });
 
       await markUnavailable.mutateAsync({ productId, orders: mappedOrders });
+      // Dismiss this alert from shipping tab
+      setDismissedAlerts(prev => new Set(prev).add(productId));
       toast.success(
         `${t('stock.shortage_marked')} ${productName} ${t('stock.shortage_as_unavailable')} (${mappedOrders.length} ${t('stock.shortage_orders')})`
       );
@@ -226,7 +234,7 @@ const StockAlertsNotification: React.FC = () => {
                   <div className="p-4 text-center text-muted-foreground">
                     {t('common.loading')}
                   </div>
-                ) : alerts.length === 0 && availableCount === 0 ? (
+                ) : filteredAlerts.length === 0 && availableCount === 0 ? (
                   <div className="p-6 text-center">
                     <Truck className="w-10 h-10 mx-auto mb-3 text-muted-foreground opacity-40" />
                     <p className="text-sm font-medium text-muted-foreground">{t('stock.no_alerts')}</p>
@@ -300,7 +308,14 @@ const StockAlertsNotification: React.FC = () => {
                 ) : (
                   <div className="divide-y">
                     {warehouseGaps.map((gap) => (
-                      <div key={gap.product_id} className="p-3 space-y-2">
+                      <div
+                        key={gap.product_id}
+                        className="p-3 space-y-2 cursor-pointer hover:bg-muted/50 transition-colors"
+                        onClick={() => {
+                          setIsOpen(false);
+                          setWarehouseGapDetails(gap);
+                        }}
+                      >
                         {/* Product header */}
                         <div className="flex items-center justify-between">
                           <div className="flex items-center gap-2">
@@ -330,30 +345,6 @@ const StockAlertsNotification: React.FC = () => {
                             {gap.customer_count} {t('stock.warehouse_gap_customers')}
                           </span>
                         </div>
-
-                        {/* Orders detail */}
-                        <div className="space-y-1">
-                          {gap.orders.map((order, idx) => (
-                            <div key={`${order.order_id}-${idx}`} className="flex items-center justify-between text-xs bg-destructive/5 rounded px-2 py-1.5">
-                              <span className="font-medium">{order.customer_name || '-'}</span>
-                              <Badge variant="outline" className="text-[10px] px-1.5">
-                                {order.quantity} {t('stock.boxes')}
-                              </Badge>
-                            </div>
-                          ))}
-                        </div>
-
-                        {/* Mark unavailable button */}
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          className="w-full h-7 text-xs font-semibold text-orange-700 bg-orange-50 border-orange-300 hover:bg-orange-100 hover:text-orange-800 dark:text-orange-400 dark:bg-orange-900/20 dark:border-orange-700 dark:hover:bg-orange-900/40 gap-1"
-                          onClick={(e) => handleMarkUnavailable(gap.product_id, gap.product_name, e)}
-                          disabled={markingProduct === gap.product_id}
-                        >
-                          <PackageX className="w-3.5 h-3.5" />
-                          {t('stock.product_unavailable_short')}
-                        </Button>
                       </div>
                     ))}
                   </div>
@@ -382,6 +373,14 @@ const StockAlertsNotification: React.FC = () => {
           records={shortageDetails.records}
         />
       )}
+
+      <WarehouseGapDetailsDialog
+        open={!!warehouseGapDetails}
+        onOpenChange={(open) => { if (!open) setWarehouseGapDetails(null); }}
+        gap={warehouseGapDetails}
+        onMarkUnavailable={(pid, pname) => handleMarkUnavailable(pid, pname)}
+        isMarking={!!markingProduct}
+      />
     </>
   );
 };
