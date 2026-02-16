@@ -129,7 +129,7 @@ const PrintOrdersDialog: React.FC<PrintOrdersDialogProps> = ({
           </DialogTitle>
         </DialogHeader>
 
-        <ScrollArea className="max-h-[65vh]">
+        <ScrollArea className="max-h-[75vh]">
           <div className="space-y-3 py-2 px-1">
             {/* Filter by Delivery Date */}
             <div className="space-y-2">
