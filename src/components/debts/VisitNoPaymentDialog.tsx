@@ -102,78 +102,81 @@ const VisitNoPaymentDialog: React.FC<VisitNoPaymentDialogProps> = ({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-sm" dir={dir}>
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <Eye className="w-5 h-5" />
-            {t('debts.visit_no_payment')} - {customerName}
+      <DialogContent className="max-w-[95vw] sm:max-w-sm p-4 gap-3" dir={dir}>
+        <DialogHeader className="pb-0">
+          <DialogTitle className="flex items-center gap-2 text-base">
+            <Eye className="w-4 h-4 shrink-0" />
+            <span className="truncate">{t('debts.visit_no_payment')} - {customerName}</span>
           </DialogTitle>
         </DialogHeader>
-        <div className="space-y-4">
+
+        <div className="space-y-2.5">
           {/* Schedule info badge */}
           {hasSchedule && (
-            <div className="bg-primary/10 border border-primary/30 rounded-lg p-2 flex items-center gap-2 text-xs">
-              <AlertTriangle className="w-4 h-4 text-primary shrink-0" />
-              <span>{t('debts.schedule_override_title')}: <strong>{scheduleLabel}</strong></span>
+            <div className="bg-primary/10 border border-primary/30 rounded-md px-2 py-1.5 flex items-center gap-1.5 text-[11px]">
+              <AlertTriangle className="w-3.5 h-3.5 text-primary shrink-0" />
+              <span className="leading-tight">{t('debts.schedule_override_title')}: <strong>{scheduleLabel}</strong></span>
             </div>
           )}
 
-          <div className="space-y-2">
-            <Label>{t('debts.quick_day_pick')}</Label>
+          {/* Quick day picker */}
+          <div className="space-y-1">
+            <Label className="text-xs">{t('debts.quick_day_pick')}</Label>
             <QuickDayPicker onSelectDate={setNextDueDate} selectedDate={nextDueDate} />
           </div>
 
-          <div className="space-y-2">
-            <Label>{t('debts.next_due_date')}</Label>
-            <Input
-              type="date"
-              value={nextDueDate}
-              onChange={e => setNextDueDate(e.target.value)}
-              min={new Date().toISOString().split('T')[0]}
-            />
-          </div>
-
-          <div className="space-y-2">
-            <Label>{t('debts.next_due_time')}</Label>
-            <Input
-              type="time"
-              value={nextDueTime}
-              onChange={e => setNextDueTime(e.target.value)}
-              placeholder="--:--"
-            />
-            <p className="text-xs text-muted-foreground">{t('debts.time_optional_hint')}</p>
+          {/* Date & Time in one row */}
+          <div className="grid grid-cols-2 gap-2">
+            <div className="space-y-1">
+              <Label className="text-xs">{t('debts.next_due_date')}</Label>
+              <Input
+                type="date"
+                value={nextDueDate}
+                onChange={e => setNextDueDate(e.target.value)}
+                min={new Date().toISOString().split('T')[0]}
+                className="h-9 text-sm"
+              />
+            </div>
+            <div className="space-y-1">
+              <Label className="text-xs">{t('debts.next_due_time')}</Label>
+              <Input
+                type="time"
+                value={nextDueTime}
+                onChange={e => setNextDueTime(e.target.value)}
+                className="h-9 text-sm"
+              />
+            </div>
           </div>
 
           {/* Schedule override warning */}
           {showScheduleWarning && (
-            <div className="bg-amber-50 dark:bg-amber-950/30 border border-amber-300 dark:border-amber-700 rounded-lg p-3 space-y-2">
-              <div className="flex items-start gap-2">
-                <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
-                <p className="text-sm text-amber-800 dark:text-amber-300">{t('debts.schedule_override_msg')}</p>
+            <div className="bg-amber-50 dark:bg-amber-950/30 border border-amber-300 dark:border-amber-700 rounded-md p-2 space-y-1.5">
+              <div className="flex items-start gap-1.5">
+                <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                <p className="text-xs text-amber-800 dark:text-amber-300 leading-tight">{t('debts.schedule_override_msg')}</p>
               </div>
               <div className="flex gap-2">
-                <Button size="sm" variant="default" className="flex-1" onClick={handleConfirmOverride}>
+                <Button size="sm" variant="default" className="flex-1 h-7 text-xs" onClick={handleConfirmOverride}>
                   {t('debts.confirm_override')}
                 </Button>
-                <Button size="sm" variant="outline" className="flex-1" onClick={handleCancelOverride}>
+                <Button size="sm" variant="outline" className="flex-1 h-7 text-xs" onClick={handleCancelOverride}>
                   {t('debts.keep_schedule')}
                 </Button>
               </div>
             </div>
           )}
 
-          <div className="space-y-2">
-            <Label>{t('common.notes')}</Label>
-            <Textarea
-              value={notes}
-              onChange={e => setNotes(e.target.value)}
-              rows={2}
-              placeholder="مثال: العميل طلب التأجيل لأسبوع..."
-            />
-          </div>
+          {/* Notes */}
+          <Textarea
+            value={notes}
+            onChange={e => setNotes(e.target.value)}
+            rows={1}
+            placeholder={t('common.notes') + '...'}
+            className="text-sm min-h-[36px] resize-none"
+          />
 
           <Button
-            className="w-full"
+            className="w-full h-9"
             onClick={handleSubmit}
             disabled={updatePayment.isPending || !nextDueDate || showScheduleWarning}
           >
