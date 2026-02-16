@@ -9,7 +9,7 @@ import { Loader2, Calculator, Receipt, Banknote, CreditCard, ArrowDownCircle, Ar
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { useSessionCalculations, SessionCalculations } from '@/hooks/useSessionCalculations';
-import { useCreateSession } from '@/hooks/useAccountingSessions';
+import { useCreateSession, useUpdateFullSession, AccountingSession, AccountingSessionItem } from '@/hooks/useAccountingSessions';
 import { useCreateWorkerDebt } from '@/hooks/useWorkerDebts';
 import { toast } from 'sonner';
 import { format } from 'date-fns';
@@ -20,14 +20,16 @@ interface CreateSessionDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   preselectedWorkerId?: string;
+  editSession?: AccountingSession | null;
 }
 
 const fmt = (n: number) => n.toLocaleString();
 
-const CreateSessionDialog: React.FC<CreateSessionDialogProps> = ({ open, onOpenChange, preselectedWorkerId }) => {
+const CreateSessionDialog: React.FC<CreateSessionDialogProps> = ({ open, onOpenChange, preselectedWorkerId, editSession }) => {
   const { t, dir } = useLanguage();
   const { activeBranch } = useAuth();
   const createSession = useCreateSession();
+  const updateSession = useUpdateFullSession();
   const createWorkerDebt = useCreateWorkerDebt();
   const [deficitRegistered, setDeficitRegistered] = useState(false);
   const today = format(new Date(), 'yyyy-MM-dd');
@@ -37,20 +39,32 @@ const CreateSessionDialog: React.FC<CreateSessionDialogProps> = ({ open, onOpenC
   const [actualCash, setActualCash] = useState('');
   const [coinAmount, setCoinAmount] = useState('');
 
-  const selectedWorkerId = preselectedWorkerId || '';
+  const isEditMode = !!editSession;
+  const selectedWorkerId = editSession?.worker_id || preselectedWorkerId || '';
 
   useEffect(() => {
     if (open) {
-      const todayStr = format(new Date(), 'yyyy-MM-dd');
-      setPeriodStart(todayStr);
-      setPeriodEnd(todayStr);
-      setSessionNotes('');
-      setActualCash('');
-      setCoinAmount('');
+      if (editSession) {
+        setPeriodStart(editSession.period_start);
+        setPeriodEnd(editSession.period_end);
+        setSessionNotes(editSession.notes || '');
+        // Pre-fill actual cash and coin from session items
+        const cashItem = editSession.items?.find(i => i.item_type === 'physical_cash');
+        const coinItem = editSession.items?.find(i => i.item_type === 'coin_amount');
+        setActualCash(cashItem ? String(Number(cashItem.actual_amount)) : '');
+        setCoinAmount(coinItem ? String(Number(coinItem.actual_amount)) : '');
+      } else {
+        const todayStr = format(new Date(), 'yyyy-MM-dd');
+        setPeriodStart(todayStr);
+        setPeriodEnd(todayStr);
+        setSessionNotes('');
+        setActualCash('');
+        setCoinAmount('');
+      }
       setDeficitRegistered(false);
       setIsSubmitting(false);
     }
-  }, [open]);
+  }, [open, editSession]);
 
   const calcParams = selectedWorkerId && periodStart && periodEnd
     ? { workerId: selectedWorkerId, branchId: activeBranch?.id, periodStart, periodEnd }
@@ -59,10 +73,10 @@ const CreateSessionDialog: React.FC<CreateSessionDialogProps> = ({ open, onOpenC
   const { data: calc, isLoading: calcLoading } = useSessionCalculations(calcParams);
 
   useEffect(() => {
-    if (calc) {
+    if (calc && !isEditMode) {
       setActualCash(String(calc.physicalCash));
     }
-  }, [calc]);
+  }, [calc, isEditMode]);
 
   const cashDifference = calc ? Number(actualCash || 0) - calc.physicalCash : 0;
 
@@ -93,14 +107,25 @@ const CreateSessionDialog: React.FC<CreateSessionDialogProps> = ({ open, onOpenC
         { item_type: 'expenses', expected_amount: calc.expenses, actual_amount: calc.expenses },
       ];
 
-      await createSession.mutateAsync({
-        worker_id: selectedWorkerId,
-        period_start: periodStart,
-        period_end: periodEnd,
-        notes: sessionNotes || undefined,
-        items,
-      });
-      toast.success(t('accounting.session_created'));
+      if (isEditMode && editSession) {
+        await updateSession.mutateAsync({
+          session_id: editSession.id,
+          period_start: periodStart,
+          period_end: periodEnd,
+          notes: sessionNotes || undefined,
+          items,
+        });
+        toast.success(t('accounting.session_updated') || 'تم تحديث الجلسة بنجاح');
+      } else {
+        await createSession.mutateAsync({
+          worker_id: selectedWorkerId,
+          period_start: periodStart,
+          period_end: periodEnd,
+          notes: sessionNotes || undefined,
+          items,
+        });
+        toast.success(t('accounting.session_created'));
+      }
       onOpenChange(false);
     } catch (error: any) {
       toast.error(error.message);
@@ -115,7 +140,7 @@ const CreateSessionDialog: React.FC<CreateSessionDialogProps> = ({ open, onOpenC
         <DialogHeader className="p-4 pb-2 border-b">
           <DialogTitle className="flex items-center gap-2">
             <Calculator className="w-5 h-5" />
-            {t('accounting.new_session')}
+            {isEditMode ? (t('accounting.edit_session') || 'تعديل الجلسة') : t('accounting.new_session')}
           </DialogTitle>
         </DialogHeader>
 
@@ -370,10 +395,10 @@ const CreateSessionDialog: React.FC<CreateSessionDialogProps> = ({ open, onOpenC
             <Button
               className="w-full"
               onClick={handleSubmit}
-              disabled={isSubmitting || createSession.isPending || !selectedWorkerId || !calc}
+              disabled={isSubmitting || createSession.isPending || updateSession.isPending || !selectedWorkerId || !calc}
             >
-              {(isSubmitting || createSession.isPending) && <Loader2 className="w-4 h-4 animate-spin ml-2" />}
-              {t('accounting.save_session')}
+              {(isSubmitting || createSession.isPending || updateSession.isPending) && <Loader2 className="w-4 h-4 animate-spin ml-2" />}
+              {isEditMode ? (t('accounting.update_session') || 'حفظ التعديلات') : t('accounting.save_session')}
             </Button>
           </div>
         </ScrollArea>

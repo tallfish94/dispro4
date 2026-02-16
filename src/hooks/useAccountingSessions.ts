@@ -151,3 +151,57 @@ export const useUpdateSessionStatus = () => {
     },
   });
 };
+
+export const useUpdateFullSession = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (params: {
+      session_id: string;
+      period_start: string;
+      period_end: string;
+      notes?: string;
+      items: { item_type: string; expected_amount: number; actual_amount: number; notes?: string }[];
+    }) => {
+      // Update session
+      const { error: sessionErr } = await supabase
+        .from('accounting_sessions')
+        .update({
+          period_start: params.period_start,
+          period_end: params.period_end,
+          notes: params.notes || null,
+          completed_at: new Date().toISOString(),
+        })
+        .eq('id', params.session_id);
+
+      if (sessionErr) throw sessionErr;
+
+      // Delete old items
+      const { error: deleteErr } = await supabase
+        .from('accounting_session_items')
+        .delete()
+        .eq('session_id', params.session_id);
+
+      if (deleteErr) throw deleteErr;
+
+      // Insert new items
+      const itemsData = params.items.map(item => ({
+        session_id: params.session_id,
+        item_type: item.item_type,
+        expected_amount: item.expected_amount,
+        actual_amount: item.actual_amount,
+        notes: item.notes || null,
+      }));
+
+      const { error: itemsErr } = await supabase
+        .from('accounting_session_items')
+        .insert(itemsData);
+
+      if (itemsErr) throw itemsErr;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['accounting-sessions'] });
+      queryClient.invalidateQueries({ queryKey: ['session-items'] });
+    },
+  });
+};
