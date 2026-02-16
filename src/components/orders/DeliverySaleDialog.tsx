@@ -283,8 +283,8 @@ const DeliverySaleDialog: React.FC<DeliverySaleDialogProps> = ({ open, onOpenCha
           order_id: order.id,
           worker_id: workerId!,
           branch_id: order.branch_id || activeBranch?.id,
-          total_amount: totals.totalAmount,
-          paid_amount: paymentData.paidAmount,
+          total_amount: paymentData.remainingAmount,
+          paid_amount: 0,
           notes: paymentData.notes,
         });
         toast.success(t('debts.debt_recorded'));
