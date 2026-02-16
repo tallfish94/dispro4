@@ -3,7 +3,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { Loader2, Calendar, User, Receipt, Banknote, ArrowDownCircle, Wallet, CreditCard, TrendingDown, ArrowUpCircle, Coins, AlertTriangle } from 'lucide-react';
+import { Loader2, Calendar, User, Receipt, Banknote, ArrowDownCircle, Wallet, CreditCard, TrendingDown, ArrowUpCircle, Coins, AlertTriangle, Pencil } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useSessionItems, AccountingSession, AccountingSessionItem } from '@/hooks/useAccountingSessions';
 import { useCreateWorkerDebt } from '@/hooks/useWorkerDebts';
@@ -11,6 +11,7 @@ import { format } from 'date-fns';
 import { toast } from 'sonner';
 import ProductStockSummary from './ProductStockSummary';
 import SalesDetailsSummary from './SalesDetailsSummary';
+import CreateSessionDialog from './CreateSessionDialog';
 
 interface SessionDetailsDialogProps {
   open: boolean;
@@ -30,6 +31,7 @@ const SessionDetailsDialog: React.FC<SessionDetailsDialogProps> = ({ open, onOpe
   const { data: items, isLoading } = useSessionItems(session.id);
   const createWorkerDebt = useCreateWorkerDebt();
   const [deficitAdded, setDeficitAdded] = useState(false);
+  const [showEdit, setShowEdit] = useState(false);
 
   const handleAddDeficit = async (amount: number) => {
     try {
@@ -258,7 +260,18 @@ const SessionDetailsDialog: React.FC<SessionDetailsDialogProps> = ({ open, onOpe
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-md max-h-[90vh] p-0 gap-0 overflow-hidden" dir={dir}>
         <DialogHeader className="p-4 pb-2 border-b">
-          <DialogTitle>{t('accounting.session_details')}</DialogTitle>
+          <div className="flex items-center justify-between">
+            <DialogTitle>{t('accounting.session_details')}</DialogTitle>
+            <Button
+              size="sm"
+              variant="outline"
+              className="gap-1.5"
+              onClick={() => setShowEdit(true)}
+            >
+              <Pencil className="w-3.5 h-3.5" />
+              {t('common.edit') || 'تعديل'}
+            </Button>
+          </div>
         </DialogHeader>
 
         <ScrollArea className="max-h-[calc(90vh-6rem)] px-4 py-3">
@@ -316,6 +329,16 @@ const SessionDetailsDialog: React.FC<SessionDetailsDialogProps> = ({ open, onOpe
           </div>
         </ScrollArea>
       </DialogContent>
+
+      <CreateSessionDialog
+        open={showEdit}
+        onOpenChange={(open) => {
+          setShowEdit(open);
+          if (!open) onOpenChange(false); // close details dialog too after edit
+        }}
+        preselectedWorkerId={session.worker_id}
+        editSession={session}
+      />
     </Dialog>
   );
 };
