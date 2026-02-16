@@ -106,14 +106,16 @@ export const useUpdateDebtPayment = () => {
       workerId,
       paymentMethod = 'cash',
       notes,
+      nextDueDate,
     }: {
       debtId: string;
       amount: number;
       workerId: string;
       paymentMethod?: string;
       notes?: string;
+      nextDueDate?: string;
     }) => {
-      // Insert payment record
+      // Insert payment record (even for zero-amount visits)
       const { error: paymentError } = await supabase
         .from('debt_payments')
         .insert({
@@ -126,24 +128,37 @@ export const useUpdateDebtPayment = () => {
 
       if (paymentError) throw paymentError;
 
-      // Get current debt
-      const { data: debt, error: debtError } = await supabase
-        .from('customer_debts')
-        .select('total_amount, paid_amount')
-        .eq('id', debtId)
-        .single();
+      if (amount > 0) {
+        // Get current debt
+        const { data: debt, error: debtError } = await supabase
+          .from('customer_debts')
+          .select('total_amount, paid_amount')
+          .eq('id', debtId)
+          .single();
 
-      if (debtError) throw debtError;
+        if (debtError) throw debtError;
 
-      const newPaid = Number(debt.paid_amount) + amount;
-      const newStatus = newPaid >= Number(debt.total_amount) ? 'paid' : 'partially_paid';
+        const newPaid = Number(debt.paid_amount) + amount;
+        const newStatus = newPaid >= Number(debt.total_amount) ? 'paid' : 'partially_paid';
 
-      const { error: updateError } = await supabase
-        .from('customer_debts')
-        .update({ paid_amount: newPaid, status: newStatus })
-        .eq('id', debtId);
+        const updateData: Record<string, any> = { paid_amount: newPaid, status: newStatus };
+        if (nextDueDate) updateData.due_date = nextDueDate;
 
-      if (updateError) throw updateError;
+        const { error: updateError } = await supabase
+          .from('customer_debts')
+          .update(updateData)
+          .eq('id', debtId);
+
+        if (updateError) throw updateError;
+      } else if (nextDueDate) {
+        // Zero-amount visit: just update due_date
+        const { error: updateError } = await supabase
+          .from('customer_debts')
+          .update({ due_date: nextDueDate })
+          .eq('id', debtId);
+
+        if (updateError) throw updateError;
+      }
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['customer-debts'] });
