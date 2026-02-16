@@ -300,7 +300,20 @@ const OrdersPrintView = forwardRef<HTMLDivElement, OrdersPrintViewProps>(
                           <div style={{ fontWeight: 'bold', fontSize: '9pt' }}>{qty}</div>
                           {unitPrice > 0 && (
                             <div style={{ fontSize: '6pt', opacity: 0.6, borderTop: '1px dotted #ccc', marginTop: '1px', paddingTop: '1px' }}>
-                              {unitPrice.toLocaleString()}
+                              {(() => {
+                                const basePrice = getBaseUnitPrice(order, product);
+                                const multiplier = getBoxMultiplier(product);
+                                if (multiplier > 1 && basePrice > 0) {
+                                  return (
+                                    <>
+                                      <span>{basePrice.toLocaleString()}</span>
+                                      <span style={{ margin: '0 1px' }}>×</span>
+                                      <span style={{ fontWeight: 'bold' }}>{unitPrice.toLocaleString()}</span>
+                                    </>
+                                  );
+                                }
+                                return unitPrice.toLocaleString();
+                              })()}
                             </div>
                           )}
                         </>
