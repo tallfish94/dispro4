@@ -5,8 +5,9 @@ import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Checkbox } from '@/components/ui/checkbox';
+import { Switch } from '@/components/ui/switch';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { Printer, Users, UserCheck, Calendar, Download } from 'lucide-react';
+import { Printer, Users, UserCheck, Calendar, Download, Layers, Package } from 'lucide-react';
 import { Worker, OrderWithDetails, Product } from '@/types/database';
 import { format } from 'date-fns';
 import { ar, fr, enUS } from 'date-fns/locale';
@@ -18,7 +19,7 @@ interface PrintOrdersDialogProps {
   workers: Worker[];
   orders: OrderWithDetails[];
   products: Product[];
-  onPrint: (filterWorkerId: string | null, printPerWorker: boolean, filteredOrders: OrderWithDetails[]) => void;
+  onPrint: (filterWorkerId: string | null, printPerWorker: boolean, filteredOrders: OrderWithDetails[], groupCustomers: boolean, groupProducts: boolean) => void;
   onExportCSV: (filteredOrders: OrderWithDetails[]) => void;
 }
 
@@ -36,6 +37,8 @@ const PrintOrdersDialog: React.FC<PrintOrdersDialogProps> = ({
   const [printPerWorker, setPrintPerWorker] = useState(false);
   const [deliveryDateFrom, setDeliveryDateFrom] = useState<string>('');
   const [deliveryDateTo, setDeliveryDateTo] = useState<string>('');
+  const [groupCustomers, setGroupCustomers] = useState(true);
+  const [groupProducts, setGroupProducts] = useState(true);
 
   const getDateLocale = () => {
     switch (language) {
@@ -49,7 +52,6 @@ const PrintOrdersDialog: React.FC<PrintOrdersDialogProps> = ({
   const filteredOrders = useMemo(() => {
     let result = [...orders];
 
-    // Filter by delivery date range
     if (deliveryDateFrom) {
       result = result.filter(o => o.delivery_date && o.delivery_date >= deliveryDateFrom);
     }
@@ -57,7 +59,6 @@ const PrintOrdersDialog: React.FC<PrintOrdersDialogProps> = ({
       result = result.filter(o => o.delivery_date && o.delivery_date <= deliveryDateTo);
     }
 
-    // Filter by worker (only if not printing per worker)
     if (!printPerWorker && selectedWorkerFilter !== 'all') {
       if (selectedWorkerFilter === 'unassigned') {
         result = result.filter(o => !o.assigned_worker_id);
@@ -69,19 +70,16 @@ const PrintOrdersDialog: React.FC<PrintOrdersDialogProps> = ({
     return result;
   }, [orders, deliveryDateFrom, deliveryDateTo, selectedWorkerFilter, printPerWorker]);
 
-  // Get unique workers who have assigned orders (from filtered orders)
   const workersWithOrders = useMemo(() => {
     return workers.filter(worker => 
       filteredOrders.some(order => order.assigned_worker_id === worker.id)
     );
   }, [workers, filteredOrders]);
 
-  // Count orders per worker (from filtered orders)
   const getWorkerOrderCount = (workerId: string) => {
     return filteredOrders.filter(o => o.assigned_worker_id === workerId).length;
   };
 
-  // Count unassigned orders (from filtered orders)
   const unassignedOrdersCount = useMemo(() => {
     return filteredOrders.filter(o => !o.assigned_worker_id).length;
   }, [filteredOrders]);
@@ -90,7 +88,7 @@ const PrintOrdersDialog: React.FC<PrintOrdersDialogProps> = ({
     const filterWorkerId = selectedWorkerFilter === 'all' ? null : 
                           selectedWorkerFilter === 'unassigned' ? 'unassigned' : 
                           selectedWorkerFilter;
-    onPrint(filterWorkerId, printPerWorker, filteredOrders);
+    onPrint(filterWorkerId, printPerWorker, filteredOrders, groupCustomers, groupProducts);
     onOpenChange(false);
   };
 
@@ -98,7 +96,6 @@ const PrintOrdersDialog: React.FC<PrintOrdersDialogProps> = ({
     onExportCSV(filteredOrders);
   };
 
-  // Get filtered orders count for display
   const getDisplayOrdersCount = () => {
     if (printPerWorker) {
       return filteredOrders.filter(o => o.assigned_worker_id).length;
@@ -106,7 +103,6 @@ const PrintOrdersDialog: React.FC<PrintOrdersDialogProps> = ({
     return filteredOrders.length;
   };
 
-  // Get date range display text
   const getDateRangeText = () => {
     if (!deliveryDateFrom && !deliveryDateTo) return null;
     if (deliveryDateFrom && deliveryDateTo) {
@@ -118,7 +114,6 @@ const PrintOrdersDialog: React.FC<PrintOrdersDialogProps> = ({
     return `${t('print.to')} ${format(new Date(deliveryDateTo), 'dd MMM yyyy', { locale: getDateLocale() })}`;
   };
 
-  // Reset date filters
   const resetDateFilters = () => {
     setDeliveryDateFrom('');
     setDeliveryDateTo('');
@@ -126,46 +121,46 @@ const PrintOrdersDialog: React.FC<PrintOrdersDialogProps> = ({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md" dir={dir}>
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <Printer className="w-5 h-5" />
+      <DialogContent className="max-w-[95vw] sm:max-w-md p-4" dir={dir}>
+        <DialogHeader className="pb-2">
+          <DialogTitle className="flex items-center gap-2 text-base">
+            <Printer className="w-4 h-4" />
             {t('print.title')}
           </DialogTitle>
         </DialogHeader>
 
-        <ScrollArea className="max-h-[70vh]">
-          <div className="space-y-5 py-4 px-1">
+        <ScrollArea className="max-h-[65vh]">
+          <div className="space-y-3 py-2 px-1">
             {/* Filter by Delivery Date */}
-            <div className="space-y-3">
-              <Label className="flex items-center gap-2">
-                <Calendar className="w-4 h-4" />
+            <div className="space-y-2">
+              <Label className="flex items-center gap-2 text-sm">
+                <Calendar className="w-3.5 h-3.5" />
                 {t('print.filter_by_date')}
               </Label>
-              <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-1">
+              <div className="grid grid-cols-2 gap-2">
+                <div className="space-y-0.5">
                   <Label className="text-xs text-muted-foreground">{t('print.from')}</Label>
                   <Input
                     type="date"
                     value={deliveryDateFrom}
                     onChange={(e) => setDeliveryDateFrom(e.target.value)}
-                    className="text-sm"
+                    className="text-sm h-9"
                   />
                 </div>
-                <div className="space-y-1">
+                <div className="space-y-0.5">
                   <Label className="text-xs text-muted-foreground">{t('print.to')}</Label>
                   <Input
                     type="date"
                     value={deliveryDateTo}
                     onChange={(e) => setDeliveryDateTo(e.target.value)}
-                    className="text-sm"
+                    className="text-sm h-9"
                   />
                 </div>
               </div>
               {(deliveryDateFrom || deliveryDateTo) && (
-                <div className="flex items-center justify-between text-sm">
+                <div className="flex items-center justify-between text-xs">
                   <span className="text-muted-foreground">{getDateRangeText()}</span>
-                  <Button variant="ghost" size="sm" onClick={resetDateFilters}>
+                  <Button variant="ghost" size="sm" className="h-6 text-xs px-2" onClick={resetDateFilters}>
                     {t('print.clear_filter')}
                   </Button>
                 </div>
@@ -173,9 +168,9 @@ const PrintOrdersDialog: React.FC<PrintOrdersDialogProps> = ({
             </div>
 
             {/* Filter by Worker */}
-            <div className="space-y-3">
-              <Label className="flex items-center gap-2">
-                <UserCheck className="w-4 h-4" />
+            <div className="space-y-2">
+              <Label className="flex items-center gap-2 text-sm">
+                <UserCheck className="w-3.5 h-3.5" />
                 {t('print.filter_by_worker')}
               </Label>
               <Select 
@@ -183,7 +178,7 @@ const PrintOrdersDialog: React.FC<PrintOrdersDialogProps> = ({
                 onValueChange={setSelectedWorkerFilter}
                 disabled={printPerWorker}
               >
-                <SelectTrigger>
+                <SelectTrigger className="h-9">
                   <SelectValue placeholder={t('print.select_worker')} />
                 </SelectTrigger>
                 <SelectContent>
@@ -210,7 +205,7 @@ const PrintOrdersDialog: React.FC<PrintOrdersDialogProps> = ({
             </div>
 
             {/* Print Per Worker Option */}
-            <div className="flex items-center space-x-2 space-x-reverse bg-muted/50 p-4 rounded-lg">
+            <div className="flex items-center space-x-2 space-x-reverse bg-muted/50 p-3 rounded-lg">
               <Checkbox
                 id="printPerWorker"
                 checked={printPerWorker}
@@ -222,21 +217,53 @@ const PrintOrdersDialog: React.FC<PrintOrdersDialogProps> = ({
                 }}
               />
               <Label htmlFor="printPerWorker" className="flex-1 cursor-pointer">
-                <div className="font-medium">{t('print.per_worker')}</div>
-                <p className="text-sm text-muted-foreground mt-1">
+                <div className="text-sm font-medium">{t('print.per_worker')}</div>
+                <p className="text-xs text-muted-foreground mt-0.5">
                   {t('print.per_worker_desc')}
                 </p>
               </Label>
             </div>
 
+            {/* Grouping Options */}
+            <div className="bg-muted/50 p-3 rounded-lg space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <Label htmlFor="groupCustomers" className="flex items-center gap-2 cursor-pointer flex-1">
+                  <Layers className="w-3.5 h-3.5 text-primary shrink-0" />
+                  <div>
+                    <div className="text-sm font-medium">{t('print.group_customers')}</div>
+                    <p className="text-xs text-muted-foreground">{t('print.group_customers_desc')}</p>
+                  </div>
+                </Label>
+                <Switch
+                  id="groupCustomers"
+                  checked={groupCustomers}
+                  onCheckedChange={setGroupCustomers}
+                />
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <Label htmlFor="groupProducts" className="flex items-center gap-2 cursor-pointer flex-1">
+                  <Package className="w-3.5 h-3.5 text-primary shrink-0" />
+                  <div>
+                    <div className="text-sm font-medium">{t('print.group_products')}</div>
+                    <p className="text-xs text-muted-foreground">{t('print.group_products_desc')}</p>
+                  </div>
+                </Label>
+                <Switch
+                  id="groupProducts"
+                  checked={groupProducts}
+                  onCheckedChange={setGroupProducts}
+                />
+              </div>
+            </div>
+
             {/* Workers with orders summary */}
             {printPerWorker && workersWithOrders.length > 0 && (
-              <div className="bg-accent/50 p-4 rounded-lg">
-                <p className="text-sm font-medium mb-2">
+              <div className="bg-accent/50 p-3 rounded-lg">
+                <p className="text-xs font-medium mb-1.5">
                   {t('print.pages_count').replace('{count}', String(workersWithOrders.length))}:
                 </p>
-                <ScrollArea className="max-h-32">
-                  <ul className="text-sm space-y-1">
+                <ScrollArea className="max-h-24">
+                  <ul className="text-xs space-y-1">
                     {workersWithOrders.map((worker) => (
                       <li key={worker.id} className="flex items-center justify-between">
                         <span>{worker.full_name}</span>
@@ -249,16 +276,17 @@ const PrintOrdersDialog: React.FC<PrintOrdersDialogProps> = ({
             )}
 
             {/* Summary */}
-            <div className="bg-primary/10 p-4 rounded-lg text-center">
-              <p className="text-lg font-bold">{getDisplayOrdersCount()}</p>
-              <p className="text-sm text-muted-foreground">{t('print.orders_to_print')}</p>
+            <div className="bg-primary/10 p-3 rounded-lg text-center">
+              <p className="text-base font-bold">{getDisplayOrdersCount()}</p>
+              <p className="text-xs text-muted-foreground">{t('print.orders_to_print')}</p>
             </div>
 
             {/* Action Buttons */}
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-2 gap-2">
               <Button 
                 onClick={handlePrint} 
                 disabled={getDisplayOrdersCount() === 0}
+                className="h-9"
               >
                 <Printer className="w-4 h-4 ms-2" />
                 {t('common.print')}
@@ -267,6 +295,7 @@ const PrintOrdersDialog: React.FC<PrintOrdersDialogProps> = ({
                 variant="outline"
                 onClick={handleExportCSV}
                 disabled={filteredOrders.length === 0}
+                className="h-9"
               >
                 <Download className="w-4 h-4 ms-2" />
                 {t('common.export_csv')}
