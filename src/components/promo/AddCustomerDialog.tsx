@@ -29,6 +29,7 @@ const AddCustomerDialog: React.FC<AddCustomerDialogProps> = ({
   const { workerId, activeBranch, role } = useAuth();
   const { t } = useLanguage();
   const [name, setName] = useState('');
+  const [storeName, setStoreName] = useState('');
   const [phone, setPhone] = useState('');
   const [address, setAddress] = useState('');
   const [wilaya, setWilaya] = useState(DEFAULT_WILAYA);
@@ -45,6 +46,7 @@ const AddCustomerDialog: React.FC<AddCustomerDialogProps> = ({
   useEffect(() => {
     if (open) {
       setName('');
+      setStoreName('');
       setPhone('');
       setAddress('');
       setWilaya(DEFAULT_WILAYA);
@@ -81,6 +83,7 @@ const AddCustomerDialog: React.FC<AddCustomerDialogProps> = ({
         .from('customers')
         .insert({
           name: name.trim(),
+          store_name: storeName.trim() || null,
           phone: phone.trim() || null,
           address: address.trim() || null,
           wilaya: wilaya,
@@ -125,6 +128,17 @@ const AddCustomerDialog: React.FC<AddCustomerDialogProps> = ({
               placeholder={t('customers.name')}
               className="text-right"
               autoFocus
+            />
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="customer-store-name">اسم المحل</Label>
+            <Input
+              id="customer-store-name"
+              value={storeName}
+              onChange={(e) => setStoreName(e.target.value)}
+              placeholder="اسم المحل أو المتجر"
+              className="text-right"
             />
           </div>
 

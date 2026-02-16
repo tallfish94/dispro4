@@ -26,6 +26,7 @@ const EditCustomerDialog: React.FC<EditCustomerDialogProps> = ({
   onSuccess,
 }) => {
   const [name, setName] = useState('');
+  const [storeName, setStoreName] = useState('');
   const [phone, setPhone] = useState('');
   const [address, setAddress] = useState('');
   const [wilaya, setWilaya] = useState('');
@@ -39,6 +40,7 @@ const EditCustomerDialog: React.FC<EditCustomerDialogProps> = ({
   useEffect(() => {
     if (open && customer) {
       setName(customer.name || '');
+      setStoreName((customer as any).store_name || '');
       setPhone(customer.phone || '');
       setAddress(customer.address || '');
       setWilaya(customer.wilaya || '');
@@ -75,6 +77,7 @@ const EditCustomerDialog: React.FC<EditCustomerDialogProps> = ({
         .from('customers')
         .update({
           name: name.trim(),
+          store_name: storeName.trim() || null,
           phone: phone.trim() || null,
           address: address.trim() || null,
           wilaya: wilaya || null,
@@ -121,6 +124,17 @@ const EditCustomerDialog: React.FC<EditCustomerDialogProps> = ({
               placeholder="أدخل اسم العميل"
               className="text-right"
               required
+            />
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="edit-store-name">اسم المحل</Label>
+            <Input
+              id="edit-store-name"
+              value={storeName}
+              onChange={(e) => setStoreName(e.target.value)}
+              placeholder="اسم المحل أو المتجر"
+              className="text-right"
             />
           </div>
 
