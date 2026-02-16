@@ -120,7 +120,7 @@ const OrdersPrintView = forwardRef<HTMLDivElement, OrdersPrintViewProps>(
       }
       // Invoice payment method
       if (order.payment_type === 'with_invoice' && order.invoice_payment_method) {
-        const methodMap: Record<string, string> = { cash: '💵', check: '📄', receipt: '🧾', transfer: '🏦' };
+        const methodMap: Record<string, string> = { cash: 'نقد', check: 'شيك', receipt: 'وصل', transfer: 'تحويل' };
         symbols.push(methodMap[order.invoice_payment_method] || '');
       }
       // Pricing subtype from customer
