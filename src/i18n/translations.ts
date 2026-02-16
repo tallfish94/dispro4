@@ -931,6 +931,9 @@ export const translations: Translations = {
   'stock.shortage_cancelled': { ar: 'تم الإلغاء', fr: 'Annulé', en: 'Cancelled' },
   'stock.shortage_done': { ar: 'تم التسوية', fr: 'Résolu', en: 'Resolved' },
   'stock.shortage_resolve_all': { ar: 'تسوية الكل', fr: 'Résoudre tout', en: 'Resolve all' },
+  'stock.product_unavailable': { ar: 'غير متوفر', fr: 'Non disponible', en: 'Unavailable' },
+  'stock.product_unavailable_warning': { ar: 'هذا المنتج غير متوفر حالياً في المخزن. سيتم تسجيل الطلب وقد يتوفر قبل موعد التوصيل، وإن لم يتوفر سيُسجل في الطلبات المعلقة.', fr: 'Ce produit est actuellement indisponible. La commande sera enregistrée et pourrait être disponible avant la livraison.', en: 'This product is currently unavailable. The order will be recorded and may become available before delivery.' },
+  'stock.product_unavailable_short': { ar: 'غير متوفر في المخزن', fr: 'Indisponible en stock', en: 'Out of stock' },
 
   // ==================== Debts ====================
   'debts.payment_confirmation': { ar: 'تأكيد الدفع', fr: 'Confirmation de paiement', en: 'Payment Confirmation' },
