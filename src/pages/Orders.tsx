@@ -366,7 +366,7 @@ const OrdersContent: React.FC = () => {
         open={showPrintDialog}
         onOpenChange={setShowPrintDialog}
         workers={workers}
-        orders={orders || []}
+        orders={(orders || []).filter(o => o.status !== 'cancelled')}
         products={products}
         onPrint={handlePrint}
         onExportCSV={handleExportCSV}
