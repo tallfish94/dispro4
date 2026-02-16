@@ -117,12 +117,16 @@ const DebtDetailsDialog: React.FC<DebtDetailsDialogProps> = ({
                         <Loader2 className="w-4 h-4 animate-spin mx-auto" />
                       ) : payments && payments.length > 0 ? (
                         (() => {
-                          // Calculate running balances (payments are desc, so reverse for cumulative calc)
+                          // Calculate running balances
                           const sorted = [...payments].sort((a, b) => 
                             new Date(a.collected_at).getTime() - new Date(b.collected_at).getTime()
                           );
-                          let cumPaid = 0;
                           const total = Number(debt.total_amount);
+                          // Sum of all debt_payments records
+                          const paymentsSum = sorted.reduce((s, p) => s + Number(p.amount), 0);
+                          // Base paid = amount paid before debt_payments (e.g. at delivery)
+                          const basePaid = Number(debt.paid_amount) - paymentsSum;
+                          let cumPaid = basePaid;
                           const withBalances = sorted.map(p => {
                             cumPaid += Number(p.amount);
                             return { ...p, cumPaid, remaining: total - cumPaid };
