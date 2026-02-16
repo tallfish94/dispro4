@@ -2391,6 +2391,56 @@ export type Database = {
           },
         ]
       }
+      worker_locations: {
+        Row: {
+          accuracy: number | null
+          branch_id: string | null
+          created_at: string
+          heading: number | null
+          id: string
+          is_tracking: boolean
+          latitude: number
+          longitude: number
+          speed: number | null
+          updated_at: string
+          worker_id: string
+        }
+        Insert: {
+          accuracy?: number | null
+          branch_id?: string | null
+          created_at?: string
+          heading?: number | null
+          id?: string
+          is_tracking?: boolean
+          latitude: number
+          longitude: number
+          speed?: number | null
+          updated_at?: string
+          worker_id: string
+        }
+        Update: {
+          accuracy?: number | null
+          branch_id?: string | null
+          created_at?: string
+          heading?: number | null
+          id?: string
+          is_tracking?: boolean
+          latitude?: number
+          longitude?: number
+          speed?: number | null
+          updated_at?: string
+          worker_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "worker_locations_branch_id_fkey"
+            columns: ["branch_id"]
+            isOneToOne: false
+            referencedRelation: "branches"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       worker_roles: {
         Row: {
           branch_id: string | null
