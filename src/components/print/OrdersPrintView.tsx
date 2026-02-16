@@ -321,8 +321,35 @@ const OrdersPrintView = forwardRef<HTMLDivElement, OrdersPrintViewProps>(
                   );
                 })}
                 {isColVisible('total_amount') && (
-                  <td className="center bold">
-                    {getOrderTotalAmount(order) > 0 ? getOrderTotalAmount(order).toLocaleString() : ''}
+                  <td className="center bold" style={{ padding: '2px 1px' }}>
+                    {getOrderTotalAmount(order) > 0 && (
+                      <>
+                        <div>{getOrderTotalAmount(order).toLocaleString()}</div>
+                        {order.payment_type === 'with_invoice' && order.invoice_payment_method === 'cash' && (() => {
+                          const items = orderItems.get(order.id);
+                          if (!items) return null;
+                          const subtotal = items.reduce((sum, item) => {
+                            if (item.total_price && item.total_price > 0) return sum + item.total_price;
+                            if (item.unit_price && item.unit_price > 0) return sum + (item.unit_price * item.quantity);
+                            if (item.product) {
+                              const bp = getBaseUnitPrice(order, item.product);
+                              const m = getBoxMultiplier(item.product);
+                              return sum + (bp * m * item.quantity);
+                            }
+                            return sum;
+                          }, 0);
+                          const total = getOrderTotalAmount(order);
+                          const stampAmount = total - subtotal;
+                          if (stampAmount <= 0) return null;
+                          const stampPct = subtotal > 0 ? Math.round((stampAmount / subtotal) * 100 * 10) / 10 : 0;
+                          return (
+                            <div style={{ fontSize: '5.5pt', opacity: 0.5, fontWeight: 'normal', borderTop: '1px dotted #ccc', marginTop: '1px', paddingTop: '1px' }}>
+                              {tp('print.header.stamp') || 'T'} {stampPct}% = {stampAmount.toLocaleString()}
+                            </div>
+                          );
+                        })()}
+                      </>
+                    )}
                   </td>
                 )}
               </tr>
