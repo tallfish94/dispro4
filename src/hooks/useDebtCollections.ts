@@ -38,14 +38,14 @@ export interface DebtCollection {
   };
 }
 
-// Fetch debts due today or overdue for the current worker
-export const useDueDebts = () => {
+// Fetch debts due on a specific date for the current worker
+export const useDueDebts = (targetDate?: string) => {
   const { user } = useAuth();
 
   return useQuery({
-    queryKey: ['due-debts', user?.id],
+    queryKey: ['due-debts', user?.id, targetDate],
     queryFn: async () => {
-      const today = new Date().toISOString().split('T')[0];
+      const dateToFilter = targetDate || new Date().toISOString().split('T')[0];
 
       const { data, error } = await supabase
         .from('customer_debts')
@@ -56,12 +56,12 @@ export const useDueDebts = () => {
         .eq('worker_id', user!.id)
         .in('status', ['active', 'partially_paid'])
         .not('due_date', 'is', null)
-        .lte('due_date', today)
+        .lte('due_date', dateToFilter)
         .order('due_date', { ascending: true });
 
       if (error) throw error;
 
-      // Filter out debts that have a pending collection for today
+      // Filter out debts that have a pending collection
       const debtIds = (data || []).map(d => d.id);
       if (debtIds.length === 0) return [] as DueDebt[];
 
@@ -76,7 +76,7 @@ export const useDueDebts = () => {
       return (data || []).filter(d => !pendingDebtIds.has(d.id)) as unknown as DueDebt[];
     },
     enabled: !!user?.id,
-    refetchInterval: 60000, // Refetch every minute
+    refetchInterval: 60000,
   });
 };
 

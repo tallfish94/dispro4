@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { Landmark, Check, X, Clock } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useAuth } from '@/contexts/AuthContext';
@@ -10,14 +10,44 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { format } from 'date-fns';
+import { format, addDays } from 'date-fns';
 import { toast } from 'sonner';
 import DebtCollectionDialog from './DebtCollectionDialog';
+
+// Algerian work week: 0=Saturday, 1=Sunday, 2=Monday, 3=Tuesday, 4=Wednesday, 5=Thursday
+const WORK_DAYS = [
+  { num: 0, ar: 'سبت', jsDay: 6 },
+  { num: 1, ar: 'أحد', jsDay: 0 },
+  { num: 2, ar: 'إثن', jsDay: 1 },
+  { num: 3, ar: 'ثلا', jsDay: 2 },
+  { num: 4, ar: 'أرب', jsDay: 3 },
+  { num: 5, ar: 'خمي', jsDay: 4 },
+];
+
+/** Get the next occurrence of a given JS day (0=Sun..6=Sat), including today */
+const getNextDateForJsDay = (jsDay: number): string => {
+  const today = new Date();
+  const todayDay = today.getDay();
+  let diff = jsDay - todayDay;
+  if (diff < 0) diff += 7;
+  const target = addDays(today, diff);
+  return target.toISOString().split('T')[0];
+};
 
 const DebtCollectionsPopover: React.FC = () => {
   const { t } = useLanguage();
   const { role } = useAuth();
-  const { data: dueDebts = [] } = useDueDebts();
+  const [selectedDayNum, setSelectedDayNum] = useState<number | null>(null);
+
+  // Calculate target date based on selected day
+  const targetDate = useMemo(() => {
+    if (selectedDayNum === null) return undefined;
+    const workDay = WORK_DAYS.find(d => d.num === selectedDayNum);
+    if (!workDay) return undefined;
+    return getNextDateForJsDay(workDay.jsDay);
+  }, [selectedDayNum]);
+
+  const { data: dueDebts = [] } = useDueDebts(targetDate);
   const { data: pendingCollections = [] } = usePendingCollections();
   const approveCollection = useApproveCollection();
 
@@ -25,6 +55,8 @@ const DebtCollectionsPopover: React.FC = () => {
 
   const isAdmin = role === 'admin' || role === 'branch_admin';
   const totalCount = dueDebts.length + (isAdmin ? pendingCollections.length : 0);
+
+  const todayJsDay = new Date().getDay();
 
   const handleApprove = async (collectionId: string) => {
     try {
@@ -44,7 +76,32 @@ const DebtCollectionsPopover: React.FC = () => {
     }
   };
 
-  // Always show the icon for all users
+  const dayButtons = (
+    <div className="flex gap-1 p-2 border-b overflow-x-auto">
+      {WORK_DAYS.map(day => {
+        const isToday = day.jsDay === todayJsDay;
+        const isSelected = selectedDayNum === day.num || (selectedDayNum === null && isToday);
+        return (
+          <button
+            key={day.num}
+            onClick={() => setSelectedDayNum(day.num === selectedDayNum ? null : day.num)}
+            className={`flex flex-col items-center min-w-[40px] px-1.5 py-1 rounded-lg text-xs font-bold transition-colors ${
+              isSelected
+                ? 'bg-primary text-primary-foreground'
+                : 'bg-muted/60 hover:bg-muted text-foreground'
+            }`}
+          >
+            <span className="text-[10px] leading-tight">{day.ar}</span>
+            <span className="text-sm leading-tight">{day.num}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+
+  const selectedDateLabel = targetDate
+    ? format(new Date(targetDate + 'T00:00:00'), 'dd/MM/yyyy')
+    : 'اليوم والمتأخرة';
 
   return (
     <>
@@ -76,6 +133,8 @@ const DebtCollectionsPopover: React.FC = () => {
                 </TabsTrigger>
               </TabsList>
               <TabsContent value="due" className="m-0 flex-1">
+                {dayButtons}
+                <p className="text-[10px] text-muted-foreground text-center py-1">{selectedDateLabel}</p>
                 <DueDebtsList debts={dueDebts} onSelect={setSelectedDebt} />
               </TabsContent>
               <TabsContent value="pending" className="m-0 flex-1">
@@ -90,6 +149,8 @@ const DebtCollectionsPopover: React.FC = () => {
           ) : (
             <>
               <div className="p-3 border-b font-bold text-sm">ديون مستحقة</div>
+              {dayButtons}
+              <p className="text-[10px] text-muted-foreground text-center py-1">{selectedDateLabel}</p>
               <DueDebtsList debts={dueDebts} onSelect={setSelectedDebt} />
             </>
           )}
@@ -109,7 +170,7 @@ const DebtCollectionsPopover: React.FC = () => {
 
 const DueDebtsList: React.FC<{ debts: DueDebt[]; onSelect: (d: DueDebt) => void }> = ({ debts, onSelect }) => {
   if (debts.length === 0) {
-    return <div className="p-6 text-center text-sm text-muted-foreground">لا توجد ديون مستحقة اليوم</div>;
+    return <div className="p-6 text-center text-sm text-muted-foreground">لا توجد ديون مستحقة</div>;
   }
 
   return (
