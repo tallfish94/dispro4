@@ -94,13 +94,34 @@ export const useDueDebts = (targetDate?: string) => {
         // 2. If debt has a schedule (daily/weekly), check schedule
         // 3. If no schedule, use due_date
         const targetDayJs = new Date(dateToFilter + 'T00:00:00').getDay();
-        filtered = (data || []).filter(d => {
-          // Manual due_date override: if due_date <= target date, always show
-          if (d.due_date && d.due_date <= dateToFilter) return true;
+        
+        // Helper: check if two dates are in the same ISO week
+        const sameWeek = (d1: string, d2: string) => {
+          const a = new Date(d1 + 'T00:00:00');
+          const b = new Date(d2 + 'T00:00:00');
+          // Get Monday-based week start for both
+          const getWeekStart = (dt: Date) => {
+            const day = dt.getDay();
+            const diff = dt.getDate() - day + (day === 0 ? -6 : 1); // Monday
+            return new Date(dt.getFullYear(), dt.getMonth(), diff).getTime();
+          };
+          return getWeekStart(a) === getWeekStart(b);
+        };
 
+        filtered = (data || []).filter(d => {
           const hasSchedule = d.collection_type === 'daily' || 
             (d.collection_type === 'weekly' && d.collection_days?.length);
+          
+          // If a manual due_date is set within the same week as target date,
+          // it overrides the scheduled day for that week
+          const hasDueDateThisWeek = d.due_date && sameWeek(d.due_date, dateToFilter);
+          
+          if (hasDueDateThisWeek) {
+            // Only show on the manual due_date (or earlier if overdue)
+            return d.due_date! <= dateToFilter;
+          }
 
+          // No manual override this week — use schedule
           if (hasSchedule) {
             if (d.collection_type === 'daily') return true;
             if (d.collection_type === 'weekly' && d.collection_days?.length) {
@@ -109,6 +130,9 @@ export const useDueDebts = (targetDate?: string) => {
               );
             }
           }
+
+          // Fallback: show if due_date <= target (past due)
+          if (d.due_date && d.due_date <= dateToFilter) return true;
 
           return false;
         });

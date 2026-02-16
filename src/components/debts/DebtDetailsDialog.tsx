@@ -116,28 +116,58 @@ const DebtDetailsDialog: React.FC<DebtDetailsDialogProps> = ({
                       {paymentsLoading ? (
                         <Loader2 className="w-4 h-4 animate-spin mx-auto" />
                       ) : payments && payments.length > 0 ? (
-                        payments.map(p => (
-                          <div key={p.id} className="flex items-center justify-between text-xs border-b border-muted/50 pb-1 last:border-0">
-                            <span className="flex items-center gap-1">
-                              <Banknote className="w-3 h-3" />
-                              {Number(p.amount) === 0 
-                                ? <span className="text-muted-foreground">{t('debts.visit_no_payment')}</span>
-                                : <>{Number(p.amount).toLocaleString()} DA</>
-                              }
-                              <span className="text-muted-foreground">({t(`debts.method_${p.payment_method}`)})</span>
-                            </span>
-                            <div className="flex flex-col items-end">
-                              <span className="text-muted-foreground">
-                                {format(new Date(p.collected_at), 'dd/MM HH:mm')}
-                              </span>
-                              {p.worker && (
-                                <span className="text-muted-foreground text-[10px]">
-                                  {t('debts.collector')}: {p.worker.full_name}
+                        (() => {
+                          // Calculate running balances (payments are desc, so reverse for cumulative calc)
+                          const sorted = [...payments].sort((a, b) => 
+                            new Date(a.collected_at).getTime() - new Date(b.collected_at).getTime()
+                          );
+                          let cumPaid = 0;
+                          const total = Number(debt.total_amount);
+                          const withBalances = sorted.map(p => {
+                            cumPaid += Number(p.amount);
+                            return { ...p, cumPaid, remaining: total - cumPaid };
+                          });
+                          // Display in desc order
+                          withBalances.reverse();
+                          
+                          return withBalances.map(p => (
+                            <div key={p.id} className="border-b border-muted/50 pb-1.5 last:border-0 space-y-0.5">
+                              <div className="flex items-center justify-between text-xs">
+                                <span className="flex items-center gap-1">
+                                  <Banknote className="w-3 h-3" />
+                                  {Number(p.amount) === 0 
+                                    ? <span className="text-muted-foreground">{t('debts.visit_no_payment')}</span>
+                                    : <>{Number(p.amount).toLocaleString()} DA</>
+                                  }
+                                  <span className="text-muted-foreground">({t(`debts.method_${p.payment_method}`)})</span>
                                 </span>
+                                <div className="flex flex-col items-end">
+                                  <span className="text-muted-foreground">
+                                    {format(new Date(p.collected_at), 'dd/MM HH:mm')}
+                                  </span>
+                                  {p.worker && (
+                                    <span className="text-muted-foreground text-[10px]">
+                                      {t('debts.collector')}: {p.worker.full_name}
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+                              {Number(p.amount) > 0 && (
+                                <div className="flex items-center gap-3 text-[10px] mr-4">
+                                  <span className="text-green-600 dark:text-green-400">
+                                    {t('debts.paid_amount')}: {p.cumPaid.toLocaleString()} DA
+                                  </span>
+                                  <span className="text-destructive">
+                                    {t('debts.remaining')}: {Math.max(0, p.remaining).toLocaleString()} DA
+                                  </span>
+                                </div>
+                              )}
+                              {p.notes && (
+                                <p className="text-[10px] text-muted-foreground mr-4">{p.notes}</p>
                               )}
                             </div>
-                          </div>
-                        ))
+                          ));
+                        })()
                       ) : (
                         <p className="text-xs text-center text-muted-foreground">لا توجد مدفوعات</p>
                       )}
