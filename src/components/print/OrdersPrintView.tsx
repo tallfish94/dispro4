@@ -99,6 +99,28 @@ const OrdersPrintView = forwardRef<HTMLDivElement, OrdersPrintViewProps>(
       return acc;
     }, {} as Record<string, number>);
 
+    // Get the box multiplier for a product (how many units per box)
+    const getBoxMultiplier = (product: Product): number => {
+      if (product.pricing_unit === 'kg' && product.weight_per_box) {
+        return product.weight_per_box;
+      } else if (product.pricing_unit === 'piece' && product.pieces_per_box > 1) {
+        return product.pieces_per_box;
+      }
+      return 1; // box pricing or no multiplier
+    };
+
+    // Get the base unit price for a product based on order payment type
+    const getBaseUnitPrice = (order: OrderWithDetails, product: Product): number => {
+      if (order.payment_type === 'with_invoice') {
+        return product.price_invoice || 0;
+      }
+      const subtype = order.customer?.default_price_subtype;
+      if (subtype === 'super_gros') return product.price_super_gros || 0;
+      if (subtype === 'gros') return product.price_gros || 0;
+      if (subtype === 'retail') return product.price_retail || 0;
+      return product.price_no_invoice || product.price_gros || 0;
+    };
+
     // Calculate total amount per order from items
     const getOrderTotalAmount = (order: OrderWithDetails): number => {
       // First try order.total_amount
@@ -111,15 +133,33 @@ const OrdersPrintView = forwardRef<HTMLDivElement, OrdersPrintViewProps>(
       return items.reduce((sum, item) => {
         // Try total_price first
         if (item.total_price && item.total_price > 0) return sum + item.total_price;
-        // Then try unit_price * quantity
+        // Then try unit_price * quantity (unit_price already includes box multiplier)
         if (item.unit_price && item.unit_price > 0) return sum + (item.unit_price * item.quantity);
-        // Fallback: use product prices
+        // Fallback: use product prices with box multiplier
         if (item.product) {
-          const price = item.product.price_invoice || item.product.price_no_invoice || item.product.price_gros || 0;
-          return sum + (price * item.quantity);
+          const basePrice = getBaseUnitPrice(order, item.product);
+          const multiplier = getBoxMultiplier(item.product);
+          return sum + (basePrice * multiplier * item.quantity);
         }
         return sum;
       }, 0);
+    };
+
+    // Get unit price for a specific order and product (price per box)
+    const getItemUnitPrice = (order: OrderWithDetails, productId: string): number => {
+      // First try from order_items
+      const items = orderItems.get(order.id);
+      if (items) {
+        const item = items.find(i => i.product_id === productId);
+        if (item?.unit_price && item.unit_price > 0) return item.unit_price;
+      }
+      // Fallback: calculate box price from product pricing
+      const product = products.find(p => p.id === productId);
+      if (!product) return 0;
+      
+      const basePrice = getBaseUnitPrice(order, product);
+      const multiplier = getBoxMultiplier(product);
+      return basePrice * multiplier;
     };
 
     // Grand total of all orders
@@ -141,31 +181,7 @@ const OrdersPrintView = forwardRef<HTMLDivElement, OrdersPrintViewProps>(
       return '';
     };
 
-    // Get unit price for a specific order and product based on payment type
-    const getItemUnitPrice = (order: OrderWithDetails, productId: string): number => {
-      // First try from order_items
-      const items = orderItems.get(order.id);
-      if (items) {
-        const item = items.find(i => i.product_id === productId);
-        if (item?.unit_price && item.unit_price > 0) return item.unit_price;
-      }
-      // Fallback: calculate from product pricing based on order payment type
-      const product = products.find(p => p.id === productId);
-      if (!product) return 0;
-      
-      if (order.payment_type === 'with_invoice') {
-        return product.price_invoice || 0;
-      } else {
-        // without_invoice - use customer's default_price_subtype
-        const subtype = order.customer?.default_price_subtype;
-        if (subtype === 'super_gros') return product.price_super_gros || 0;
-        if (subtype === 'gros') return product.price_gros || 0;
-        if (subtype === 'retail') return product.price_retail || 0;
-        return product.price_no_invoice || product.price_gros || 0;
-      }
-    };
 
-    // Get payment/pricing symbols for an order (dynamic with print language)
     const getOrderSymbols = (order: OrderWithDetails): string => {
       const symbols: string[] = [];
       // Payment type
