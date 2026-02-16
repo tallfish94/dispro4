@@ -117,8 +117,11 @@ const DebtDetailsDialog: React.FC<DebtDetailsDialogProps> = ({
                       <div className="bg-muted/50 px-3 py-1.5 border-b border-border/50">
                         <span className="text-[11px] font-medium text-muted-foreground">سجل المدفوعات</span>
                       </div>
-                      <ScrollArea className="max-h-52" style={{ overscrollBehavior: 'contain' }}>
-                        <div className="p-1.5">
+                      <div
+                        className="max-h-52 overflow-y-auto p-1.5"
+                        style={{ WebkitOverflowScrolling: 'touch', touchAction: 'pan-y', overscrollBehavior: 'contain' }}
+                        onTouchMove={e => e.stopPropagation()}
+                      >
                           {paymentsLoading ? (
                             <Loader2 className="w-4 h-4 animate-spin mx-auto my-3" />
                           ) : payments && payments.length > 0 ? (
@@ -136,20 +139,19 @@ const DebtDetailsDialog: React.FC<DebtDetailsDialogProps> = ({
                               });
                               withBalances.reverse();
                               
-                              return withBalances.map((p, idx) => {
+                              return withBalances.map((p) => {
                                 const isVisit = Number(p.amount) === 0;
                                 const isPhone = p.notes?.includes('اتصال هاتفي');
                                 
                                 return (
                                   <div
                                     key={p.id}
-                                    className={`rounded-md p-2 mb-1.5 last:mb-0 text-xs transition-colors ${
+                                    className={`rounded-md p-2 mb-1.5 last:mb-0 text-xs ${
                                       isVisit
                                         ? 'bg-muted/40 border border-dashed border-border/60'
                                         : 'bg-background border border-border shadow-sm'
                                     }`}
                                   >
-                                    {/* Top row: icon + amount + date */}
                                     <div className="flex items-center justify-between">
                                       <span className="flex items-center gap-1.5 font-medium">
                                         {isVisit ? (
@@ -178,7 +180,6 @@ const DebtDetailsDialog: React.FC<DebtDetailsDialogProps> = ({
                                       </span>
                                     </div>
 
-                                    {/* Balance row for payments */}
                                     {!isVisit && (
                                       <div className="flex items-center gap-3 text-[10px] mt-1 mr-5">
                                         <span className="text-primary">
@@ -190,7 +191,6 @@ const DebtDetailsDialog: React.FC<DebtDetailsDialogProps> = ({
                                       </div>
                                     )}
 
-                                    {/* Worker + notes */}
                                     <div className="flex items-center justify-between mt-0.5">
                                       {p.worker && (
                                         <span className="text-[10px] text-muted-foreground">
@@ -208,8 +208,7 @@ const DebtDetailsDialog: React.FC<DebtDetailsDialogProps> = ({
                           ) : (
                             <p className="text-xs text-center text-muted-foreground py-3">لا توجد مدفوعات</p>
                           )}
-                        </div>
-                      </ScrollArea>
+                      </div>
                     </div>
                   )}
 
