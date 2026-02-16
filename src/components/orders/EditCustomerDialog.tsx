@@ -52,8 +52,10 @@ const EditCustomerDialog: React.FC<EditCustomerDialogProps> = ({
   const handleLocationChange = (lat: number, lng: number, addressText?: string) => {
     setLatitude(lat);
     setLongitude(lng);
-    if (addressText && !address) {
-      setAddress(addressText);
+    if (addressText) {
+      const parts = addressText.split(',').map(p => p.trim()).filter(Boolean);
+      const formattedAddress = parts.join(' - ');
+      setAddress(formattedAddress);
     }
   };
 
