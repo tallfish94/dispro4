@@ -631,6 +631,8 @@ export const translations: Translations = {
   'print.symbol.super_gros': { ar: 'سغ', fr: 'SG', en: 'SG' },
   'print.symbol.gros': { ar: 'غ', fr: 'G', en: 'G' },
   'print.symbol.retail': { ar: 'ت', fr: 'D', en: 'R' },
+  'print.unit.kg': { ar: 'كغ', fr: 'kg', en: 'kg' },
+  'print.unit.pc': { ar: 'ق', fr: 'pcs', en: 'pcs' },
   'print.header.total': { ar: 'المجموع', fr: 'Total', en: 'Total' },
   'print.header.total_amount': { ar: 'المبلغ', fr: 'Montant', en: 'Amount' },
   'print.header.print_date': { ar: 'تاريخ الطباعة', fr: 'Date d\'impression', en: 'Print Date' },
