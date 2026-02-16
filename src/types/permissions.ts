@@ -52,6 +52,7 @@ export const RESOURCE_NAMES: Record<string, string> = {
   orders: 'الطلبيات',
   supervision: 'الإشراف',
   all: 'الكل',
+  customer_debts: 'ديون العملاء',
   activity_logs: 'سجل الأحداث',
 };
 

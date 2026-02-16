@@ -141,6 +141,11 @@ export const useNavigation = () => {
       moreItems.push({ path: '/products', icon: Package, label: t('nav.products') });
     }
 
+    // Customer debts - for workers with debt collection permission
+    if (hasPermission('page_customer_debts') || hasPermission('view_customer_debts') || hasPermission('collect_debts')) {
+      moreItems.push({ path: '/customer-debts', icon: Banknote, label: t('debts.title') });
+    }
+
     // Expenses - always available for workers
     moreItems.push({ path: '/expenses', icon: Wallet, label: t('expenses.my_expenses') });
 
