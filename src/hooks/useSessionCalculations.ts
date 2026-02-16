@@ -61,9 +61,13 @@ export const useSessionCalculations = (params: SessionCalcParams | null) => {
       if (!params) return getEmptyCalculations();
 
       const { workerId, periodStart, periodEnd } = params;
-      // Use Algeria timezone (UTC+1) for accurate local date filtering
-      const periodStartTz = periodStart + 'T00:00:00+01:00';
-      const periodEndTz = periodEnd + 'T23:59:59+01:00';
+      // Support both date-only (yyyy-MM-dd) and datetime-local (yyyy-MM-ddTHH:mm) formats
+      const periodStartTz = periodStart.includes('T') 
+        ? periodStart + ':00+01:00' 
+        : periodStart + 'T00:00:00+01:00';
+      const periodEndTz = periodEnd.includes('T') 
+        ? periodEnd + ':00+01:00' 
+        : periodEnd + 'T23:59:59+01:00';
 
       // 1. Fetch delivered orders with their items and product prices
       const { data: orders } = await supabase

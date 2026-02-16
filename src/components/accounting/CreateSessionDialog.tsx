@@ -12,6 +12,7 @@ import { useSessionCalculations, SessionCalculations } from '@/hooks/useSessionC
 import { useCreateSession, useUpdateFullSession, AccountingSession, AccountingSessionItem } from '@/hooks/useAccountingSessions';
 import { useCreateWorkerDebt } from '@/hooks/useWorkerDebts';
 import { toast } from 'sonner';
+import { supabase } from '@/integrations/supabase/client';
 import { format } from 'date-fns';
 import ProductStockSummary from './ProductStockSummary';
 import SalesDetailsSummary from './SalesDetailsSummary';
@@ -32,9 +33,17 @@ const CreateSessionDialog: React.FC<CreateSessionDialogProps> = ({ open, onOpenC
   const updateSession = useUpdateFullSession();
   const createWorkerDebt = useCreateWorkerDebt();
   const [deficitRegistered, setDeficitRegistered] = useState(false);
-  const today = format(new Date(), 'yyyy-MM-dd');
-  const [periodStart, setPeriodStart] = useState(today);
-  const [periodEnd, setPeriodEnd] = useState(today);
+  const nowLocal = () => {
+    const now = new Date();
+    // Algeria UTC+1
+    const algeriaOffset = 1 * 60;
+    const localMs = now.getTime() + (algeriaOffset + now.getTimezoneOffset()) * 60000;
+    const d = new Date(localMs);
+    return format(d, "yyyy-MM-dd'T'HH:mm");
+  };
+  const todayStart = () => format(new Date(), "yyyy-MM-dd") + 'T00:00';
+  const [periodStart, setPeriodStart] = useState(todayStart());
+  const [periodEnd, setPeriodEnd] = useState(nowLocal());
   const [sessionNotes, setSessionNotes] = useState('');
   const [actualCash, setActualCash] = useState('');
   const [coinAmount, setCoinAmount] = useState('');
@@ -45,18 +54,46 @@ const CreateSessionDialog: React.FC<CreateSessionDialogProps> = ({ open, onOpenC
   useEffect(() => {
     if (open) {
       if (editSession) {
-        setPeriodStart(editSession.period_start);
-        setPeriodEnd(editSession.period_end);
+        // Ensure edit values have time component
+        const ps = editSession.period_start.includes('T') ? editSession.period_start.slice(0, 16) : editSession.period_start + 'T00:00';
+        const pe = editSession.period_end.includes('T') ? editSession.period_end.slice(0, 16) : editSession.period_end + 'T23:59';
+        setPeriodStart(ps);
+        setPeriodEnd(pe);
         setSessionNotes(editSession.notes || '');
-        // Pre-fill actual cash and coin from session items
         const cashItem = editSession.items?.find(i => i.item_type === 'physical_cash');
         const coinItem = editSession.items?.find(i => i.item_type === 'coin_amount');
         setActualCash(cashItem ? String(Number(cashItem.actual_amount)) : '');
         setCoinAmount(coinItem ? String(Number(coinItem.actual_amount)) : '');
       } else {
-        const todayStr = format(new Date(), 'yyyy-MM-dd');
-        setPeriodStart(todayStr);
-        setPeriodEnd(todayStr);
+        // Fetch last session for this worker to set periodStart after it
+        const fetchLastSession = async () => {
+          if (!selectedWorkerId) return;
+          const { data } = await supabase
+            .from('accounting_sessions')
+            .select('completed_at, period_end')
+            .eq('worker_id', selectedWorkerId)
+            .eq('status', 'completed')
+            .order('completed_at', { ascending: false })
+            .limit(1);
+          
+          if (data && data.length > 0) {
+            const lastEnd = data[0].completed_at || data[0].period_end;
+            if (lastEnd) {
+              // Use the completed_at timestamp as the new start
+              const d = new Date(lastEnd);
+              const algeriaOffset = 1 * 60;
+              const localMs = d.getTime() + (algeriaOffset + d.getTimezoneOffset()) * 60000;
+              const localDate = new Date(localMs);
+              setPeriodStart(format(localDate, "yyyy-MM-dd'T'HH:mm"));
+            } else {
+              setPeriodStart(todayStart());
+            }
+          } else {
+            setPeriodStart(todayStart());
+          }
+        };
+        fetchLastSession();
+        setPeriodEnd(nowLocal());
         setSessionNotes('');
         setActualCash('');
         setCoinAmount('');
@@ -64,7 +101,7 @@ const CreateSessionDialog: React.FC<CreateSessionDialogProps> = ({ open, onOpenC
       setDeficitRegistered(false);
       setIsSubmitting(false);
     }
-  }, [open, editSession]);
+  }, [open, editSession, selectedWorkerId]);
 
   const calcParams = selectedWorkerId && periodStart && periodEnd
     ? { workerId: selectedWorkerId, branchId: activeBranch?.id, periodStart, periodEnd }
@@ -150,11 +187,11 @@ const CreateSessionDialog: React.FC<CreateSessionDialogProps> = ({ open, onOpenC
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
                 <Label className="text-xs">{t('accounting.period_start')}</Label>
-                <Input type="date" value={periodStart} onChange={e => setPeriodStart(e.target.value)} />
+                <Input type="datetime-local" value={periodStart} onChange={e => setPeriodStart(e.target.value)} className="text-xs" />
               </div>
               <div className="space-y-1">
                 <Label className="text-xs">{t('accounting.period_end')}</Label>
-                <Input type="date" value={periodEnd} onChange={e => setPeriodEnd(e.target.value)} />
+                <Input type="datetime-local" value={periodEnd} onChange={e => setPeriodEnd(e.target.value)} className="text-xs" />
               </div>
             </div>
 
