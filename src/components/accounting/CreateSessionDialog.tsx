@@ -5,11 +5,12 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { Loader2, Calculator, Receipt, Banknote, CreditCard, ArrowDownCircle, ArrowUpCircle, Wallet, TrendingDown, Coins } from 'lucide-react';
+import { Loader2, Calculator, Receipt, Banknote, CreditCard, ArrowDownCircle, ArrowUpCircle, Wallet, TrendingDown, Coins, AlertTriangle } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { useSessionCalculations, SessionCalculations } from '@/hooks/useSessionCalculations';
 import { useCreateSession } from '@/hooks/useAccountingSessions';
+import { useCreateWorkerDebt } from '@/hooks/useWorkerDebts';
 import { toast } from 'sonner';
 import { format } from 'date-fns';
 import ProductStockSummary from './ProductStockSummary';
@@ -27,7 +28,8 @@ const CreateSessionDialog: React.FC<CreateSessionDialogProps> = ({ open, onOpenC
   const { t, dir } = useLanguage();
   const { activeBranch } = useAuth();
   const createSession = useCreateSession();
-
+  const createWorkerDebt = useCreateWorkerDebt();
+  const [deficitRegistered, setDeficitRegistered] = useState(false);
   const today = format(new Date(), 'yyyy-MM-dd');
   const [periodStart, setPeriodStart] = useState(today);
   const [periodEnd, setPeriodEnd] = useState(today);
@@ -45,6 +47,7 @@ const CreateSessionDialog: React.FC<CreateSessionDialogProps> = ({ open, onOpenC
       setSessionNotes('');
       setActualCash('');
       setCoinAmount('');
+      setDeficitRegistered(false);
     }
   }, [open]);
 
@@ -246,6 +249,42 @@ const CreateSessionDialog: React.FC<CreateSessionDialogProps> = ({ open, onOpenC
                         {cashDifference >= 0 ? '+' : ''}{fmt(cashDifference)} DA
                       </p>
                     </div>
+                  )}
+
+                  {/* Deficit Button */}
+                  {actualCash !== '' && cashDifference < 0 && !deficitRegistered && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="destructive"
+                      className="w-full text-xs"
+                      onClick={async () => {
+                        try {
+                          await createWorkerDebt.mutateAsync({
+                            worker_id: selectedWorkerId,
+                            amount: Math.abs(cashDifference),
+                            debt_type: 'deficit',
+                            session_id: undefined,
+                            description: `عجز جلسة محاسبة ${format(new Date(), 'dd/MM/yyyy')}`,
+                          });
+                          setDeficitRegistered(true);
+                          toast.success('تم تسجيل العجز كدين على العامل');
+                        } catch {
+                          toast.error('خطأ في تسجيل العجز');
+                        }
+                      }}
+                      disabled={createWorkerDebt.isPending}
+                    >
+                      {createWorkerDebt.isPending ? (
+                        <Loader2 className="w-3 h-3 animate-spin ml-1" />
+                      ) : (
+                        <AlertTriangle className="w-3 h-3 ml-1" />
+                      )}
+                      تسجيل العجز كدين على العامل ({fmt(Math.abs(cashDifference))} DA)
+                    </Button>
+                  )}
+                  {deficitRegistered && (
+                    <p className="text-xs text-center text-green-600 font-medium">✓ تم تسجيل العجز كدين على العامل</p>
                   )}
 
                   {/* Coin amount (الصرف) */}
