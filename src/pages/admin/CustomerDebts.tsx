@@ -49,9 +49,12 @@ const CustomerDebts: React.FC = () => {
       }
       groups[cId].debts.push(debt);
       groups[cId].totalRemaining += Number(debt.remaining_amount);
-      // Track latest due_date
-      if (debt.due_date && (!groups[cId].nextDueDate || debt.due_date > groups[cId].nextDueDate)) {
-        groups[cId].nextDueDate = debt.due_date;
+      // Track nearest upcoming due_date (or most recent if all past)
+      if (debt.due_date && debt.status !== 'paid') {
+        const current = groups[cId].nextDueDate;
+        if (!current || debt.due_date < current) {
+          groups[cId].nextDueDate = debt.due_date;
+        }
       }
     });
 
@@ -150,7 +153,10 @@ const CustomerDebts: React.FC = () => {
                         <Calendar className="w-3 h-3 text-muted-foreground" />
                         <span className="text-muted-foreground">{t('debts.next_due')}:</span>
                         <span className={new Date(group.nextDueDate) < new Date() ? 'text-destructive font-medium' : 'text-primary font-medium'}>
-                          {format(new Date(group.nextDueDate), 'dd/MM/yyyy')}
+                          {group.nextDueDate.includes('T') 
+                            ? format(new Date(group.nextDueDate), 'dd/MM/yyyy HH:mm')
+                            : format(new Date(group.nextDueDate), 'dd/MM/yyyy')
+                          }
                         </span>
                       </div>
                     )}
