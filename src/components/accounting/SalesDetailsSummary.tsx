@@ -64,6 +64,13 @@ const SalesDetailsSummary: React.FC<SalesDetailsSummaryProps> = ({ workerId, per
   const { t, dir } = useLanguage();
   const [selectedCustomer, setSelectedCustomer] = useState<CustomerSummary | null>(null);
 
+  // Helper to convert period values to proper timestamptz
+  const toTz = (v: string, isEnd: boolean) => {
+    if (v.includes('+') || v.includes('Z')) return v;
+    if (v.includes('T')) return v + ':00+01:00';
+    return isEnd ? v + 'T23:59:59+01:00' : v + 'T00:00:00+01:00';
+  };
+
   // Fetch all orders grouped by customer
   const { data: customerSummaries, isLoading } = useQuery({
     queryKey: ['sales-by-customer', workerId, periodStart, periodEnd],
@@ -73,8 +80,8 @@ const SalesDetailsSummary: React.FC<SalesDetailsSummaryProps> = ({ workerId, per
         .select('id, customer_id, total_amount, payment_status, payment_type, partial_amount, notes, updated_at, customer:customers(name)')
         .eq('assigned_worker_id', workerId)
         .eq('status', 'delivered')
-        .gte('updated_at', periodStart + 'T00:00:00+01:00')
-        .lte('updated_at', periodEnd + 'T23:59:59+01:00')
+        .gte('updated_at', toTz(periodStart, false))
+        .lte('updated_at', toTz(periodEnd, true))
         .order('updated_at', { ascending: false });
 
       if (!deliveredOrders || deliveredOrders.length === 0) return [];
@@ -159,8 +166,8 @@ const SalesDetailsSummary: React.FC<SalesDetailsSummaryProps> = ({ workerId, per
         .select('id, total_amount, paid_amount, remaining_amount, status, due_date, notes')
         .eq('customer_id', selectedCustomer.customer_id)
         .eq('worker_id', workerId)
-        .gte('created_at', periodStart + 'T00:00:00+01:00')
-        .lte('created_at', periodEnd + 'T23:59:59+01:00');
+        .gte('created_at', toTz(periodStart, false))
+        .lte('created_at', toTz(periodEnd, true));
       return (data || []).map(d => ({
         ...d,
         total_amount: Number(d.total_amount),
