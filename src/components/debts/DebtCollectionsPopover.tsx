@@ -48,13 +48,15 @@ const DebtCollectionsPopover: React.FC = () => {
   }, [selectedDayNum]);
 
   const { data: dueDebts = [] } = useDueDebts(targetDate);
+  const { data: todayDebts = [] } = useDueDebts(undefined); // Always today — for badge count
   const { data: pendingCollections = [] } = usePendingCollections();
   const approveCollection = useApproveCollection();
 
   const [selectedDebt, setSelectedDebt] = useState<DueDebt | null>(null);
 
   const isAdmin = role === 'admin' || role === 'branch_admin';
-  const totalCount = dueDebts.length + (isAdmin ? pendingCollections.length : 0);
+  // Badge always shows TODAY's count, not the selected day
+  const totalCount = todayDebts.length + (isAdmin ? pendingCollections.length : 0);
 
   const todayJsDay = new Date().getDay();
 
