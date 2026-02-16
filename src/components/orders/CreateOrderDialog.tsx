@@ -635,7 +635,7 @@ const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({ open, onOpenChang
                       </div>
                       <div className="flex items-center justify-between text-sm">
                         <span className="text-muted-foreground">{t('common.quantity')}:</span>
-                          <span className="font-medium">{orderTotals.totalItems} {t('common.piece')}</span>
+                          <span className="font-medium">{orderTotals.totalItems} {orderTotals.totalItems > 1 ? t('common.boxes') : t('common.box')}</span>
                         </div>
                         {orderTotals.subtotal > 0 && (
                           <>
