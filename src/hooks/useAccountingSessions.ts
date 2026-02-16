@@ -2,6 +2,17 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 
+export interface AccountingSessionItem {
+  id: string;
+  session_id: string;
+  item_type: string;
+  expected_amount: number;
+  actual_amount: number;
+  difference: number;
+  notes: string | null;
+  created_at: string;
+}
+
 export interface AccountingSession {
   id: string;
   worker_id: string;
@@ -16,18 +27,9 @@ export interface AccountingSession {
   completed_at: string | null;
   worker?: { id: string; full_name: string; username: string };
   manager?: { id: string; full_name: string };
+  items?: AccountingSessionItem[];
 }
 
-export interface AccountingSessionItem {
-  id: string;
-  session_id: string;
-  item_type: string;
-  expected_amount: number;
-  actual_amount: number;
-  difference: number;
-  notes: string | null;
-  created_at: string;
-}
 
 export const useAccountingSessions = (filters?: { status?: string }) => {
   const { activeBranch } = useAuth();
@@ -39,7 +41,8 @@ export const useAccountingSessions = (filters?: { status?: string }) => {
         .select(`
           *,
           worker:workers!accounting_sessions_worker_id_fkey(id, full_name, username),
-          manager:workers!accounting_sessions_manager_id_fkey(id, full_name)
+          manager:workers!accounting_sessions_manager_id_fkey(id, full_name),
+          items:accounting_session_items(*)
         `)
         .order('created_at', { ascending: false });
 

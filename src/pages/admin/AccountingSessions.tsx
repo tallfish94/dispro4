@@ -3,14 +3,22 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Loader2, Calculator, User, Calendar, ClipboardList } from 'lucide-react';
+import { Loader2, Calculator, User, Calendar, ClipboardList, TrendingUp, TrendingDown, Banknote, ArrowDownCircle, CreditCard, AlertTriangle } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useAuth } from '@/contexts/AuthContext';
-import { useAccountingSessions, AccountingSession } from '@/hooks/useAccountingSessions';
+import { useAccountingSessions, AccountingSession, AccountingSessionItem } from '@/hooks/useAccountingSessions';
 import CreateSessionDialog from '@/components/accounting/CreateSessionDialog';
 import SessionDetailsDialog from '@/components/accounting/SessionDetailsDialog';
 import { supabase } from '@/integrations/supabase/client';
 import { format } from 'date-fns';
+
+const fmt = (n: number) => n.toLocaleString();
+
+const getItemAmount = (items: AccountingSessionItem[] | undefined, type: string, field: 'expected_amount' | 'actual_amount' = 'actual_amount') => {
+  if (!items) return 0;
+  const item = items.find(i => i.item_type === type);
+  return item ? Number(item[field]) : 0;
+};
 
 const AccountingSessions: React.FC = () => {
   const { t } = useLanguage();
@@ -116,34 +124,65 @@ const AccountingSessions: React.FC = () => {
         </Card>
       ) : (
         <div className="space-y-2">
-          {sessions.map(session => (
-            <Card
-              key={session.id}
-              className="cursor-pointer hover:shadow-md transition-shadow active:scale-[0.99]"
-              onClick={() => setSelectedSession(session)}
-            >
-              <CardContent className="p-3">
-                <div className="flex items-center justify-between mb-2">
-                  <div className="flex items-center gap-2">
-                    <User className="w-4 h-4 text-muted-foreground" />
-                    <span className="font-bold">{session.worker?.full_name}</span>
+          {sessions.map(session => {
+            const totalSales = getItemAmount(session.items, 'total_sales');
+            const physicalCashExpected = getItemAmount(session.items, 'physical_cash', 'expected_amount');
+            const physicalCashActual = getItemAmount(session.items, 'physical_cash', 'actual_amount');
+            const newDebts = getItemAmount(session.items, 'new_debts');
+            const debtCollections = getItemAmount(session.items, 'debt_collections_total');
+            const expenses = getItemAmount(session.items, 'expenses');
+            const cashDiff = physicalCashActual - physicalCashExpected;
+
+            return (
+              <Card
+                key={session.id}
+                className="cursor-pointer hover:shadow-md transition-shadow active:scale-[0.99]"
+                onClick={() => setSelectedSession(session)}
+              >
+                <CardContent className="p-3">
+                  <div className="flex items-center justify-between mb-2">
+                    <div className="flex items-center gap-2">
+                      <User className="w-4 h-4 text-muted-foreground" />
+                      <span className="font-bold">{session.worker?.full_name}</span>
+                    </div>
+                    <Badge className={statusColor(session.status)}>
+                      {t(`accounting.status_${session.status}`)}
+                    </Badge>
                   </div>
-                  <Badge className={statusColor(session.status)}>
-                    {t(`accounting.status_${session.status}`)}
-                  </Badge>
-                </div>
-                <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                  <Calendar className="w-3 h-3" />
-                  <span>{format(new Date(session.session_date), 'dd/MM/yyyy')}</span>
-                  <span>•</span>
-                  <span>{t('accounting.period')}: {session.period_start} → {session.period_end}</span>
-                </div>
-                {session.notes && (
-                  <p className="text-xs text-muted-foreground mt-1 truncate">{session.notes}</p>
-                )}
-              </CardContent>
-            </Card>
-          ))}
+                  <div className="flex items-center gap-2 text-xs text-muted-foreground mb-2">
+                    <Calendar className="w-3 h-3" />
+                    <span>{format(new Date(session.session_date), 'dd/MM/yyyy')}</span>
+                    <span>•</span>
+                    <span>{t('accounting.period')}: {session.period_start} → {session.period_end}</span>
+                  </div>
+
+                  {/* Financial Summary */}
+                  {session.items && session.items.length > 0 && (
+                    <div className="grid grid-cols-3 gap-1.5 pt-2 border-t">
+                      <MiniStat icon={<TrendingUp className="w-3 h-3" />} label={t('accounting.total_sales')} value={totalSales} />
+                      <MiniStat icon={<Banknote className="w-3 h-3" />} label={t('accounting.physical_cash')} value={physicalCashActual} color="green" />
+                      <MiniStat icon={<TrendingDown className="w-3 h-3" />} label={t('accounting.new_debts')} value={newDebts} color="red" />
+                      <MiniStat icon={<ArrowDownCircle className="w-3 h-3" />} label={t('accounting.debt_collections')} value={debtCollections} color="orange" />
+                      <MiniStat icon={<CreditCard className="w-3 h-3" />} label={t('accounting.expenses')} value={expenses} />
+                      <div className={`rounded p-1.5 text-center ${cashDiff >= 0 ? 'bg-green-50 dark:bg-green-900/10' : 'bg-destructive/10'}`}>
+                        <p className="text-[9px] text-muted-foreground flex items-center justify-center gap-0.5">
+                          <AlertTriangle className="w-2.5 h-2.5" />
+                          {cashDiff >= 0 ? t('accounting.surplus') || 'فائض' : t('accounting.deficit') || 'عجز'}
+                        </p>
+                        <p className={`text-xs font-bold ${cashDiff >= 0 ? 'text-green-600' : 'text-destructive'}`}>
+                          {cashDiff >= 0 ? '+' : ''}{fmt(cashDiff)}
+                        </p>
+                      </div>
+                    </div>
+                  )}
+
+                  {session.notes && (
+                    <p className="text-xs text-muted-foreground mt-1 truncate">{session.notes}</p>
+                  )}
+                </CardContent>
+              </Card>
+            );
+          })}
         </div>
       )}
 
@@ -166,5 +205,23 @@ const AccountingSessions: React.FC = () => {
     </div>
   );
 };
+
+// Mini stat for session card
+const MiniStat: React.FC<{ icon: React.ReactNode; label: string; value: number; color?: string }> = ({ icon, label, value, color }) => (
+  <div className="rounded bg-muted/50 p-1.5 text-center">
+    <p className="text-[9px] text-muted-foreground flex items-center justify-center gap-0.5">
+      {icon}
+      {label}
+    </p>
+    <p className={`text-xs font-bold ${
+      color === 'green' ? 'text-green-600' :
+      color === 'red' ? 'text-destructive' :
+      color === 'orange' ? 'text-orange-600' :
+      ''
+    }`}>
+      {fmt(value)}
+    </p>
+  </div>
+);
 
 export default AccountingSessions;
