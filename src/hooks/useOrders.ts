@@ -126,7 +126,7 @@ export const useCreateOrder = () => {
       totalAmount
     }: { 
       customerId: string; 
-      items: { productId: string; quantity: number }[];
+      items: { productId: string; quantity: number; unitPrice?: number; totalPrice?: number }[];
       notes?: string;
       deliveryDate?: string;
       paymentType?: 'with_invoice' | 'without_invoice';
@@ -154,11 +154,13 @@ export const useCreateOrder = () => {
 
       if (orderError) throw orderError;
 
-      // Create order items
+      // Create order items with prices
       const orderItems = items.map(item => ({
         order_id: order.id,
         product_id: item.productId,
         quantity: item.quantity,
+        unit_price: item.unitPrice || 0,
+        total_price: item.totalPrice || 0,
       }));
 
       const { error: itemsError } = await supabase
