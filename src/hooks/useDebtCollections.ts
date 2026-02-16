@@ -157,7 +157,7 @@ export const useApproveCollection = () => {
       approved: boolean;
       rejectionReason?: string;
     }) => {
-      // Update collection status
+      // Update collection status only — debt is already updated at collection time
       const updateData: Record<string, any> = {
         status: params.approved ? 'approved' : 'rejected',
         approved_by: user!.id,
@@ -174,54 +174,29 @@ export const useApproveCollection = () => {
 
       if (collError) throw collError;
 
-      // If approved, apply the collection effects
-      if (params.approved) {
+      // If rejected, reverse the debt payment that was already applied
+      if (!params.approved) {
         const { data: collection } = await supabase
           .from('debt_collections')
-          .select('debt_id, action, amount_collected, next_due_date')
+          .select('debt_id, action, amount_collected')
           .eq('id', params.collectionId)
           .single();
 
-        if (collection) {
-          if (collection.action === 'full_payment' || collection.action === 'partial_payment') {
-            // Update debt paid_amount
-            const { data: debt } = await supabase
+        if (collection && collection.amount_collected > 0) {
+          const { data: debt } = await supabase
+            .from('customer_debts')
+            .select('total_amount, paid_amount')
+            .eq('id', collection.debt_id)
+            .single();
+
+          if (debt) {
+            const newPaid = Math.max(0, Number(debt.paid_amount) - Number(collection.amount_collected));
+            const newStatus = newPaid <= 0 ? 'active' : 'partially_paid';
+
+            await supabase
               .from('customer_debts')
-              .select('total_amount, paid_amount')
-              .eq('id', collection.debt_id)
-              .single();
-
-            if (debt) {
-              const newPaid = Number(debt.paid_amount) + Number(collection.amount_collected);
-              const newStatus = newPaid >= Number(debt.total_amount) ? 'paid' : 'partially_paid';
-
-              await supabase
-                .from('customer_debts')
-                .update({
-                  paid_amount: newPaid,
-                  status: newStatus,
-                  due_date: collection.next_due_date || null,
-                })
-                .eq('id', collection.debt_id);
-
-              // Also insert into debt_payments for history
-              await supabase
-                .from('debt_payments')
-                .insert({
-                  debt_id: collection.debt_id,
-                  worker_id: user!.id,
-                  amount: collection.amount_collected,
-                  payment_method: 'cash',
-                });
-            }
-          } else if (collection.action === 'no_payment') {
-            // Update due_date to next_due_date
-            if (collection.next_due_date) {
-              await supabase
-                .from('customer_debts')
-                .update({ due_date: collection.next_due_date })
-                .eq('id', collection.debt_id);
-            }
+              .update({ paid_amount: newPaid, status: newStatus })
+              .eq('id', collection.debt_id);
           }
         }
       }
