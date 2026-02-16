@@ -5,7 +5,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { Loader2, Calculator, Receipt, Banknote, CreditCard, ArrowDownCircle, ArrowUpCircle, Wallet, TrendingDown, Coins, AlertTriangle } from 'lucide-react';
+import { Loader2, Calculator, Receipt, Banknote, CreditCard, ArrowDownCircle, ArrowUpCircle, Wallet, TrendingDown, Coins, AlertTriangle, Package, ShoppingBag } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { useSessionCalculations, SessionCalculations } from '@/hooks/useSessionCalculations';
@@ -35,7 +35,6 @@ const CreateSessionDialog: React.FC<CreateSessionDialogProps> = ({ open, onOpenC
   const [deficitRegistered, setDeficitRegistered] = useState(false);
   const nowLocal = () => {
     const now = new Date();
-    // Algeria UTC+1
     const algeriaOffset = 1 * 60;
     const localMs = now.getTime() + (algeriaOffset + now.getTimezoneOffset()) * 60000;
     const d = new Date(localMs);
@@ -54,7 +53,6 @@ const CreateSessionDialog: React.FC<CreateSessionDialogProps> = ({ open, onOpenC
   useEffect(() => {
     if (open) {
       if (editSession) {
-        // Ensure edit values have time component
         const ps = editSession.period_start.includes('T') ? editSession.period_start.slice(0, 16) : editSession.period_start + 'T00:00';
         const pe = editSession.period_end.includes('T') ? editSession.period_end.slice(0, 16) : editSession.period_end + 'T23:59';
         setPeriodStart(ps);
@@ -65,7 +63,6 @@ const CreateSessionDialog: React.FC<CreateSessionDialogProps> = ({ open, onOpenC
         setActualCash(cashItem ? String(Number(cashItem.actual_amount)) : '');
         setCoinAmount(coinItem ? String(Number(coinItem.actual_amount)) : '');
       } else {
-        // Fetch last session for this worker to set periodStart after it
         const fetchLastSession = async () => {
           if (!selectedWorkerId) return;
           const { data } = await supabase
@@ -77,7 +74,6 @@ const CreateSessionDialog: React.FC<CreateSessionDialogProps> = ({ open, onOpenC
             .limit(1);
           
           if (data && data.length > 0) {
-            // Use the later of completed_at and period_end to avoid overlap
             const ca = data[0].completed_at ? new Date(data[0].completed_at) : null;
             const pe = data[0].period_end ? new Date(data[0].period_end) : null;
             let refDate: Date | null = null;
@@ -181,9 +177,11 @@ const CreateSessionDialog: React.FC<CreateSessionDialogProps> = ({ open, onOpenC
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-lg max-h-[90vh] p-0 gap-0 overflow-hidden" dir={dir}>
-        <DialogHeader className="p-4 pb-2 border-b">
-          <DialogTitle className="flex items-center gap-2">
-            <Calculator className="w-5 h-5" />
+        <DialogHeader className="p-4 pb-3 border-b bg-muted/30">
+          <DialogTitle className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center">
+              <Calculator className="w-5 h-5 text-primary" />
+            </div>
             {isEditMode ? (t('accounting.edit_session') || 'تعديل الجلسة') : t('accounting.new_session')}
           </DialogTitle>
         </DialogHeader>
@@ -191,19 +189,22 @@ const CreateSessionDialog: React.FC<CreateSessionDialogProps> = ({ open, onOpenC
         <ScrollArea className="max-h-[calc(90vh-6rem)] px-4 py-3">
           <div className="space-y-4">
             {/* Period */}
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1">
-                <Label className="text-xs">{t('accounting.period_start')}</Label>
-                <Input type="datetime-local" value={periodStart} onChange={e => setPeriodStart(e.target.value)} className="text-xs" />
-              </div>
-              <div className="space-y-1">
-                <Label className="text-xs">{t('accounting.period_end')}</Label>
-                <Input type="datetime-local" value={periodEnd} onChange={e => setPeriodEnd(e.target.value)} className="text-xs" />
+            <div className="space-y-2">
+              <SectionDivider label={t('accounting.period') || 'الفترة'} />
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-semibold">{t('accounting.period_start')}</Label>
+                  <Input type="datetime-local" value={periodStart} onChange={e => setPeriodStart(e.target.value)} className="text-xs rounded-lg" />
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-semibold">{t('accounting.period_end')}</Label>
+                  <Input type="datetime-local" value={periodEnd} onChange={e => setPeriodEnd(e.target.value)} className="text-xs rounded-lg" />
+                </div>
               </div>
             </div>
 
             {calcLoading && (
-              <div className="flex items-center justify-center py-4">
+              <div className="flex items-center justify-center py-6">
                 <Loader2 className="w-6 h-6 animate-spin text-primary" />
                 <span className="mr-2 text-sm text-muted-foreground">{t('accounting.calculating')}</span>
               </div>
@@ -220,7 +221,7 @@ const CreateSessionDialog: React.FC<CreateSessionDialogProps> = ({ open, onOpenC
                 />
 
                 {/* === Section 2: Paid vs Debts === */}
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-2 gap-2.5">
                   <SectionCard
                     icon={<Banknote className="w-3.5 h-3.5 text-green-600" />}
                     title={t('accounting.total_paid')}
@@ -237,51 +238,62 @@ const CreateSessionDialog: React.FC<CreateSessionDialogProps> = ({ open, onOpenC
                   />
                 </div>
 
-                {/* === Section 3: Invoice 1 Breakdown === */}
-                <div className="border rounded-lg p-3 space-y-2">
-                  <div className="flex items-center gap-2 mb-1">
-                    <Receipt className="w-4 h-4 text-blue-600" />
-                    <span className="font-semibold text-sm">{t('accounting.invoice1')}</span>
+                {/* === Section 3: Invoice 1 === */}
+                <div className="border-2 rounded-xl p-3.5 space-y-2">
+                  <div className="flex items-center gap-2">
+                    <div className="w-7 h-7 rounded-lg bg-blue-100 dark:bg-blue-900/30 flex items-center justify-center">
+                      <Receipt className="w-4 h-4 text-blue-600" />
+                    </div>
+                    <span className="font-bold text-sm">{t('accounting.invoice1')}</span>
                     <span className="ms-auto font-bold text-sm text-blue-600">{fmt(calc.invoice1.total)} DA</span>
                   </div>
-                  <PaymentRow label={t('accounting.method_check')} value={calc.invoice1.check} />
-                  <PaymentRow label={t('accounting.method_transfer')} value={calc.invoice1.transfer} />
-                  <PaymentRow label={t('accounting.method_receipt')} value={calc.invoice1.receipt} />
-                  <PaymentRow label={t('accounting.method_espace_cash')} value={calc.invoice1.espaceCash} highlight />
+                  <div className="space-y-0.5">
+                    <PaymentRow label={t('accounting.method_check')} value={calc.invoice1.check} />
+                    <PaymentRow label={t('accounting.method_transfer')} value={calc.invoice1.transfer} />
+                    <PaymentRow label={t('accounting.method_receipt')} value={calc.invoice1.receipt} />
+                    <PaymentRow label={t('accounting.method_espace_cash')} value={calc.invoice1.espaceCash} highlight />
+                  </div>
                 </div>
 
-                {/* === Section 4: Invoice 2 Breakdown === */}
-                <div className="border rounded-lg p-3 space-y-2">
-                  <div className="flex items-center gap-2 mb-1">
-                    <Banknote className="w-4 h-4 text-emerald-600" />
-                    <span className="font-semibold text-sm">{t('accounting.invoice2')}</span>
+                {/* === Section 4: Invoice 2 === */}
+                <div className="border-2 rounded-xl p-3.5 space-y-2">
+                  <div className="flex items-center gap-2">
+                    <div className="w-7 h-7 rounded-lg bg-emerald-100 dark:bg-emerald-900/30 flex items-center justify-center">
+                      <Banknote className="w-4 h-4 text-emerald-600" />
+                    </div>
+                    <span className="font-bold text-sm">{t('accounting.invoice2')}</span>
                     <span className="ms-auto font-bold text-sm text-emerald-600">{fmt(calc.invoice2.total)} DA</span>
                   </div>
                   <PaymentRow label={t('accounting.method_direct_cash')} value={calc.invoice2.cash} highlight />
                 </div>
 
                 {/* === Section 5: Debt Collections === */}
-                <div className="border rounded-lg p-3 space-y-2">
-                  <div className="flex items-center gap-2 mb-1">
-                    <ArrowDownCircle className="w-4 h-4 text-orange-600" />
-                    <span className="font-semibold text-sm">{t('accounting.debt_collections')}</span>
+                <div className="border-2 rounded-xl p-3.5 space-y-2">
+                  <div className="flex items-center gap-2">
+                    <div className="w-7 h-7 rounded-lg bg-orange-100 dark:bg-orange-900/30 flex items-center justify-center">
+                      <ArrowDownCircle className="w-4 h-4 text-orange-600" />
+                    </div>
+                    <span className="font-bold text-sm">{t('accounting.debt_collections')}</span>
                     <span className="ms-auto font-bold text-sm text-orange-600">{fmt(calc.debtCollections.total)} DA</span>
                   </div>
-                  <PaymentRow label={t('accounting.method_cash')} value={calc.debtCollections.cash} highlight />
-                  <PaymentRow label={t('accounting.method_check')} value={calc.debtCollections.check} />
-                  <PaymentRow label={t('accounting.method_transfer')} value={calc.debtCollections.transfer} />
-                  <PaymentRow label={t('accounting.method_receipt')} value={calc.debtCollections.receipt} />
+                  <div className="space-y-0.5">
+                    <PaymentRow label={t('accounting.method_cash')} value={calc.debtCollections.cash} highlight />
+                    <PaymentRow label={t('accounting.method_check')} value={calc.debtCollections.check} />
+                    <PaymentRow label={t('accounting.method_transfer')} value={calc.debtCollections.transfer} />
+                    <PaymentRow label={t('accounting.method_receipt')} value={calc.debtCollections.receipt} />
+                  </div>
                 </div>
 
-                {/* === Section 6: Physical Cash (Most Important) === */}
-                <div className="border-2 border-primary rounded-lg p-3 space-y-3 bg-primary/5">
+                {/* === Section 6: Physical Cash === */}
+                <div className="border-2 border-primary rounded-xl p-3.5 space-y-3 bg-primary/5">
                   <div className="flex items-center gap-2">
-                    <Wallet className="w-5 h-5 text-primary" />
+                    <div className="w-8 h-8 rounded-lg bg-primary/20 flex items-center justify-center">
+                      <Wallet className="w-5 h-5 text-primary" />
+                    </div>
                     <span className="font-bold text-sm">{t('accounting.physical_cash')}</span>
                   </div>
 
-                  {/* Breakdown of what makes up physical cash */}
-                  <div className="space-y-1 text-xs">
+                  <div className="space-y-1 text-xs bg-background/60 rounded-lg p-2.5">
                     <div className="flex justify-between text-muted-foreground">
                       <span>{t('accounting.invoice2')} ({t('accounting.method_direct_cash')})</span>
                       <span>{fmt(calc.invoice2.cash)} DA</span>
@@ -298,41 +310,38 @@ const CreateSessionDialog: React.FC<CreateSessionDialogProps> = ({ open, onOpenC
                       <span>{t('accounting.expenses')} ({t('accounting.method_cash')})</span>
                       <span>-{fmt(calc.cashExpenses)} DA</span>
                     </div>
-                    <div className="border-t pt-1 flex justify-between font-bold text-sm">
+                    <div className="border-t pt-1.5 flex justify-between font-bold text-sm">
                       <span>{t('accounting.expected')}</span>
                       <span className="text-primary">{fmt(calc.physicalCash)} DA</span>
                     </div>
                   </div>
 
-                  {/* Actual cash input */}
-                  <div className="space-y-1">
-                    <Label className="text-xs font-medium">{t('accounting.actual_cash_received')}</Label>
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-semibold">{t('accounting.actual_cash_received')}</Label>
                     <Input
                       type="number"
                       value={actualCash}
                       onChange={e => setActualCash(e.target.value)}
-                      className="h-10 text-lg font-bold text-center"
+                      className="h-11 text-lg font-bold text-center rounded-lg"
                       placeholder="0"
                     />
                   </div>
 
-                  {/* Difference */}
                   {actualCash !== '' && (
-                    <div className={`rounded-lg p-2 text-center ${cashDifference >= 0 ? 'bg-green-100 dark:bg-green-900/20' : 'bg-destructive/10'}`}>
-                      <p className="text-xs text-muted-foreground">{t('accounting.difference')}</p>
+                    <div className={`rounded-xl p-3 text-center ${cashDifference >= 0 ? 'bg-green-100 dark:bg-green-900/20' : 'bg-destructive/10'}`}>
+                      <p className="text-xs text-muted-foreground mb-0.5">{t('accounting.difference')}</p>
                       <p className={`text-xl font-bold ${cashDifference >= 0 ? 'text-green-600' : 'text-destructive'}`}>
                         {cashDifference >= 0 ? '+' : ''}{fmt(cashDifference)} DA
                       </p>
                     </div>
                   )}
 
-                  {/* Deficit Button */}
                   {actualCash !== '' && cashDifference < 0 && !deficitRegistered && (
                     <Button
                       type="button"
                       size="sm"
                       variant="destructive"
-                      className="w-full text-xs"
+                      className="w-full text-xs rounded-lg"
                       onClick={async () => {
                         try {
                           await createWorkerDebt.mutateAsync({
@@ -362,18 +371,18 @@ const CreateSessionDialog: React.FC<CreateSessionDialogProps> = ({ open, onOpenC
                     <p className="text-xs text-center text-green-600 font-medium">✓ تم تسجيل العجز كدين على العامل</p>
                   )}
 
-                  {/* Coin amount (الصرف) */}
-                  <div className="space-y-1 border-t pt-3">
+                  {/* Coin amount */}
+                  <div className="space-y-1.5 border-t pt-3">
                     <div className="flex items-center gap-2">
                       <Coins className="w-4 h-4 text-muted-foreground" />
-                      <Label className="text-xs font-medium">{t('accounting.coin_amount')}</Label>
+                      <Label className="text-xs font-semibold">{t('accounting.coin_amount')}</Label>
                     </div>
                     <Input
                       type="number"
                       value={coinAmount}
                       onChange={e => setCoinAmount(e.target.value)}
                       onFocus={e => e.target.select()}
-                      className="h-9 text-center"
+                      className="h-9 text-center rounded-lg"
                       placeholder="0"
                     />
                     {coinAmount && Number(coinAmount) > 0 && actualCash !== '' && (
@@ -393,7 +402,7 @@ const CreateSessionDialog: React.FC<CreateSessionDialogProps> = ({ open, onOpenC
                 />
 
                 {/* === Grand Summary === */}
-                <div className="border-2 rounded-lg p-3 space-y-2 bg-muted/30">
+                <div className="border-2 rounded-xl p-3.5 space-y-2.5 bg-muted/30">
                   <p className="font-bold text-sm text-center">{t('accounting.grand_summary')}</p>
                   <div className="grid grid-cols-2 gap-2 text-xs">
                     <SummaryItem label={t('accounting.total_sales')} value={calc.totalSales} />
@@ -408,10 +417,14 @@ const CreateSessionDialog: React.FC<CreateSessionDialogProps> = ({ open, onOpenC
               </div>
             )}
 
-            {/* Sales & Product Tracking */}
+            {/* Product & Sales Tracking */}
             {selectedWorkerId && periodStart && periodEnd && (
               <>
-                <div className="border rounded-lg p-3">
+                <div className="border-2 rounded-xl p-3.5">
+                  <SectionDividerWithIcon
+                    icon={<Package className="w-4 h-4 text-primary" />}
+                    label={t('accounting.truck_stock') || 'تتبع المنتجات'}
+                  />
                   <ProductStockSummary
                     workerId={selectedWorkerId}
                     branchId={activeBranch?.id}
@@ -419,7 +432,11 @@ const CreateSessionDialog: React.FC<CreateSessionDialogProps> = ({ open, onOpenC
                     periodEnd={periodEnd}
                   />
                 </div>
-                <div className="border rounded-lg p-3">
+                <div className="border-2 rounded-xl p-3.5">
+                  <SectionDividerWithIcon
+                    icon={<ShoppingBag className="w-4 h-4 text-primary" />}
+                    label={t('accounting.sales_details')}
+                  />
                   <SalesDetailsSummary
                     workerId={selectedWorkerId}
                     periodStart={periodStart}
@@ -431,13 +448,13 @@ const CreateSessionDialog: React.FC<CreateSessionDialogProps> = ({ open, onOpenC
 
             {/* Notes */}
             <div className="space-y-2">
-              <Label>{t('common.notes')}</Label>
-              <Textarea value={sessionNotes} onChange={e => setSessionNotes(e.target.value)} rows={2} />
+              <Label className="font-semibold">{t('common.notes')}</Label>
+              <Textarea value={sessionNotes} onChange={e => setSessionNotes(e.target.value)} rows={2} className="rounded-lg" />
             </div>
 
             {/* Submit */}
             <Button
-              className="w-full"
+              className="w-full rounded-xl h-11 text-base font-bold"
               onClick={handleSubmit}
               disabled={isSubmitting || createSession.isPending || updateSession.isPending || !selectedWorkerId || !calc}
             >
@@ -453,6 +470,24 @@ const CreateSessionDialog: React.FC<CreateSessionDialogProps> = ({ open, onOpenC
 
 // === Helper Components ===
 
+const SectionDivider: React.FC<{ label: string }> = ({ label }) => (
+  <div className="flex items-center gap-2">
+    <div className="h-px flex-1 bg-border" />
+    <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">{label}</span>
+    <div className="h-px flex-1 bg-border" />
+  </div>
+);
+
+const SectionDividerWithIcon: React.FC<{ icon: React.ReactNode; label: string }> = ({ icon, label }) => (
+  <div className="flex items-center gap-2.5 mb-3">
+    <div className="w-7 h-7 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">
+      {icon}
+    </div>
+    <h3 className="font-bold text-sm">{label}</h3>
+    <div className="h-px flex-1 bg-border" />
+  </div>
+);
+
 const SectionCard: React.FC<{
   icon: React.ReactNode;
   title: string;
@@ -461,12 +496,12 @@ const SectionCard: React.FC<{
   highlight?: boolean;
   small?: boolean;
 }> = ({ icon, title, value, color, highlight, small }) => (
-  <div className={`border rounded-lg p-3 ${highlight ? 'border-primary/30 bg-primary/5' : ''}`}>
+  <div className={`border-2 rounded-xl p-3.5 ${highlight ? 'border-primary/30 bg-primary/5' : ''}`}>
     <div className="flex items-center gap-2">
       {icon}
-      <span className={`font-medium ${small ? 'text-xs' : 'text-sm'}`}>{title}</span>
+      <span className={`font-semibold ${small ? 'text-xs' : 'text-sm'}`}>{title}</span>
     </div>
-    <p className={`font-bold mt-1 ${small ? 'text-lg' : 'text-2xl'} ${
+    <p className={`font-bold mt-1.5 ${small ? 'text-lg' : 'text-2xl'} ${
       color === 'green' ? 'text-green-600' : 
       color === 'red' ? 'text-destructive' : 
       color === 'orange' ? 'text-orange-600' : 
@@ -478,7 +513,7 @@ const SectionCard: React.FC<{
 );
 
 const PaymentRow: React.FC<{ label: string; value: number; highlight?: boolean }> = ({ label, value, highlight }) => (
-  <div className={`flex items-center justify-between text-xs py-1 px-2 rounded ${highlight ? 'bg-amber-50 dark:bg-amber-900/10 font-medium' : ''}`}>
+  <div className={`flex items-center justify-between text-xs py-1.5 px-2.5 rounded-lg ${highlight ? 'bg-amber-50 dark:bg-amber-900/10 font-medium' : ''}`}>
     <span className="text-muted-foreground">{label}</span>
     <span className={`font-bold ${value > 0 ? '' : 'text-muted-foreground/50'}`}>
       {fmt(value)} DA
@@ -487,7 +522,7 @@ const PaymentRow: React.FC<{ label: string; value: number; highlight?: boolean }
 );
 
 const SummaryItem: React.FC<{ label: string; value: number; color?: string }> = ({ label, value, color }) => (
-  <div className="text-center p-1.5 bg-background rounded">
+  <div className="text-center p-2 bg-background rounded-lg">
     <p className="text-muted-foreground text-[10px]">{label}</p>
     <p className={`font-bold text-sm ${
       color === 'green' ? 'text-green-600' :
