@@ -1,6 +1,13 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
+import { addDays } from 'date-fns';
+
+// Map collection day keys to JS day indices (0=Sun, 6=Sat)
+const DAY_KEY_TO_JS: Record<string, number> = {
+  sunday: 0, monday: 1, tuesday: 2, wednesday: 3,
+  thursday: 4, friday: 5, saturday: 6,
+};
 
 export interface DueDebt {
   id: string;
@@ -12,6 +19,9 @@ export interface DueDebt {
   status: string;
   worker_id: string;
   notes: string | null;
+  collection_type: string | null;
+  collection_days: string[] | null;
+  collection_amount: number | null;
   customer?: { id: string; name: string; phone: string | null };
 }
 
@@ -55,8 +65,6 @@ export const useDueDebts = (targetDate?: string) => {
           customer:customers(id, name, phone)
         `)
         .in('status', ['active', 'partially_paid'])
-        .not('due_date', 'is', null)
-        .lte('due_date', dateToFilter)
         .order('due_date', { ascending: true });
 
       // Workers see only their own debts, admins see all
@@ -67,8 +75,24 @@ export const useDueDebts = (targetDate?: string) => {
       const { data, error } = await query;
       if (error) throw error;
 
+      // Filter debts: include if due_date <= target OR schedule matches target day
+      const targetDayJs = new Date(dateToFilter + 'T00:00:00').getDay();
+      const filtered = (data || []).filter(d => {
+        // Check schedule match
+        if (d.collection_type === 'daily') return true;
+        if (d.collection_type === 'weekly' && d.collection_days?.length) {
+          const matchesDay = d.collection_days.some(
+            dayKey => DAY_KEY_TO_JS[dayKey] === targetDayJs
+          );
+          if (matchesDay) return true;
+        }
+        // Fallback: check due_date
+        if (d.due_date && d.due_date <= dateToFilter) return true;
+        return false;
+      });
+
       // Filter out debts that have a pending collection
-      const debtIds = (data || []).map(d => d.id);
+      const debtIds = filtered.map(d => d.id);
       if (debtIds.length === 0) return [] as DueDebt[];
 
       const { data: pendingCollections } = await supabase
@@ -79,7 +103,7 @@ export const useDueDebts = (targetDate?: string) => {
 
       const pendingDebtIds = new Set((pendingCollections || []).map(c => c.debt_id));
 
-      return (data || []).filter(d => !pendingDebtIds.has(d.id)) as unknown as DueDebt[];
+      return filtered.filter(d => !pendingDebtIds.has(d.id)) as unknown as DueDebt[];
     },
     enabled: !!user?.id,
     refetchInterval: 60000,
