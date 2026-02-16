@@ -10,7 +10,8 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { 
   ShoppingCart, Plus, Minus, Loader2, User, 
-  Receipt, ReceiptText, UserPlus, Edit2, XCircle, Package, Check, ChevronsUpDown, Stamp
+  Receipt, ReceiptText, UserPlus, Edit2, XCircle, Package, Check, ChevronsUpDown, Stamp,
+  AlertTriangle
 } from 'lucide-react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { toast } from 'sonner';
@@ -52,6 +53,7 @@ const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({ open, onOpenChang
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [isLoadingData, setIsLoadingData] = useState(false);
+  const [shortageProductIds, setShortageProductIds] = useState<Set<string>>(new Set());
 
   // Form states
   const [selectedCustomerId, setSelectedCustomerId] = useState('');
@@ -96,9 +98,18 @@ const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({ open, onOpenChang
         customersQuery = customersQuery.eq('branch_id', activeBranch.id);
       }
       
-      const [customersRes, productsRes] = await Promise.all([
+      let shortageQuery = supabase
+        .from('product_shortage_tracking')
+        .select('product_id')
+        .eq('status', 'pending');
+      if (activeBranch) {
+        shortageQuery = shortageQuery.eq('branch_id', activeBranch.id);
+      }
+
+      const [customersRes, productsRes, shortageRes] = await Promise.all([
         customersQuery,
         supabase.from('products').select('*').eq('is_active', true).order('name'),
+        shortageQuery,
       ]);
 
       if (customersRes.error) throw customersRes.error;
@@ -106,6 +117,7 @@ const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({ open, onOpenChang
 
       setCustomers(customersRes.data || []);
       setProducts(productsRes.data || []);
+      setShortageProductIds(new Set((shortageRes.data || []).map(s => s.product_id)));
     } catch (error) {
       console.error('Error fetching data:', error);
       toast.error(t('orders.fetch_error'));
@@ -135,6 +147,9 @@ const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({ open, onOpenChang
 
   // Product handlers
   const handleProductClick = (product: Product) => {
+    if (shortageProductIds.has(product.id)) {
+      toast.warning(t('stock.product_unavailable_warning'), { duration: 5000 });
+    }
     setSelectedProduct(product);
     setShowQuantityDialog(true);
   };
@@ -526,21 +541,27 @@ const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({ open, onOpenChang
                   {products.map((product) => {
                     const inCart = orderItems.find(item => item.productId === product.id);
                     const price = getProductPrice(product);
+                    const isShortage = shortageProductIds.has(product.id);
                     return (
                       <Button
                         key={product.id}
                         variant={inCart ? 'secondary' : 'outline'}
                         size="sm"
                         onClick={() => handleProductClick(product)}
-                        className="text-xs h-auto py-2.5 justify-start flex-wrap"
+                        className={cn("text-xs h-auto py-2.5 justify-start flex-wrap", isShortage && "border-destructive/50")}
                       >
                         <Plus className="w-3.5 h-3.5 ms-1.5 shrink-0" />
                         <span className="truncate">{product.name}</span>
-                        {price > 0 && (
+                        {isShortage ? (
+                          <Badge variant="destructive" className="mr-auto text-[10px] px-1 flex items-center gap-0.5">
+                            <AlertTriangle className="w-3 h-3" />
+                            {t('stock.product_unavailable')}
+                          </Badge>
+                        ) : price > 0 ? (
                           <Badge variant="outline" className="mr-auto text-[10px] px-1 text-primary">
                             {price.toLocaleString()} {t('common.currency')}
                           </Badge>
-                        )}
+                        ) : null}
                         {inCart && (
                           <Badge variant="default" className="text-[10px] px-1.5">
                             {inCart.quantity}

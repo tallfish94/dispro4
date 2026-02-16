@@ -6,6 +6,7 @@ import { QRCodeSVG } from 'qrcode.react';
 import logoImage from '@/assets/logo.png';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { supabase } from '@/integrations/supabase/client';
+import { useAuth } from '@/contexts/AuthContext';
 
 interface OrderItemWithProduct {
   order_id: string;
@@ -36,7 +37,9 @@ const OrdersPrintView = forwardRef<HTMLDivElement, OrdersPrintViewProps>(
   ({ orders, orderItems, products, title, dateRange, isVisible = false, columnConfig = [] }, ref) => {
     const [container, setContainer] = useState<HTMLDivElement | null>(null);
     const [customerDebts, setCustomerDebts] = useState<Record<string, number>>({});
+    const [shortageProductIds, setShortageProductIds] = useState<Set<string>>(new Set());
     const { tp, printDir } = useLanguage();
+    const { activeBranch } = useAuth();
     
     // Use translated title if not provided
     const displayTitle = title || tp('print.order_list');
@@ -88,6 +91,22 @@ const OrdersPrintView = forwardRef<HTMLDivElement, OrdersPrintViewProps>(
       fetchDebts();
     }, [orders.length, orders.map(o => o.customer_id).join(',')]);
 
+    // Fetch shortage product IDs (products marked as unavailable)
+    useEffect(() => {
+      const branchId = activeBranch?.id;
+      const fetchShortages = async () => {
+        let query = supabase
+          .from('product_shortage_tracking')
+          .select('product_id')
+          .eq('status', 'pending');
+        if (branchId) query = query.eq('branch_id', branchId);
+        const { data } = await query;
+        if (data) {
+          setShortageProductIds(new Set(data.map(d => d.product_id)));
+        }
+      };
+      fetchShortages();
+    }, [activeBranch?.id]);
     // Build filter criteria text
     const getFilterCriteria = () => {
       const criteria: string[] = [];
@@ -330,23 +349,31 @@ const OrdersPrintView = forwardRef<HTMLDivElement, OrdersPrintViewProps>(
                       {qty > 0 && (
                         <>
                           <div style={{ fontWeight: 'bold', fontSize: '9pt' }}>{qty}</div>
-                          {unitPrice > 0 && (
-                            <div style={{ fontSize: '6pt', opacity: 0.6, borderTop: '1px dotted #ccc', marginTop: '1px', paddingTop: '1px' }}>
-                              {unitPrice.toLocaleString()}
+                          {shortageProductIds.has(product.id) ? (
+                            <div style={{ fontSize: '6pt', color: '#c00', fontWeight: 'bold', borderTop: '1px dotted #ccc', marginTop: '1px', paddingTop: '1px' }}>
+                              {tp('stock.product_unavailable')}
                             </div>
-                          )}
-                          {(() => {
-                            const basePrice = getBaseUnitPrice(order, product);
-                            const multiplier = getBoxMultiplier(product);
-                            if (multiplier > 1 && basePrice > 0) {
-                              return (
-                                <div style={{ fontSize: '5.5pt', opacity: 0.45, borderTop: '1px dotted #ddd', marginTop: '1px', paddingTop: '1px' }}>
-                                  {basePrice.toLocaleString()}
+                          ) : (
+                            <>
+                              {unitPrice > 0 && (
+                                <div style={{ fontSize: '6pt', opacity: 0.6, borderTop: '1px dotted #ccc', marginTop: '1px', paddingTop: '1px' }}>
+                                  {unitPrice.toLocaleString()}
                                 </div>
-                              );
-                            }
-                            return null;
-                          })()}
+                              )}
+                              {(() => {
+                                const basePrice = getBaseUnitPrice(order, product);
+                                const multiplier = getBoxMultiplier(product);
+                                if (multiplier > 1 && basePrice > 0) {
+                                  return (
+                                    <div style={{ fontSize: '5.5pt', opacity: 0.45, borderTop: '1px dotted #ddd', marginTop: '1px', paddingTop: '1px' }}>
+                                      {basePrice.toLocaleString()}
+                                    </div>
+                                  );
+                                }
+                                return null;
+                              })()}
+                            </>
+                          )}
                         </>
                       )}
                     </td>
