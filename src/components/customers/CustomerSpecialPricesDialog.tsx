@@ -8,8 +8,9 @@ import { Textarea } from '@/components/ui/textarea';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Loader2, Plus, Trash2, Tag } from 'lucide-react';
+import { Loader2, Plus, Trash2, Tag, Package } from 'lucide-react';
 import { Customer, Product } from '@/types/database';
+import SimpleProductPickerDialog from '@/components/stock/SimpleProductPickerDialog';
 
 interface CustomerSpecialPricesDialogProps {
   open: boolean;
@@ -40,6 +41,7 @@ const CustomerSpecialPricesDialog: React.FC<CustomerSpecialPricesDialogProps> = 
     price_type: 'fixed',
     notes: ''
   });
+  const [productPickerOpen, setProductPickerOpen] = useState(false);
 
   // Fetch products
   const { data: products = [] } = useQuery({
@@ -140,18 +142,28 @@ const CustomerSpecialPricesDialog: React.FC<CustomerSpecialPricesDialogProps> = 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               <div>
                 <Label>المنتج</Label>
-                <Select value={newPrice.product_id} onValueChange={(v) => setNewPrice(p => ({ ...p, product_id: v }))}>
-                  <SelectTrigger>
-                    <SelectValue placeholder="اختر منتج" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {availableProducts.map(product => (
-                      <SelectItem key={product.id} value={product.id}>
-                        {product.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="w-full justify-start h-10 mt-1"
+                  onClick={() => setProductPickerOpen(true)}
+                >
+                  {newPrice.product_id ? (
+                    <span className="flex items-center gap-2">
+                      <Package className="w-4 h-4 text-primary" />
+                      {availableProducts.find(p => p.id === newPrice.product_id)?.name || products.find(p => p.id === newPrice.product_id)?.name}
+                    </span>
+                  ) : (
+                    <span className="text-muted-foreground">اختر منتج</span>
+                  )}
+                </Button>
+                <SimpleProductPickerDialog
+                  open={productPickerOpen}
+                  onOpenChange={setProductPickerOpen}
+                  products={availableProducts.map(p => ({ id: p.id, name: p.name }))}
+                  selectedProductId={newPrice.product_id}
+                  onSelect={(id) => setNewPrice(p => ({ ...p, product_id: id }))}
+                />
               </div>
 
               <div>

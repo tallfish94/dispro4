@@ -1,11 +1,12 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
-import { Trash2, GripVertical, Gift, Users } from 'lucide-react';
+import { Trash2, GripVertical, Gift, Users, Package } from 'lucide-react';
+import SimpleProductPickerDialog from '@/components/stock/SimpleProductPickerDialog';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { Product } from '@/types/database';
 import { ProductOfferTier } from '@/types/productOffer';
@@ -30,6 +31,7 @@ const OfferTierCard: React.FC<OfferTierCardProps> = ({
   conditionType,
 }) => {
   const { t } = useLanguage();
+  const [giftProductPickerOpen, setGiftProductPickerOpen] = useState(false);
 
   const getUnitLabel = (unit: string) => {
     return unit === 'box' ? t('offers.unit_box') : t('offers.unit_piece');
@@ -150,21 +152,30 @@ const OfferTierCard: React.FC<OfferTierCardProps> = ({
           {tier.gift_type !== 'discount' && (
             <div className="flex gap-1">
               {tier.gift_type === 'different_product' && (
-                <Select
-                  value={tier.gift_product_id || ''}
-                  onValueChange={(value) => onUpdate(tierIndex, { gift_product_id: value })}
-                >
-                  <SelectTrigger className="flex-1 h-8 text-xs">
-                    <SelectValue placeholder={t('offers.gift_product')} />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {products.map((product) => (
-                      <SelectItem key={product.id} value={product.id}>
-                        {product.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="flex-1 h-8 text-xs justify-start"
+                    onClick={() => setGiftProductPickerOpen(true)}
+                  >
+                    {tier.gift_product_id ? (
+                      <span className="flex items-center gap-1 truncate">
+                        <Package className="w-3 h-3 text-primary shrink-0" />
+                        {products.find(p => p.id === tier.gift_product_id)?.name}
+                      </span>
+                    ) : (
+                      <span className="text-muted-foreground">{t('offers.gift_product')}</span>
+                    )}
+                  </Button>
+                  <SimpleProductPickerDialog
+                    open={giftProductPickerOpen}
+                    onOpenChange={setGiftProductPickerOpen}
+                    products={products.map(p => ({ id: p.id, name: p.name }))}
+                    selectedProductId={tier.gift_product_id || ''}
+                    onSelect={(id) => onUpdate(tierIndex, { gift_product_id: id })}
+                  />
+                </>
               )}
               <Input
                 type="number"

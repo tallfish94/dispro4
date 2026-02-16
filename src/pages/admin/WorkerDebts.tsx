@@ -8,6 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Loader2, Banknote, User, Calendar, Plus, CreditCard, ArrowDownCircle, Link2, CheckCheck } from 'lucide-react';
+import WorkerPickerDialog from '@/components/stock/WorkerPickerDialog';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { useWorkerDebts, useCreateWorkerDebt, usePayWorkerDebt, useWorkerDebtPayments, WorkerDebt } from '@/hooks/useWorkerDebts';
@@ -34,6 +35,7 @@ const WorkerDebtsPage: React.FC = () => {
   const [addAmount, setAddAmount] = useState('');
   const [addType, setAddType] = useState<'advance' | 'deficit'>('advance');
   const [addDesc, setAddDesc] = useState('');
+  const [workerPickerOpen, setWorkerPickerOpen] = useState(false);
 
   // Pay form
   const [payAmount, setPayAmount] = useState('');
@@ -225,14 +227,30 @@ const WorkerDebtsPage: React.FC = () => {
               {loadingWorkers ? (
                 <Loader2 className="w-4 h-4 animate-spin" />
               ) : (
-                <Select value={addWorkerId} onValueChange={setAddWorkerId}>
-                  <SelectTrigger><SelectValue placeholder="اختر العامل" /></SelectTrigger>
-                  <SelectContent>
-                    {workers.map(w => (
-                      <SelectItem key={w.id} value={w.id}>{w.full_name}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="w-full justify-start h-10 mt-1"
+                    onClick={() => setWorkerPickerOpen(true)}
+                  >
+                    {addWorkerId ? (
+                      <span className="flex items-center gap-2">
+                        <User className="w-4 h-4 text-primary" />
+                        {workers.find(w => w.id === addWorkerId)?.full_name}
+                      </span>
+                    ) : (
+                      <span className="text-muted-foreground">اختر العامل</span>
+                    )}
+                  </Button>
+                  <WorkerPickerDialog
+                    open={workerPickerOpen}
+                    onOpenChange={setWorkerPickerOpen}
+                    workers={workers.map(w => ({ id: w.id, full_name: w.full_name, username: '' }))}
+                    selectedWorkerId={addWorkerId}
+                    onSelect={setAddWorkerId}
+                  />
+                </>
               )}
             </div>
             <div>
