@@ -9,6 +9,7 @@ export interface CustomerDebt {
   remaining_amount: number;
   status: 'active' | 'partially_paid' | 'paid';
   notes: string | null;
+  due_date: string | null;
   created_at: string;
   updated_at: string;
 }

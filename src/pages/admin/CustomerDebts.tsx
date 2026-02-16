@@ -4,7 +4,8 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Loader2, Banknote, Search, Users, AlertCircle } from 'lucide-react';
+import { Loader2, Banknote, Search, Users, AlertCircle, Calendar } from 'lucide-react';
+import { format } from 'date-fns';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { useCustomerDebts } from '@/hooks/useCustomerDebts';
@@ -17,7 +18,7 @@ const CustomerDebts: React.FC = () => {
   const { t } = useLanguage();
   const { role, workerId } = useAuth();
   const isAdmin = role === 'admin' || role === 'branch_admin';
-  const [statusFilter, setStatusFilter] = useState('active');
+  const [statusFilter, setStatusFilter] = useState('all');
   const [search, setSearch] = useState('');
   const [selectedCustomer, setSelectedCustomer] = useState<{ id: string; name: string; debts: CustomerDebtWithDetails[] } | null>(null);
 
@@ -30,7 +31,7 @@ const CustomerDebts: React.FC = () => {
   // Group debts by customer
   const customerGroups = useMemo(() => {
     if (!debts) return [];
-    const groups: Record<string, { id: string; name: string; phone: string | null; wilaya: string | null; debts: CustomerDebtWithDetails[]; totalRemaining: number }> = {};
+    const groups: Record<string, { id: string; name: string; phone: string | null; wilaya: string | null; debts: CustomerDebtWithDetails[]; totalRemaining: number; lastPaymentDate: string | null; nextDueDate: string | null }> = {};
 
     debts.forEach(debt => {
       const cId = debt.customer_id;
@@ -42,10 +43,16 @@ const CustomerDebts: React.FC = () => {
           wilaya: debt.customer?.wilaya || null,
           debts: [],
           totalRemaining: 0,
+          lastPaymentDate: null,
+          nextDueDate: null,
         };
       }
       groups[cId].debts.push(debt);
       groups[cId].totalRemaining += Number(debt.remaining_amount);
+      // Track latest due_date
+      if (debt.due_date && (!groups[cId].nextDueDate || debt.due_date > groups[cId].nextDueDate)) {
+        groups[cId].nextDueDate = debt.due_date;
+      }
     });
 
     return Object.values(groups)
@@ -133,11 +140,20 @@ const CustomerDebts: React.FC = () => {
                 <div className="flex items-center justify-between">
                   <div className="flex-1">
                     <p className="font-bold">{group.name}</p>
-                    <div className="flex items-center gap-2 text-xs text-muted-foreground mt-1">
+                  <div className="flex items-center gap-2 text-xs text-muted-foreground mt-1">
                       {group.phone && <span>{group.phone}</span>}
                       {group.wilaya && <span>• {group.wilaya}</span>}
                       <span>• {group.debts.length} {group.debts.length === 1 ? 'دين' : 'ديون'}</span>
                     </div>
+                    {group.nextDueDate && (
+                      <div className="flex items-center gap-1 text-xs mt-1">
+                        <Calendar className="w-3 h-3 text-muted-foreground" />
+                        <span className="text-muted-foreground">{t('debts.next_due')}:</span>
+                        <span className={new Date(group.nextDueDate) < new Date() ? 'text-destructive font-medium' : 'text-primary font-medium'}>
+                          {format(new Date(group.nextDueDate), 'dd/MM/yyyy')}
+                        </span>
+                      </div>
+                    )}
                   </div>
                   <div className="text-left">
                     <p className="text-lg font-bold text-destructive">{group.totalRemaining.toLocaleString()}</p>

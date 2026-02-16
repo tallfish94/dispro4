@@ -28,15 +28,24 @@ const CollectDebtDialog: React.FC<CollectDebtDialogProps> = ({
   const [amount, setAmount] = useState('');
   const [paymentMethod, setPaymentMethod] = useState('cash');
   const [notes, setNotes] = useState('');
+  const [nextDueDate, setNextDueDate] = useState('');
+
+  const numAmount = Number(amount) || 0;
+  const isPartialOrZero = numAmount < remainingAmount;
 
   const handleSubmit = async () => {
-    const numAmount = Number(amount);
-    if (!numAmount || numAmount <= 0) {
-      toast.error(t('debts.paid_amount'));
-      return;
-    }
     if (numAmount > remainingAmount) {
       toast.error(`المبلغ أكبر من المتبقي (${remainingAmount})`);
+      return;
+    }
+    if (numAmount < 0) {
+      toast.error('المبلغ غير صالح');
+      return;
+    }
+
+    // If zero amount, require next due date
+    if (numAmount === 0 && !nextDueDate) {
+      toast.error('يجب تحديد موعد التسديد القادم عند تسجيل زيارة بدون تحصيل');
       return;
     }
 
@@ -45,12 +54,16 @@ const CollectDebtDialog: React.FC<CollectDebtDialogProps> = ({
         debtId,
         amount: numAmount,
         workerId: workerId!,
-        paymentMethod,
-        notes: notes || undefined,
+        paymentMethod: numAmount === 0 ? 'visit' : paymentMethod,
+        notes: numAmount === 0 
+          ? (notes || 'زيارة بدون تحصيل') 
+          : (notes || undefined),
+        nextDueDate: nextDueDate || undefined,
       });
-      toast.success(t('debts.payment_success'));
+      toast.success(numAmount === 0 ? t('debts.visit_recorded') : t('debts.payment_success'));
       setAmount('');
       setNotes('');
+      setNextDueDate('');
       onOpenChange(false);
     } catch (error: any) {
       toast.error(error.message);
@@ -76,30 +89,55 @@ const CollectDebtDialog: React.FC<CollectDebtDialogProps> = ({
               value={amount}
               onChange={e => setAmount(e.target.value)}
               placeholder="0"
+              min={0}
               max={remainingAmount}
             />
-            <Button
-              variant="outline"
-              size="sm"
-              className="w-full"
-              onClick={() => setAmount(String(remainingAmount))}
-            >
-              {t('debts.full_payment')} ({remainingAmount.toLocaleString()} DA)
-            </Button>
+            <div className="flex gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                className="flex-1"
+                onClick={() => setAmount(String(remainingAmount))}
+              >
+                {t('debts.full_payment')} ({remainingAmount.toLocaleString()} DA)
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                className="flex-1"
+                onClick={() => setAmount('0')}
+              >
+                {t('debts.visit_no_payment')}
+              </Button>
+            </div>
           </div>
 
-          <div className="space-y-2">
-            <Label>{t('debts.payment_method')}</Label>
-            <Select value={paymentMethod} onValueChange={setPaymentMethod}>
-              <SelectTrigger><SelectValue /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="cash">{t('debts.method_cash')}</SelectItem>
-                <SelectItem value="check">{t('debts.method_check')}</SelectItem>
-                <SelectItem value="transfer">{t('debts.method_transfer')}</SelectItem>
-                <SelectItem value="receipt">{t('debts.method_receipt')}</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
+          {numAmount > 0 && (
+            <div className="space-y-2">
+              <Label>{t('debts.payment_method')}</Label>
+              <Select value={paymentMethod} onValueChange={setPaymentMethod}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="cash">{t('debts.method_cash')}</SelectItem>
+                  <SelectItem value="check">{t('debts.method_check')}</SelectItem>
+                  <SelectItem value="transfer">{t('debts.method_transfer')}</SelectItem>
+                  <SelectItem value="receipt">{t('debts.method_receipt')}</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          )}
+
+          {isPartialOrZero && (
+            <div className="space-y-2">
+              <Label>{t('debts.next_due_date')}</Label>
+              <Input
+                type="date"
+                value={nextDueDate}
+                onChange={e => setNextDueDate(e.target.value)}
+                min={new Date().toISOString().split('T')[0]}
+              />
+            </div>
+          )}
 
           <div className="space-y-2">
             <Label>{t('common.notes')}</Label>
@@ -113,10 +151,10 @@ const CollectDebtDialog: React.FC<CollectDebtDialogProps> = ({
           <Button
             className="w-full"
             onClick={handleSubmit}
-            disabled={updatePayment.isPending || !amount}
+            disabled={updatePayment.isPending}
           >
             {updatePayment.isPending && <Loader2 className="w-4 h-4 animate-spin ml-2" />}
-            {t('debts.collect')}
+            {numAmount === 0 ? t('debts.visit_no_payment') : t('debts.collect')}
           </Button>
         </div>
       </DialogContent>

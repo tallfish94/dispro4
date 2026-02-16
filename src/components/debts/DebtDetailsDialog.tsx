@@ -108,15 +108,25 @@ const DebtDetailsDialog: React.FC<DebtDetailsDialogProps> = ({
                         <Loader2 className="w-4 h-4 animate-spin mx-auto" />
                       ) : payments && payments.length > 0 ? (
                         payments.map(p => (
-                          <div key={p.id} className="flex items-center justify-between text-xs">
+                          <div key={p.id} className="flex items-center justify-between text-xs border-b border-muted/50 pb-1 last:border-0">
                             <span className="flex items-center gap-1">
                               <Banknote className="w-3 h-3" />
-                              {Number(p.amount).toLocaleString()} DA
+                              {Number(p.amount) === 0 
+                                ? <span className="text-muted-foreground">{t('debts.visit_no_payment')}</span>
+                                : <>{Number(p.amount).toLocaleString()} DA</>
+                              }
                               <span className="text-muted-foreground">({t(`debts.method_${p.payment_method}`)})</span>
                             </span>
-                            <span className="text-muted-foreground">
-                              {format(new Date(p.collected_at), 'dd/MM HH:mm')}
-                            </span>
+                            <div className="flex flex-col items-end">
+                              <span className="text-muted-foreground">
+                                {format(new Date(p.collected_at), 'dd/MM HH:mm')}
+                              </span>
+                              {p.worker && (
+                                <span className="text-muted-foreground text-[10px]">
+                                  {t('debts.collector')}: {p.worker.full_name}
+                                </span>
+                              )}
+                            </div>
                           </div>
                         ))
                       ) : (

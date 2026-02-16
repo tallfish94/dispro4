@@ -902,6 +902,7 @@ export const translations: Translations = {
   'debts.method_check': { ar: 'شيك', fr: 'Chèque', en: 'Check' },
   'debts.method_transfer': { ar: 'تحويل بنكي', fr: 'Virement', en: 'Transfer' },
   'debts.method_receipt': { ar: 'وصل تحويل', fr: 'Reçu de virement', en: 'Transfer Receipt' },
+  'debts.method_visit': { ar: 'زيارة فقط', fr: 'Visite uniquement', en: 'Visit Only' },
   'debts.confirm_full_payment': { ar: 'تأكيد الدفع الكامل', fr: 'Confirmer le paiement intégral', en: 'Confirm Full Payment' },
   'debts.confirm_and_record_debt': { ar: 'تأكيد وتسجيل الدين', fr: 'Confirmer et enregistrer la dette', en: 'Confirm & Record Debt' },
   'debts.payment_success': { ar: 'تم تأكيد الدفع بنجاح', fr: 'Paiement confirmé', en: 'Payment confirmed successfully' },
@@ -918,6 +919,11 @@ export const translations: Translations = {
   'debts.collect': { ar: 'تحصيل', fr: 'Encaisser', en: 'Collect' },
   'debts.no_debts': { ar: 'لا توجد ديون', fr: 'Aucune dette', en: 'No Debts' },
   'debts.remaining': { ar: 'المتبقي', fr: 'Restant', en: 'Remaining' },
+  'debts.next_due': { ar: 'الموعد القادم', fr: 'Prochaine échéance', en: 'Next Due' },
+  'debts.next_due_date': { ar: 'موعد التسديد القادم', fr: 'Prochaine date d\'échéance', en: 'Next Due Date' },
+  'debts.visit_recorded': { ar: 'تم تسجيل الزيارة بنجاح', fr: 'Visite enregistrée', en: 'Visit recorded successfully' },
+  'debts.visit_no_payment': { ar: 'زيارة بدون تحصيل', fr: 'Visite sans encaissement', en: 'Visit without payment' },
+  'debts.collector': { ar: 'المحصّل', fr: 'Collecteur', en: 'Collector' },
 
   // ==================== Accounting ====================
   'accounting.title': { ar: 'جلسات المحاسبة', fr: 'Sessions comptables', en: 'Accounting Sessions' },
