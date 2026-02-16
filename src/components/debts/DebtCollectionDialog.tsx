@@ -96,7 +96,7 @@ const DebtCollectionDialog: React.FC<DebtCollectionDialogProps> = ({ open, onOpe
             <p className="text-sm text-muted-foreground">المبلغ المتبقي</p>
             <p className="text-2xl font-bold text-destructive">{remaining.toLocaleString()} DA</p>
             <p className="text-xs text-muted-foreground">
-              تاريخ الاستحقاق: {debt.due_date ? format(new Date(debt.due_date), 'dd/MM/yyyy') : '—'}
+              تاريخ الاستحقاق: {debt.due_date ? format(new Date(debt.due_date + 'T00:00:00'), 'dd/MM/yyyy') : '—'}
             </p>
           </div>
 

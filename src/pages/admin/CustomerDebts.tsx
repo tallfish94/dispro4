@@ -190,10 +190,10 @@ const CustomerDebts: React.FC = () => {
                       <div className="flex items-center gap-1 text-xs mt-1">
                         <Calendar className="w-3 h-3 text-muted-foreground" />
                         <span className="text-muted-foreground">{t('debts.next_due')}:</span>
-                        <span className={new Date(group.nextDueDate) < new Date() ? 'text-destructive font-medium' : 'text-primary font-medium'}>
+                        <span className={new Date(group.nextDueDate + (group.nextDueDate.includes('T') ? '' : 'T00:00:00')) < new Date() ? 'text-destructive font-medium' : 'text-primary font-medium'}>
                           {group.nextDueDate.includes('T') 
                             ? formatDate(new Date(group.nextDueDate), 'EEEE dd/MM/yyyy HH:mm', language)
-                            : formatDate(new Date(group.nextDueDate), 'EEEE dd/MM/yyyy', language)
+                            : formatDate(new Date(group.nextDueDate + 'T00:00:00'), 'EEEE dd/MM/yyyy', language)
                           }
                         </span>
                       </div>
