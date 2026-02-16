@@ -25,6 +25,7 @@ const WorkerDebtsPage: React.FC = () => {
   const [selectedDebt, setSelectedDebt] = useState<WorkerDebt | null>(null);
   const [showPay, setShowPay] = useState(false);
   const [payDebt, setPayDebt] = useState<WorkerDebt | null>(null);
+  const [showPayAll, setShowPayAll] = useState(false);
 
   // Add form
   const [workers, setWorkers] = useState<{ id: string; full_name: string }[]>([]);
@@ -38,6 +39,8 @@ const WorkerDebtsPage: React.FC = () => {
   const [payAmount, setPayAmount] = useState('');
   const [payMethod, setPayMethod] = useState('cash');
   const [payNotes, setPayNotes] = useState('');
+  const [payAllMethod, setPayAllMethod] = useState('deduction');
+  const [payAllNotes, setPayAllNotes] = useState('');
 
   const payMutation = usePayWorkerDebt();
 
@@ -96,7 +99,7 @@ const WorkerDebtsPage: React.FC = () => {
   };
 
   const handlePayAll = async () => {
-    const activeDebts = debts?.filter(d => d.status !== 'paid') || [];
+    const activeDebts = debts?.filter(d => d.status !== 'paid' && Number(d.remaining_amount) > 0) || [];
     if (activeDebts.length === 0) { toast.info('لا توجد ديون نشطة'); return; }
     try {
       for (const debt of activeDebts) {
@@ -105,13 +108,14 @@ const WorkerDebtsPage: React.FC = () => {
         await payMutation.mutateAsync({
           worker_debt_id: debt.id,
           amount: remaining,
-          payment_method: 'deduction',
-          notes: 'تسديد جماعي',
+          payment_method: payAllMethod,
+          notes: payAllNotes || 'تسديد جماعي',
           current_paid: Number(debt.paid_amount),
           total_amount: Number(debt.amount),
         });
       }
       toast.success(`تم تسديد ${activeDebts.length} دين بنجاح`);
+      setShowPayAll(false);
     } catch {
       toast.error('خطأ في التسديد الجماعي');
     }
@@ -151,8 +155,8 @@ const WorkerDebtsPage: React.FC = () => {
             إضافة
           </Button>
           {totalRemaining > 0 && (
-            <Button size="sm" variant="outline" onClick={handlePayAll} disabled={payMutation.isPending}>
-              {payMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCheck className="w-4 h-4 ml-1" />}
+            <Button size="sm" variant="outline" onClick={() => { setPayAllMethod('deduction'); setPayAllNotes(''); setShowPayAll(true); }}>
+              <CheckCheck className="w-4 h-4 ml-1" />
               دفع الكل
             </Button>
           )}
@@ -308,6 +312,43 @@ const WorkerDebtsPage: React.FC = () => {
               </Button>
             </div>
           )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Pay All Dialog */}
+      <Dialog open={showPayAll} onOpenChange={setShowPayAll}>
+        <DialogContent className="max-w-sm" dir={dir}>
+          <DialogHeader>
+            <DialogTitle>تسديد جميع الديون</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3">
+            <div className="text-center">
+              <p className="text-sm text-muted-foreground">إجمالي المتبقي</p>
+              <p className="text-2xl font-bold text-destructive">{Math.ceil(totalRemaining).toLocaleString()} DA</p>
+            </div>
+            <div className="text-xs text-muted-foreground bg-muted/50 rounded p-2">
+              <p>سيتم تسديد {debts?.filter(d => d.status !== 'paid' && Number(d.remaining_amount) > 0).length || 0} دين نشط</p>
+            </div>
+            <div>
+              <Label>طريقة الدفع</Label>
+              <Select value={payAllMethod} onValueChange={setPayAllMethod}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="cash">كاش</SelectItem>
+                  <SelectItem value="deduction">خصم من الراتب</SelectItem>
+                  <SelectItem value="transfer">تحويل</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <Label>ملاحظات</Label>
+              <Input value={payAllNotes} onChange={e => setPayAllNotes(e.target.value)} placeholder="ملاحظات اختيارية" />
+            </div>
+            <Button className="w-full" variant="destructive" onClick={handlePayAll} disabled={payMutation.isPending}>
+              {payMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin ml-1" /> : <CheckCheck className="w-4 h-4 ml-1" />}
+              تأكيد تسديد الكل ({Math.ceil(totalRemaining).toLocaleString()} DA)
+            </Button>
+          </div>
         </DialogContent>
       </Dialog>
     </div>
