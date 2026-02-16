@@ -941,6 +941,7 @@ export const translations: Translations = {
   'debts.days_to_complete': { ar: 'يوم لإتمام التحصيل', fr: 'jours pour terminer', en: 'days to complete' },
   'debts.visits_to_complete': { ar: 'زيارة لإتمام التحصيل', fr: 'visites pour terminer', en: 'visits to complete' },
   'debts.weeks': { ar: 'أسابيع', fr: 'semaines', en: 'weeks' },
+  'debts.daily_all_days': { ar: 'سيتم التحصيل كل يوم', fr: 'Collecte tous les jours', en: 'Collection every day' },
 
   // ==================== Accounting ====================
   'accounting.title': { ar: 'جلسات المحاسبة', fr: 'Sessions comptables', en: 'Accounting Sessions' },
