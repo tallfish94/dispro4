@@ -7,7 +7,7 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { Loader2, Banknote, User, Calendar, Plus, CreditCard, ArrowDownCircle, Link2 } from 'lucide-react';
+import { Loader2, Banknote, User, Calendar, Plus, CreditCard, ArrowDownCircle, Link2, CheckCheck } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { useWorkerDebts, useCreateWorkerDebt, usePayWorkerDebt, useWorkerDebtPayments, WorkerDebt } from '@/hooks/useWorkerDebts';
@@ -77,10 +77,11 @@ const WorkerDebtsPage: React.FC = () => {
 
   const handlePay = async () => {
     if (!payDebt || !payAmount || Number(payAmount) <= 0) return;
+    const roundedAmount = Math.ceil(Number(payAmount));
     try {
       await payMutation.mutateAsync({
         worker_debt_id: payDebt.id,
-        amount: Number(payAmount),
+        amount: roundedAmount,
         payment_method: payMethod,
         notes: payNotes || undefined,
         current_paid: Number(payDebt.paid_amount),
@@ -91,6 +92,28 @@ const WorkerDebtsPage: React.FC = () => {
       setPayDebt(null);
     } catch {
       toast.error('خطأ في تسجيل الدفع');
+    }
+  };
+
+  const handlePayAll = async () => {
+    const activeDebts = debts?.filter(d => d.status !== 'paid') || [];
+    if (activeDebts.length === 0) { toast.info('لا توجد ديون نشطة'); return; }
+    try {
+      for (const debt of activeDebts) {
+        const remaining = Math.ceil(Number(debt.remaining_amount));
+        if (remaining <= 0) continue;
+        await payMutation.mutateAsync({
+          worker_debt_id: debt.id,
+          amount: remaining,
+          payment_method: 'deduction',
+          notes: 'تسديد جماعي',
+          current_paid: Number(debt.paid_amount),
+          total_amount: Number(debt.amount),
+        });
+      }
+      toast.success(`تم تسديد ${activeDebts.length} دين بنجاح`);
+    } catch {
+      toast.error('خطأ في التسديد الجماعي');
     }
   };
 
@@ -122,10 +145,18 @@ const WorkerDebtsPage: React.FC = () => {
           <Banknote className="w-5 h-5 text-primary" />
           ديون العمال
         </h2>
-        <Button size="sm" onClick={handleOpenAdd}>
-          <Plus className="w-4 h-4 ml-1" />
-          إضافة
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button size="sm" onClick={handleOpenAdd}>
+            <Plus className="w-4 h-4 ml-1" />
+            إضافة
+          </Button>
+          {totalRemaining > 0 && (
+            <Button size="sm" variant="outline" onClick={handlePayAll} disabled={payMutation.isPending}>
+              {payMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCheck className="w-4 h-4 ml-1" />}
+              دفع الكل
+            </Button>
+          )}
+        </div>
       </div>
 
       {/* Total */}
@@ -233,7 +264,7 @@ const WorkerDebtsPage: React.FC = () => {
           onOpenChange={(o) => !o && setSelectedDebt(null)}
           onPay={(d) => {
             setPayDebt(d);
-            setPayAmount(String(Number(d.remaining_amount)));
+            setPayAmount(String(Math.ceil(Number(d.remaining_amount))));
             setPayMethod('deduction');
             setPayNotes('');
             setShowPay(true);
