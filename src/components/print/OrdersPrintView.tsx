@@ -5,6 +5,7 @@ import { format } from 'date-fns';
 import { QRCodeSVG } from 'qrcode.react';
 import logoImage from '@/assets/logo.png';
 import { useLanguage } from '@/contexts/LanguageContext';
+import { supabase } from '@/integrations/supabase/client';
 
 interface OrderItemWithProduct {
   order_id: string;
@@ -34,6 +35,7 @@ interface OrdersPrintViewProps {
 const OrdersPrintView = forwardRef<HTMLDivElement, OrdersPrintViewProps>(
   ({ orders, orderItems, products, title, dateRange, isVisible = false, columnConfig = [] }, ref) => {
     const [container, setContainer] = useState<HTMLDivElement | null>(null);
+    const [customerDebts, setCustomerDebts] = useState<Record<string, number>>({});
     const { tp, printDir } = useLanguage();
     
     // Use translated title if not provided
@@ -54,16 +56,32 @@ const OrdersPrintView = forwardRef<HTMLDivElement, OrdersPrintViewProps>(
     const visibleStaticCols = staticColIds.filter(id => isColVisible(id)).length;
 
     useEffect(() => {
-      // Create container directly in body for printing
       const div = document.createElement('div');
       div.id = 'print-portal';
       document.body.appendChild(div);
       setContainer(div);
-      
-      return () => {
-        document.body.removeChild(div);
-      };
+      return () => { document.body.removeChild(div); };
     }, []);
+
+    // Fetch active customer debts
+    useEffect(() => {
+      const customerIds = [...new Set(orders.map(o => o.customer_id).filter(Boolean))];
+      if (customerIds.length === 0) return;
+      
+      supabase
+        .from('customer_debts')
+        .select('customer_id, remaining_amount')
+        .in('customer_id', customerIds)
+        .eq('status', 'active')
+        .then(({ data }) => {
+          if (!data) return;
+          const debts: Record<string, number> = {};
+          data.forEach(d => {
+            debts[d.customer_id] = (debts[d.customer_id] || 0) + (d.remaining_amount || 0);
+          });
+          setCustomerDebts(debts);
+        });
+    }, [orders]);
 
     // Build filter criteria text
     const getFilterCriteria = () => {
@@ -285,7 +303,16 @@ const OrdersPrintView = forwardRef<HTMLDivElement, OrdersPrintViewProps>(
                     />
                   </td>
                 )}
-                {isColVisible('customer') && <td>{order.customer?.name || ''}</td>}
+                {isColVisible('customer') && (
+                  <td>
+                    <div>{order.customer?.name || ''}</div>
+                    {order.customer_id && customerDebts[order.customer_id] > 0 && (
+                      <div style={{ fontSize: '6pt', opacity: 0.5, color: '#c00', borderTop: '1px dotted #ddd', marginTop: '1px', paddingTop: '1px' }}>
+                        {tp('print.header.debt') || 'D'}: {customerDebts[order.customer_id].toLocaleString()}
+                      </div>
+                    )}
+                  </td>
+                )}
                 {isColVisible('phone') && <td className="ltr-text">{order.customer?.phone || ''}</td>}
                 {isColVisible('address') && <td className="small-text">{order.customer?.address || ''}</td>}
                 {isColVisible('delivery_worker') && <td className="small-text">{order.assigned_worker?.full_name || '-'}</td>}
