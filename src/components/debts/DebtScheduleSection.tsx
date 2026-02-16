@@ -114,16 +114,24 @@ const DebtScheduleSection: React.FC<DebtScheduleSectionProps> = ({ debt }) => {
         />
       </div>
 
-      {/* Weekly day picker */}
-      {collectionType === 'weekly' && (
+      {/* Day picker for weekly */}
+      {collectionType !== 'none' && (
         <div className="space-y-2">
-          <Label className="text-xs">{t('debts.select_days')}</Label>
-          <QuickDayPicker
-            onSelectDate={() => {}}
-            multiSelect
-            selectedDays={collectionDays}
-            onSelectDays={setCollectionDays}
-          />
+          <Label className="text-xs">
+            {collectionType === 'daily' ? t('debts.daily_collection') : t('debts.select_days')}
+          </Label>
+          {collectionType === 'daily' ? (
+            <p className="text-xs text-muted-foreground bg-muted/50 rounded px-2 py-1.5">
+              ✅ {t('debts.daily_all_days')}
+            </p>
+          ) : (
+            <QuickDayPicker
+              onSelectDate={() => {}}
+              multiSelect
+              selectedDays={collectionDays}
+              onSelectDays={setCollectionDays}
+            />
+          )}
         </div>
       )}
 
