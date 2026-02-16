@@ -47,9 +47,10 @@ const EmptyTruckDialog: React.FC<EmptyTruckDialogProps> = ({ workerId, open, onO
   const [isEmptying, setIsEmptying] = useState(false);
   const [emptyTruckItems, setEmptyTruckItems] = useState<EmptyTruckItem[]>([]);
   const [loaded, setLoaded] = useState(false);
+  const [emptyMode, setEmptyMode] = useState<'full' | 'excess'>('full');
 
   // Load worker stock when dialog opens
-  const loadWorkerStock = async () => {
+  const loadWorkerStock = async (mode: 'full' | 'excess') => {
     if (!workerId || !branchId || !currentWorkerId) return;
     setIsLoading(true);
 
@@ -81,19 +82,20 @@ const EmptyTruckDialog: React.FC<EmptyTruckDialogProps> = ({ workerId, open, onO
 
     const itemsToReturn = workerStock
       .map(ws => {
-        const maxReturn = Math.max(0, ws.quantity - (pendingQty[ws.product_id] || 0));
+        const pending = pendingQty[ws.product_id] || 0;
+        const returnQty = mode === 'full' ? ws.quantity : Math.max(0, ws.quantity - pending);
         return {
           id: ws.id,
           product_id: ws.product_id,
           product_name: (ws.product as any)?.name || ws.product_id,
           quantity: ws.quantity,
-          pendingNeeded: pendingQty[ws.product_id] || 0,
-          returnQty: maxReturn,
+          pendingNeeded: pending,
+          returnQty,
           keepAllocations: [] as KeepAllocation[],
           allocationMode: false,
         };
       })
-      .filter(ws => (ws.quantity - ws.pendingNeeded) > 0);
+      .filter(ws => ws.returnQty > 0);
 
     if (itemsToReturn.length === 0) {
       toast.error(t('stock.empty_truck_nothing'));
@@ -110,13 +112,20 @@ const EmptyTruckDialog: React.FC<EmptyTruckDialogProps> = ({ workerId, open, onO
   // When dialog opens, load data
   React.useEffect(() => {
     if (open && !loaded) {
-      loadWorkerStock();
+      loadWorkerStock(emptyMode);
     }
     if (!open) {
       setLoaded(false);
       setEmptyTruckItems([]);
+      setEmptyMode('full');
     }
   }, [open]);
+
+  const switchMode = (mode: 'full' | 'excess') => {
+    setEmptyMode(mode);
+    setLoaded(false);
+    loadWorkerStock(mode);
+  };
 
   const handleConfirm = async () => {
     if (!branchId || !currentWorkerId) return;
@@ -196,6 +205,33 @@ const EmptyTruckDialog: React.FC<EmptyTruckDialogProps> = ({ workerId, open, onO
           </DialogTitle>
           <DialogDescription>{t('stock.empty_truck_confirm')}</DialogDescription>
         </DialogHeader>
+
+        {/* Mode Toggle */}
+        <div className="flex gap-2">
+          <Button
+            variant={emptyMode === 'full' ? 'default' : 'outline'}
+            size="sm"
+            className="flex-1"
+            onClick={() => switchMode('full')}
+          >
+            {t('stock.empty_full')}
+          </Button>
+          <Button
+            variant={emptyMode === 'excess' ? 'default' : 'outline'}
+            size="sm"
+            className="flex-1"
+            onClick={() => switchMode('excess')}
+          >
+            {t('stock.empty_excess')}
+          </Button>
+        </div>
+
+        {emptyMode === 'full' && emptyTruckItems.some(it => it.pendingNeeded > 0) && (
+          <div className="flex items-center gap-2 text-xs text-destructive bg-destructive/10 rounded-md p-2">
+            <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+            <span>{t('stock.full_empty_warning')}</span>
+          </div>
+        )}
 
         {isLoading ? (
           <div className="flex justify-center py-8">
