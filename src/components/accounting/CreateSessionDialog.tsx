@@ -48,6 +48,7 @@ const CreateSessionDialog: React.FC<CreateSessionDialogProps> = ({ open, onOpenC
       setActualCash('');
       setCoinAmount('');
       setDeficitRegistered(false);
+      setIsSubmitting(false);
     }
   }, [open]);
 
@@ -65,9 +66,12 @@ const CreateSessionDialog: React.FC<CreateSessionDialogProps> = ({ open, onOpenC
 
   const cashDifference = calc ? Number(actualCash || 0) - calc.physicalCash : 0;
 
-  const handleSubmit = async () => {
-    if (!selectedWorkerId || !calc) { toast.error('اختر العامل'); return; }
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
+  const handleSubmit = async () => {
+    if (!selectedWorkerId || !calc || isSubmitting) { toast.error('اختر العامل'); return; }
+
+    setIsSubmitting(true);
     try {
       const items = [
         { item_type: 'total_sales', expected_amount: calc.totalSales, actual_amount: calc.totalSales },
@@ -100,6 +104,8 @@ const CreateSessionDialog: React.FC<CreateSessionDialogProps> = ({ open, onOpenC
       onOpenChange(false);
     } catch (error: any) {
       toast.error(error.message);
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -364,9 +370,9 @@ const CreateSessionDialog: React.FC<CreateSessionDialogProps> = ({ open, onOpenC
             <Button
               className="w-full"
               onClick={handleSubmit}
-              disabled={createSession.isPending || !selectedWorkerId || !calc}
+              disabled={isSubmitting || createSession.isPending || !selectedWorkerId || !calc}
             >
-              {createSession.isPending && <Loader2 className="w-4 h-4 animate-spin ml-2" />}
+              {(isSubmitting || createSession.isPending) && <Loader2 className="w-4 h-4 animate-spin ml-2" />}
               {t('accounting.save_session')}
             </Button>
           </div>
