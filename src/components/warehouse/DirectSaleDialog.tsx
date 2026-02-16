@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -65,9 +65,15 @@ const DirectSaleDialog: React.FC<DirectSaleDialogProps> = ({ open, onOpenChange,
   const [invoicePaymentMethod, setInvoicePaymentMethod] = useState<InvoicePaymentMethod | null>(null);
   const [isSaving, setIsSaving] = useState(false);
 
-  // Frozen payment values captured when payment dialog opens
-  const [frozenPaymentType, setFrozenPaymentType] = useState<PaymentType>('with_invoice');
-  const [frozenInvoiceMethod, setFrozenInvoiceMethod] = useState<InvoicePaymentMethod | null>(null);
+  // CRITICAL: Snapshot of the entire order at save time - prevents any state issues
+  const orderSnapshotRef = useRef<{
+    paymentType: PaymentType;
+    invoiceMethod: InvoicePaymentMethod | null;
+    customerId: string;
+    items: OrderItemWithPrice[];
+    totalAmount: number;
+    notes: string;
+  } | null>(null);
 
   // Pricing groups
   const [pricingGroupMappings, setPricingGroupMappings] = useState<{ group_id: string; product_id: string }[]>([]);
@@ -275,12 +281,20 @@ const DirectSaleDialog: React.FC<DirectSaleDialogProps> = ({ open, onOpenChange,
       }
     }
 
-    // Freeze payment values into state for the payment dialog
-    const capturedPaymentType = paymentType;
-    const capturedInvoiceMethod = invoicePaymentMethod;
-    setFrozenPaymentType(capturedPaymentType);
-    setFrozenInvoiceMethod(capturedInvoiceMethod);
-    console.log('[DirectSale] Frozen payment values:', { capturedPaymentType, capturedInvoiceMethod });
+    // CRITICAL: Take a complete snapshot of the order RIGHT NOW
+    // This ref is immune to any React re-renders or state changes
+    orderSnapshotRef.current = {
+      paymentType: paymentType,
+      invoiceMethod: invoicePaymentMethod,
+      customerId: selectedCustomerId,
+      items: [...orderItems],
+      totalAmount: orderTotals.totalAmount,
+      notes: notes || 'بيع مباشر من الشاحنة',
+    };
+    console.log('[DirectSale] ORDER SNAPSHOT TAKEN:', JSON.stringify({
+      paymentType: orderSnapshotRef.current.paymentType,
+      invoiceMethod: orderSnapshotRef.current.invoiceMethod,
+    }));
 
     setShowPaymentDialog(true);
   };
@@ -294,15 +308,18 @@ const DirectSaleDialog: React.FC<DirectSaleDialogProps> = ({ open, onOpenChange,
     confirmedPaymentType?: string;
     confirmedInvoiceMethod?: string | null;
   }) => {
-    if (isSaving) return; // Prevent double submission
+    if (isSaving) return;
     setIsSaving(true);
     try {
-      // Use the frozen values echoed back from the payment dialog
-      const finalPaymentType = (paymentData.confirmedPaymentType || frozenPaymentType) as PaymentType;
-      const finalInvoiceMethod = (paymentData.confirmedInvoiceMethod !== undefined 
-        ? paymentData.confirmedInvoiceMethod 
-        : frozenInvoiceMethod) as InvoicePaymentMethod | null;
-      console.log('[DirectSale] Saving with FINAL values:', { finalPaymentType, finalInvoiceMethod });
+      // READ DIRECTLY FROM THE REF SNAPSHOT - completely immune to React state
+      const snapshot = orderSnapshotRef.current;
+      if (!snapshot) {
+        throw new Error('Order snapshot is missing - cannot save');
+      }
+      
+      const finalPaymentType = snapshot.paymentType;
+      const finalInvoiceMethod = snapshot.invoiceMethod;
+      console.log('[DirectSale] SAVING FROM SNAPSHOT:', JSON.stringify({ finalPaymentType, finalInvoiceMethod }));
 
       // Determine payment status based on invoice payment method
       let paymentStatus: string;
@@ -748,8 +765,8 @@ const DirectSaleDialog: React.FC<DirectSaleDialogProps> = ({ open, onOpenChange,
         onOpenChange={setShowPaymentDialog}
         orderTotal={orderTotals.totalAmount}
         customerName={selectedCustomer?.name || ''}
-        frozenPaymentType={frozenPaymentType}
-        frozenInvoiceMethod={frozenInvoiceMethod}
+        frozenPaymentType={orderSnapshotRef.current?.paymentType}
+        frozenInvoiceMethod={orderSnapshotRef.current?.invoiceMethod}
         onConfirm={handlePaymentConfirm}
       />
     </>

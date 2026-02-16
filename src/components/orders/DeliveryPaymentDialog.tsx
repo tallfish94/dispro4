@@ -100,11 +100,27 @@ const DeliveryPaymentDialog: React.FC<DeliveryPaymentDialogProps> = ({
 
         <div className="space-y-4">
           {/* Customer & Total */}
-          <div className="bg-muted/50 rounded-lg p-3 space-y-1">
+          <div className="bg-muted/50 rounded-lg p-3 space-y-2">
             <p className="text-sm text-muted-foreground">{customerName}</p>
             <p className="text-2xl font-bold">
               {formatNumber(orderTotal, language)} {t('common.currency')}
             </p>
+            {/* Show frozen payment type for verification */}
+            {frozenPaymentType && (
+              <div className="flex gap-2 flex-wrap">
+                <Badge variant="outline" className="text-xs">
+                  {frozenPaymentType === 'with_invoice' ? t('orders.with_invoice') : t('orders.without_invoice')}
+                </Badge>
+                {frozenPaymentType === 'with_invoice' && frozenInvoiceMethod && (
+                  <Badge variant="outline" className="text-xs">
+                    {frozenInvoiceMethod === 'cash' ? 'كاش' : 
+                     frozenInvoiceMethod === 'check' ? 'شيك' :
+                     frozenInvoiceMethod === 'receipt' ? 'وصل تحويل' :
+                     frozenInvoiceMethod === 'transfer' ? 'تحويل بنكي' : frozenInvoiceMethod}
+                  </Badge>
+                )}
+              </div>
+            )}
           </div>
 
           {/* Payment mode selection */}
