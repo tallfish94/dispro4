@@ -188,7 +188,7 @@ const DueDebtsList: React.FC<{ debts: DueDebt[]; onSelect: (d: DueDebt) => void 
             </div>
             <div className="flex items-center gap-2 mt-1 text-xs text-muted-foreground">
               <Clock className="w-3 h-3" />
-              <span>{debt.due_date ? format(new Date(debt.due_date), 'dd/MM/yyyy') : '—'}</span>
+              <span>{debt.due_date ? format(new Date(debt.due_date + 'T00:00:00'), 'dd/MM/yyyy') : '—'}</span>
               {debt.customer?.phone && <span>• {debt.customer.phone}</span>}
             </div>
           </button>
@@ -228,7 +228,7 @@ const PendingCollectionsList: React.FC<{
               {c.amount_collected > 0 && <span className="text-primary font-bold mr-2"> • {Number(c.amount_collected).toLocaleString()} DA</span>}
             </div>
             {c.next_due_date && (
-              <p className="text-xs text-muted-foreground">الاستحقاق التالي: {format(new Date(c.next_due_date), 'dd/MM/yyyy')}</p>
+              <p className="text-xs text-muted-foreground">الاستحقاق التالي: {format(new Date(c.next_due_date + 'T00:00:00'), 'dd/MM/yyyy')}</p>
             )}
             <div className="flex gap-2">
               <Button size="sm" className="flex-1 gap-1" onClick={() => onApprove(c.id)} disabled={isLoading}>
