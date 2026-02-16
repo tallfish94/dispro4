@@ -109,24 +109,22 @@ const OrdersPrintView = forwardRef<HTMLDivElement, OrdersPrintViewProps>(
       return orderId.substring(0, 8).toUpperCase();
     };
 
-    // Get payment/pricing symbols for an order
+    // Get payment/pricing symbols for an order (dynamic with print language)
     const getOrderSymbols = (order: OrderWithDetails): string => {
       const symbols: string[] = [];
-      // Payment type: ف1 = with_invoice, ف2 = without_invoice
+      // Payment type
       if (order.payment_type === 'with_invoice') {
-        symbols.push('ف1');
+        symbols.push(tp('print.symbol.invoice1'));
       } else if (order.payment_type === 'without_invoice') {
-        symbols.push('ف2');
+        symbols.push(tp('print.symbol.invoice2'));
       }
       // Invoice payment method
       if (order.payment_type === 'with_invoice' && order.invoice_payment_method) {
-        const methodMap: Record<string, string> = { cash: 'نقد', check: 'شيك', receipt: 'وصل', transfer: 'تحويل' };
-        symbols.push(methodMap[order.invoice_payment_method] || '');
+        symbols.push(tp(`print.symbol.${order.invoice_payment_method}`));
       }
       // Pricing subtype from customer
       if (order.payment_type === 'without_invoice' && order.customer?.default_price_subtype) {
-        const subtypeMap: Record<string, string> = { super_gros: 'SG', gros: 'G', retail: 'D' };
-        symbols.push(subtypeMap[order.customer.default_price_subtype] || '');
+        symbols.push(tp(`print.symbol.${order.customer.default_price_subtype}`));
       }
       return symbols.filter(Boolean).join(' ');
     };
