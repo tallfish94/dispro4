@@ -229,29 +229,32 @@ const StockAlertsNotification: React.FC = () => {
                       {items.map((alert) => (
                         <div
                           key={`${alert.worker_id}-${alert.product_id}`}
-                          className="flex items-center justify-between text-xs bg-destructive/5 rounded-md p-2"
+                          className="text-xs bg-destructive/5 rounded-md p-2 space-y-1.5"
                         >
-                          <span className="font-medium flex-1">{alert.product_name}</span>
-                          <div className="flex items-center gap-2">
-                            <span className="text-muted-foreground">
-                              {t('stock.in_truck')}: <strong>{alert.current_stock}</strong>
-                            </span>
-                            <ChevronLeft className="w-3 h-3 text-muted-foreground" />
-                            <span className="text-muted-foreground">
-                              {t('stock.needed')}: <strong className="text-destructive">{alert.required_quantity}</strong>
-                            </span>
-                            <Badge variant="destructive" className="text-xs px-1.5">
-                              -{alert.deficit}
-                            </Badge>
+                          <div className="flex items-center justify-between">
+                            <span className="font-medium flex-1">{alert.product_name}</span>
+                            <div className="flex items-center gap-2">
+                              <span className="text-muted-foreground">
+                                {t('stock.in_truck')}: <strong>{alert.current_stock}</strong>
+                              </span>
+                              <ChevronLeft className="w-3 h-3 text-muted-foreground" />
+                              <span className="text-muted-foreground">
+                                {t('stock.needed')}: <strong className="text-destructive">{alert.required_quantity}</strong>
+                              </span>
+                              <Badge variant="destructive" className="text-xs px-1.5">
+                                -{alert.deficit}
+                              </Badge>
+                            </div>
                           </div>
                           <Button
                             size="sm"
-                            variant="ghost"
-                            className="h-6 px-1.5 ms-1 text-[10px] text-orange-600 hover:bg-orange-50 dark:hover:bg-orange-900/10"
+                            variant="outline"
+                            className="w-full h-7 text-xs font-semibold text-orange-700 bg-orange-50 border-orange-300 hover:bg-orange-100 hover:text-orange-800 dark:text-orange-400 dark:bg-orange-900/20 dark:border-orange-700 dark:hover:bg-orange-900/40 gap-1"
                             onClick={(e) => handleMarkUnavailable(alert.product_id, alert.product_name, e)}
                             disabled={markingProduct === alert.product_id}
                           >
-                            <PackageX className="w-3 h-3" />
+                            <PackageX className="w-3.5 h-3.5" />
+                            {t('stock.product_unavailable_short')}
                           </Button>
                         </div>
                       ))}
