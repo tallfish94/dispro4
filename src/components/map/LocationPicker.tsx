@@ -239,27 +239,68 @@ const LocationPicker: React.FC<LocationPickerProps> = ({
     }
 
     setIsLocating(true);
-    navigator.geolocation.getCurrentPosition(
-      async (pos) => {
-        try {
-          const lat = pos.coords.latitude;
-          const lng = pos.coords.longitude;
-          setPosition([lat, lng]);
-          
-          const plusCodeAddress = await generateDetailedAddress(lat, lng);
-          onLocationChange(lat, lng, plusCodeAddress);
-        } catch (error) {
-          console.error('Error processing location:', error);
-        } finally {
-          setIsLocating(false);
+    
+    // Use watchPosition to get progressively more accurate readings
+    let bestPosition: GeolocationPosition | null = null;
+    let settled = false;
+    
+    const watchId = navigator.geolocation.watchPosition(
+      (pos) => {
+        // Keep the most accurate reading
+        if (!bestPosition || pos.coords.accuracy < bestPosition.coords.accuracy) {
+          bestPosition = pos;
+          // Update map marker in real-time as accuracy improves
+          setPosition([pos.coords.latitude, pos.coords.longitude]);
+        }
+        // If accuracy is good enough (<50m), settle immediately
+        if (pos.coords.accuracy <= 50 && !settled) {
+          settled = true;
+          navigator.geolocation.clearWatch(watchId);
+          finalizeBestPosition(bestPosition!);
         }
       },
       (error) => {
         console.error('Geolocation error:', error);
-        setIsLocating(false);
+        if (!settled) {
+          settled = true;
+          navigator.geolocation.clearWatch(watchId);
+          if (bestPosition) {
+            finalizeBestPosition(bestPosition);
+          } else {
+            setIsLocating(false);
+          }
+        }
       },
-      { enableHighAccuracy: true, timeout: 10000 }
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
     );
+    
+    // After 6 seconds, use whatever best position we have
+    setTimeout(() => {
+      if (!settled) {
+        settled = true;
+        navigator.geolocation.clearWatch(watchId);
+        if (bestPosition) {
+          finalizeBestPosition(bestPosition);
+        } else {
+          setIsLocating(false);
+        }
+      }
+    }, 6000);
+  };
+
+  const finalizeBestPosition = async (pos: GeolocationPosition) => {
+    try {
+      const lat = pos.coords.latitude;
+      const lng = pos.coords.longitude;
+      setPosition([lat, lng]);
+      
+      const plusCodeAddress = await generateDetailedAddress(lat, lng);
+      onLocationChange(lat, lng, plusCodeAddress);
+    } catch (error) {
+      console.error('Error processing location:', error);
+    } finally {
+      setIsLocating(false);
+    }
   };
 
   const handleSearchKeyDown = (e: React.KeyboardEvent) => {
