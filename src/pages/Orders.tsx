@@ -133,7 +133,69 @@ const OrdersContent: React.FC = () => {
   };
 
   // Handle print with filter options
-  const handlePrint = async (filterWorkerId: string | null, printPerWorker: boolean, filteredOrders: OrderWithDetails[]) => {
+  // Merge orders for the same customer and aggregate product quantities
+  const mergeOrdersByCustomer = (ordersToMerge: OrderWithDetails[], itemsMap: Map<string, any[]>, shouldGroupProducts: boolean): { mergedOrders: OrderWithDetails[], mergedItemsMap: Map<string, any[]> } => {
+    const customerGroups = new Map<string, OrderWithDetails[]>();
+    
+    ordersToMerge.forEach(order => {
+      const key = order.customer_id;
+      const existing = customerGroups.get(key) || [];
+      existing.push(order);
+      customerGroups.set(key, existing);
+    });
+
+    const mergedOrders: OrderWithDetails[] = [];
+    const mergedItemsMap = new Map<string, any[]>();
+
+    customerGroups.forEach((customerOrders) => {
+      if (customerOrders.length === 1) {
+        mergedOrders.push(customerOrders[0]);
+        mergedItemsMap.set(customerOrders[0].id, itemsMap.get(customerOrders[0].id) || []);
+        return;
+      }
+
+      // Use the first order as base for merged order
+      const baseOrder = { ...customerOrders[0] };
+      const mergedId = baseOrder.id; // Keep first order's ID as the merged ID
+
+      if (shouldGroupProducts) {
+        // Aggregate product quantities across all orders for this customer
+        const productQuantities = new Map<string, { quantity: number; item: any }>();
+        customerOrders.forEach(order => {
+          const items = itemsMap.get(order.id) || [];
+          items.forEach((item: any) => {
+            const existing = productQuantities.get(item.product_id);
+            if (existing) {
+              existing.quantity += item.quantity;
+            } else {
+              productQuantities.set(item.product_id, { quantity: item.quantity, item: { ...item } });
+            }
+          });
+        });
+
+        const mergedItems = Array.from(productQuantities.values()).map(({ quantity, item }) => ({
+          ...item,
+          order_id: mergedId,
+          quantity,
+        }));
+        mergedItemsMap.set(mergedId, mergedItems);
+      } else {
+        // Just concatenate all items without aggregating
+        const allItems: any[] = [];
+        customerOrders.forEach(order => {
+          const items = itemsMap.get(order.id) || [];
+          allItems.push(...items.map((item: any) => ({ ...item, order_id: mergedId })));
+        });
+        mergedItemsMap.set(mergedId, allItems);
+      }
+
+      mergedOrders.push(baseOrder);
+    });
+
+    return { mergedOrders, mergedItemsMap };
+  };
+
+  const handlePrint = async (filterWorkerId: string | null, printPerWorker: boolean, filteredOrders: OrderWithDetails[], groupCustomers: boolean = true, groupProducts: boolean = true) => {
     if (!filteredOrders || filteredOrders.length === 0) {
       toast.error(t('print.no_orders'));
       return;
@@ -148,22 +210,33 @@ const OrdersContent: React.FC = () => {
 
       if (error) throw error;
 
-      const itemsMap = new Map<string, any[]>();
+      let itemsMap = new Map<string, any[]>();
       items?.forEach(item => {
         const existing = itemsMap.get(item.order_id) || [];
         existing.push(item);
         itemsMap.set(item.order_id, existing);
       });
 
-      setAllOrderItems(itemsMap);
+      // Apply grouping if enabled
+      let ordersForPrint = filteredOrders;
+      let itemsMapForPrint = itemsMap;
+
+      if (groupCustomers) {
+        const merged = mergeOrdersByCustomer(filteredOrders, itemsMap, groupProducts);
+        ordersForPrint = merged.mergedOrders;
+        itemsMapForPrint = merged.mergedItemsMap;
+      }
+
+      setAllOrderItems(itemsMapForPrint);
 
       if (printPerWorker) {
         const workersWithOrders = workers.filter(worker => 
-          filteredOrders.some(order => order.assigned_worker_id === worker.id)
+          ordersForPrint.some(order => order.assigned_worker_id === worker.id)
         );
 
         for (const worker of workersWithOrders) {
-          const workerOrders = filteredOrders.filter(o => o.assigned_worker_id === worker.id);
+          let workerOrders = ordersForPrint.filter(o => o.assigned_worker_id === worker.id);
+          
           setFilteredOrdersForPrint(workerOrders);
           setPrintWorkerName(worker.full_name);
           setIsPrintReady(true);
@@ -184,7 +257,7 @@ const OrdersContent: React.FC = () => {
           workerName = workers.find(w => w.id === filterWorkerId)?.full_name || null;
         }
 
-        setFilteredOrdersForPrint(filteredOrders);
+        setFilteredOrdersForPrint(ordersForPrint);
         setPrintWorkerName(workerName);
         setIsPrintReady(true);
 

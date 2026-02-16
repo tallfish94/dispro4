@@ -600,6 +600,10 @@ export const translations: Translations = {
   'print.orders_without_worker': { ar: 'طلبات بدون عامل', fr: 'Commandes sans livreur', en: 'Orders without worker' },
   'print.order_list': { ar: 'قائمة الطلبات', fr: 'Liste des commandes', en: 'Orders List' },
   'print.orders_for': { ar: 'قائمة طلبات', fr: 'Liste des commandes de', en: 'Orders list for' },
+  'print.group_customers': { ar: 'تجميع طلبات نفس العميل', fr: 'Regrouper les commandes du même client', en: 'Group same customer orders' },
+  'print.group_customers_desc': { ar: 'دمج الطلبات المتعددة لنفس العميل في سطر واحد', fr: 'Fusionner les commandes multiples du même client en une seule ligne', en: 'Merge multiple orders of the same customer into one row' },
+  'print.group_products': { ar: 'تجميع كميات المنتجات', fr: 'Regrouper les quantités des produits', en: 'Group product quantities' },
+  'print.group_products_desc': { ar: 'جمع كميات نفس المنتج من طلبات مختلفة لنفس العميل', fr: 'Additionner les quantités du même produit de différentes commandes', en: 'Sum quantities of same product from different orders' },
 
   // ==================== Print Settings ====================
   'print_settings.title': { ar: 'إعدادات الطباعة', fr: 'Paramètres d\'impression', en: 'Print Settings' },
