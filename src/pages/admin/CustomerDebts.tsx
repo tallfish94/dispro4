@@ -5,8 +5,8 @@ import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Loader2, Banknote, Search, Users, AlertCircle, Calendar } from 'lucide-react';
-import { format } from 'date-fns';
 import { useLanguage } from '@/contexts/LanguageContext';
+import { formatDate } from '@/utils/formatters';
 import { useAuth } from '@/contexts/AuthContext';
 import { useCustomerDebts } from '@/hooks/useCustomerDebts';
 import { useWorkerPermissions } from '@/hooks/usePermissions';
@@ -15,7 +15,7 @@ import DebtDetailsDialog from '@/components/debts/DebtDetailsDialog';
 import PermissionGate from '@/components/auth/PermissionGate';
 
 const CustomerDebts: React.FC = () => {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const { role, workerId } = useAuth();
   const isAdmin = role === 'admin' || role === 'branch_admin';
   const [statusFilter, setStatusFilter] = useState('all');
@@ -154,8 +154,8 @@ const CustomerDebts: React.FC = () => {
                         <span className="text-muted-foreground">{t('debts.next_due')}:</span>
                         <span className={new Date(group.nextDueDate) < new Date() ? 'text-destructive font-medium' : 'text-primary font-medium'}>
                           {group.nextDueDate.includes('T') 
-                            ? format(new Date(group.nextDueDate), 'dd/MM/yyyy HH:mm')
-                            : format(new Date(group.nextDueDate), 'dd/MM/yyyy')
+                            ? formatDate(new Date(group.nextDueDate), 'EEEE dd/MM/yyyy HH:mm', language)
+                            : formatDate(new Date(group.nextDueDate), 'EEEE dd/MM/yyyy', language)
                           }
                         </span>
                       </div>
