@@ -70,18 +70,26 @@ const CreateSessionDialog: React.FC<CreateSessionDialogProps> = ({ open, onOpenC
           if (!selectedWorkerId) return;
           const { data } = await supabase
             .from('accounting_sessions')
-            .select('period_end')
+            .select('completed_at, period_end')
             .eq('worker_id', selectedWorkerId)
             .eq('status', 'completed')
-            .order('period_end', { ascending: false })
+            .order('completed_at', { ascending: false })
             .limit(1);
           
-          if (data && data.length > 0 && data[0].period_end) {
-            // Use period_end of last session as start of new one
-            const d = new Date(data[0].period_end);
-            if (!isNaN(d.getTime())) {
+          if (data && data.length > 0) {
+            // Use the later of completed_at and period_end to avoid overlap
+            const ca = data[0].completed_at ? new Date(data[0].completed_at) : null;
+            const pe = data[0].period_end ? new Date(data[0].period_end) : null;
+            let refDate: Date | null = null;
+            if (ca && pe && !isNaN(ca.getTime()) && !isNaN(pe.getTime())) {
+              refDate = ca.getTime() > pe.getTime() ? ca : pe;
+            } else {
+              refDate = (ca && !isNaN(ca.getTime())) ? ca : (pe && !isNaN(pe.getTime())) ? pe : null;
+            }
+
+            if (refDate) {
               const algeriaOffset = 1 * 60;
-              const localMs = d.getTime() + (algeriaOffset + d.getTimezoneOffset()) * 60000;
+              const localMs = refDate.getTime() + (algeriaOffset + refDate.getTimezoneOffset()) * 60000;
               const localDate = new Date(localMs);
               setPeriodStart(format(localDate, "yyyy-MM-dd'T'HH:mm"));
             } else {
