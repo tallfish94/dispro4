@@ -63,6 +63,7 @@ const OrdersContent: React.FC = () => {
   const [showPrintDialog, setShowPrintDialog] = useState(false);
   const [filteredOrdersForPrint, setFilteredOrdersForPrint] = useState<OrderWithDetails[]>([]);
   const [printWorkerName, setPrintWorkerName] = useState<string | null>(null);
+  const [printColumnConfig, setPrintColumnConfig] = useState<any[]>([]);
   const printRef = useRef<HTMLDivElement>(null);
   
   const { data: orders, isLoading } = useMyOrders();
@@ -198,7 +199,8 @@ const OrdersContent: React.FC = () => {
     return { mergedOrders, mergedItemsMap };
   };
 
-  const handlePrint = async (filterWorkerId: string | null, printPerWorker: boolean, filteredOrders: OrderWithDetails[], groupCustomers: boolean = true, groupProducts: boolean = true) => {
+  const handlePrint = async (filterWorkerId: string | null, printPerWorker: boolean, filteredOrders: OrderWithDetails[], groupCustomers: boolean = true, groupProducts: boolean = true, columnConfig?: any[]) => {
+    if (columnConfig) setPrintColumnConfig(columnConfig);
     if (!filteredOrders || filteredOrders.length === 0) {
       toast.error(t('print.no_orders'));
       return;
@@ -359,6 +361,7 @@ const OrdersContent: React.FC = () => {
         products={products}
         title={printWorkerName ? `${t('print.orders_for')} - ${printWorkerName}` : t('print.order_list')}
         isVisible={isPrintReady}
+        columnConfig={printColumnConfig}
       />
 
       {/* Print Dialog */}
