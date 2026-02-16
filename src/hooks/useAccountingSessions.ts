@@ -91,14 +91,17 @@ export const useCreateSession = () => {
       items: { item_type: string; expected_amount: number; actual_amount: number; notes?: string }[];
     }) => {
       // Create session
+      // Convert datetime-local to timestamptz with Algeria timezone (+01:00)
+      const toTz = (v: string) => v.includes('T') ? v + ':00+01:00' : v + 'T00:00:00+01:00';
+      
       const { data: session, error: sessionErr } = await supabase
         .from('accounting_sessions')
         .insert({
           worker_id: params.worker_id,
           manager_id: workerId!,
           branch_id: activeBranch?.id || null,
-          period_start: params.period_start,
-          period_end: params.period_end,
+          period_start: toTz(params.period_start),
+          period_end: toTz(params.period_end),
           notes: params.notes || null,
           status: 'completed',
           completed_at: new Date().toISOString(),
@@ -164,11 +167,14 @@ export const useUpdateFullSession = () => {
       items: { item_type: string; expected_amount: number; actual_amount: number; notes?: string }[];
     }) => {
       // Update session
+      // Convert datetime-local to timestamptz with Algeria timezone (+01:00)
+      const toTz = (v: string) => v.includes('T') ? v + ':00+01:00' : v + 'T00:00:00+01:00';
+      
       const { error: sessionErr } = await supabase
         .from('accounting_sessions')
         .update({
-          period_start: params.period_start,
-          period_end: params.period_end,
+          period_start: toTz(params.period_start),
+          period_end: toTz(params.period_end),
           notes: params.notes || null,
           completed_at: new Date().toISOString(),
         })

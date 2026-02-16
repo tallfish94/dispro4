@@ -154,7 +154,7 @@ const AccountingSessions: React.FC = () => {
                     <Calendar className="w-3 h-3" />
                     <span>{format(new Date(session.session_date), 'dd/MM/yyyy')}</span>
                     <span>•</span>
-                    <span>{t('accounting.period')}: {session.period_start} → {session.period_end}</span>
+                    <span>{t('accounting.period')}: {format(new Date(session.period_start), 'dd/MM HH:mm')} → {format(new Date(session.period_end), 'dd/MM HH:mm')}</span>
                   </div>
 
                   {/* Collapsible Financial Summary */}
