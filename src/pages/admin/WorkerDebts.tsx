@@ -1,0 +1,368 @@
+import React, { useState } from 'react';
+import { Card, CardContent } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { ScrollArea } from '@/components/ui/scroll-area';
+import { Loader2, Banknote, User, Calendar, Plus, CreditCard, ArrowDownCircle, Link2 } from 'lucide-react';
+import { useLanguage } from '@/contexts/LanguageContext';
+import { useAuth } from '@/contexts/AuthContext';
+import { useWorkerDebts, useCreateWorkerDebt, usePayWorkerDebt, useWorkerDebtPayments, WorkerDebt } from '@/hooks/useWorkerDebts';
+import { supabase } from '@/integrations/supabase/client';
+import { format } from 'date-fns';
+import { toast } from 'sonner';
+
+const WorkerDebtsPage: React.FC = () => {
+  const { t, dir } = useLanguage();
+  const { activeBranch } = useAuth();
+  const { data: debts, isLoading } = useWorkerDebts();
+  const createDebt = useCreateWorkerDebt();
+
+  const [showAdd, setShowAdd] = useState(false);
+  const [selectedDebt, setSelectedDebt] = useState<WorkerDebt | null>(null);
+  const [showPay, setShowPay] = useState(false);
+  const [payDebt, setPayDebt] = useState<WorkerDebt | null>(null);
+
+  // Add form
+  const [workers, setWorkers] = useState<{ id: string; full_name: string }[]>([]);
+  const [loadingWorkers, setLoadingWorkers] = useState(false);
+  const [addWorkerId, setAddWorkerId] = useState('');
+  const [addAmount, setAddAmount] = useState('');
+  const [addType, setAddType] = useState<'advance' | 'deficit'>('advance');
+  const [addDesc, setAddDesc] = useState('');
+
+  // Pay form
+  const [payAmount, setPayAmount] = useState('');
+  const [payMethod, setPayMethod] = useState('cash');
+  const [payNotes, setPayNotes] = useState('');
+
+  const payMutation = usePayWorkerDebt();
+
+  const fetchWorkers = async () => {
+    setLoadingWorkers(true);
+    let query = supabase.from('workers_safe').select('id, full_name').eq('is_active', true);
+    if (activeBranch?.id) query = query.eq('branch_id', activeBranch.id);
+    const { data } = await query;
+    setWorkers((data || []).map(w => ({ id: w.id!, full_name: w.full_name! })));
+    setLoadingWorkers(false);
+  };
+
+  const handleOpenAdd = () => {
+    fetchWorkers();
+    setAddWorkerId('');
+    setAddAmount('');
+    setAddType('advance');
+    setAddDesc('');
+    setShowAdd(true);
+  };
+
+  const handleSaveDebt = async () => {
+    if (!addWorkerId || !addAmount || Number(addAmount) <= 0) return;
+    try {
+      await createDebt.mutateAsync({
+        worker_id: addWorkerId,
+        amount: Number(addAmount),
+        debt_type: addType,
+        description: addDesc || undefined,
+      });
+      toast.success('تم إضافة الدين بنجاح');
+      setShowAdd(false);
+    } catch {
+      toast.error('خطأ في إضافة الدين');
+    }
+  };
+
+  const handlePay = async () => {
+    if (!payDebt || !payAmount || Number(payAmount) <= 0) return;
+    try {
+      await payMutation.mutateAsync({
+        worker_debt_id: payDebt.id,
+        amount: Number(payAmount),
+        payment_method: payMethod,
+        notes: payNotes || undefined,
+        current_paid: Number(payDebt.paid_amount),
+        total_amount: Number(payDebt.amount),
+      });
+      toast.success('تم تسجيل الدفع بنجاح');
+      setShowPay(false);
+      setPayDebt(null);
+    } catch {
+      toast.error('خطأ في تسجيل الدفع');
+    }
+  };
+
+  const statusColor = (s: string) => {
+    switch (s) {
+      case 'active': return 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400';
+      case 'partially_paid': return 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400';
+      case 'paid': return 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400';
+      default: return '';
+    }
+  };
+
+  const typeLabel = (t: string) => t === 'advance' ? 'سلفة' : 'عجز محاسبة';
+
+  const totalRemaining = debts?.reduce((sum, d) => sum + Number(d.remaining_amount), 0) || 0;
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center py-20">
+        <Loader2 className="w-8 h-8 animate-spin text-primary" />
+      </div>
+    );
+  }
+
+  return (
+    <div className="p-4 space-y-4" dir={dir}>
+      <div className="flex items-center justify-between">
+        <h2 className="text-xl font-bold flex items-center gap-2">
+          <Banknote className="w-5 h-5 text-primary" />
+          ديون العمال
+        </h2>
+        <Button size="sm" onClick={handleOpenAdd}>
+          <Plus className="w-4 h-4 ml-1" />
+          إضافة
+        </Button>
+      </div>
+
+      {/* Total */}
+      {totalRemaining > 0 && (
+        <Card className="border-destructive/30 bg-destructive/5">
+          <CardContent className="p-3 flex items-center justify-between">
+            <span className="text-sm font-medium">إجمالي الديون المتبقية</span>
+            <span className="text-lg font-bold text-destructive">{totalRemaining.toLocaleString()} DA</span>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Debts List */}
+      {!debts || debts.length === 0 ? (
+        <Card>
+          <CardContent className="py-8 text-center text-muted-foreground">
+            <Banknote className="w-10 h-10 mx-auto mb-2 opacity-50" />
+            <p className="text-sm">لا توجد ديون مسجلة</p>
+          </CardContent>
+        </Card>
+      ) : (
+        <div className="space-y-2">
+          {debts.map(debt => (
+            <Card key={debt.id} className="cursor-pointer hover:shadow-md transition-shadow" onClick={() => setSelectedDebt(debt)}>
+              <CardContent className="p-3 space-y-2">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <User className="w-4 h-4 text-muted-foreground" />
+                    <span className="font-bold text-sm">{debt.worker?.full_name}</span>
+                  </div>
+                  <Badge className={statusColor(debt.status)}>
+                    {debt.status === 'active' ? 'نشط' : debt.status === 'partially_paid' ? 'مسدد جزئياً' : 'مسدد'}
+                  </Badge>
+                </div>
+                <div className="flex items-center justify-between text-xs">
+                  <span className="flex items-center gap-1">
+                    <Badge variant="outline" className="text-xs">{typeLabel(debt.debt_type)}</Badge>
+                    {debt.session_id && <Link2 className="w-3 h-3 text-primary" />}
+                  </span>
+                  <span className="font-bold text-destructive">{Number(debt.remaining_amount).toLocaleString()} DA</span>
+                </div>
+                <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                  <Calendar className="w-3 h-3" />
+                  {format(new Date(debt.created_at), 'dd/MM/yyyy')}
+                  {debt.description && <span>• {debt.description}</span>}
+                </div>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      )}
+
+      {/* Add Debt Dialog */}
+      <Dialog open={showAdd} onOpenChange={setShowAdd}>
+        <DialogContent className="max-w-sm" dir={dir}>
+          <DialogHeader>
+            <DialogTitle>إضافة دين عامل</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3">
+            <div>
+              <Label>العامل</Label>
+              {loadingWorkers ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <Select value={addWorkerId} onValueChange={setAddWorkerId}>
+                  <SelectTrigger><SelectValue placeholder="اختر العامل" /></SelectTrigger>
+                  <SelectContent>
+                    {workers.map(w => (
+                      <SelectItem key={w.id} value={w.id}>{w.full_name}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+            </div>
+            <div>
+              <Label>النوع</Label>
+              <Select value={addType} onValueChange={(v: 'advance' | 'deficit') => setAddType(v)}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="advance">سلفة (مسبق أجرة)</SelectItem>
+                  <SelectItem value="deficit">عجز محاسبة</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <Label>المبلغ (DA)</Label>
+              <Input type="number" value={addAmount} onChange={e => setAddAmount(e.target.value)} placeholder="0" />
+            </div>
+            <div>
+              <Label>ملاحظات</Label>
+              <Input value={addDesc} onChange={e => setAddDesc(e.target.value)} placeholder="وصف اختياري" />
+            </div>
+            <Button className="w-full" onClick={handleSaveDebt} disabled={createDebt.isPending}>
+              {createDebt.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : 'حفظ'}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Debt Details Dialog */}
+      {selectedDebt && (
+        <DebtDetailDialog
+          debt={selectedDebt}
+          open={!!selectedDebt}
+          onOpenChange={(o) => !o && setSelectedDebt(null)}
+          onPay={(d) => {
+            setPayDebt(d);
+            setPayAmount('');
+            setPayMethod('cash');
+            setPayNotes('');
+            setShowPay(true);
+          }}
+        />
+      )}
+
+      {/* Pay Dialog */}
+      <Dialog open={showPay} onOpenChange={setShowPay}>
+        <DialogContent className="max-w-sm" dir={dir}>
+          <DialogHeader>
+            <DialogTitle>تسديد دين</DialogTitle>
+          </DialogHeader>
+          {payDebt && (
+            <div className="space-y-3">
+              <div className="text-center">
+                <p className="text-sm text-muted-foreground">المتبقي</p>
+                <p className="text-2xl font-bold text-destructive">{Number(payDebt.remaining_amount).toLocaleString()} DA</p>
+              </div>
+              <div>
+                <Label>المبلغ</Label>
+                <Input type="number" value={payAmount} onChange={e => setPayAmount(e.target.value)} max={Number(payDebt.remaining_amount)} />
+              </div>
+              <div>
+                <Label>طريقة الدفع</Label>
+                <Select value={payMethod} onValueChange={setPayMethod}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="cash">كاش</SelectItem>
+                    <SelectItem value="deduction">خصم من الراتب</SelectItem>
+                    <SelectItem value="transfer">تحويل</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <Label>ملاحظات</Label>
+                <Input value={payNotes} onChange={e => setPayNotes(e.target.value)} />
+              </div>
+              <Button className="w-full" onClick={handlePay} disabled={payMutation.isPending}>
+                {payMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : 'تأكيد الدفع'}
+              </Button>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+};
+
+// Sub-component for debt details
+const DebtDetailDialog: React.FC<{
+  debt: WorkerDebt;
+  open: boolean;
+  onOpenChange: (o: boolean) => void;
+  onPay: (d: WorkerDebt) => void;
+}> = ({ debt, open, onOpenChange, onPay }) => {
+  const { dir } = useLanguage();
+  const { data: payments, isLoading } = useWorkerDebtPayments(debt.id);
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-sm max-h-[85vh] p-0 gap-0 overflow-hidden" dir={dir}>
+        <DialogHeader className="p-4 pb-2 border-b">
+          <DialogTitle>تفاصيل الدين - {debt.worker?.full_name}</DialogTitle>
+        </DialogHeader>
+        <ScrollArea className="max-h-[calc(85vh-6rem)] px-4 py-3">
+          <div className="space-y-3">
+            <div className="grid grid-cols-3 gap-2 text-center text-sm">
+              <div>
+                <p className="text-muted-foreground text-xs">المبلغ</p>
+                <p className="font-bold">{Number(debt.amount).toLocaleString()}</p>
+              </div>
+              <div>
+                <p className="text-muted-foreground text-xs">المسدد</p>
+                <p className="font-bold text-green-600">{Number(debt.paid_amount).toLocaleString()}</p>
+              </div>
+              <div>
+                <p className="text-muted-foreground text-xs">المتبقي</p>
+                <p className="font-bold text-destructive">{Number(debt.remaining_amount).toLocaleString()}</p>
+              </div>
+            </div>
+
+            <div className="text-xs space-y-1 text-muted-foreground">
+              <p>النوع: <Badge variant="outline" className="text-xs">{debt.debt_type === 'advance' ? 'سلفة' : 'عجز محاسبة'}</Badge></p>
+              {debt.session_id && (
+                <p className="flex items-center gap-1">
+                  <Link2 className="w-3 h-3" />
+                  مرتبط بجلسة محاسبة: {debt.session_id.slice(0, 8)}...
+                </p>
+              )}
+              {debt.description && <p>ملاحظات: {debt.description}</p>}
+              <p>أُضيف بواسطة: {debt.created_by_worker?.full_name}</p>
+              <p>التاريخ: {format(new Date(debt.created_at), 'dd/MM/yyyy HH:mm')}</p>
+            </div>
+
+            {/* Payments */}
+            <div className="border-t pt-2">
+              <p className="text-sm font-medium mb-2">سجل المدفوعات</p>
+              {isLoading ? (
+                <Loader2 className="w-4 h-4 animate-spin mx-auto" />
+              ) : payments && payments.length > 0 ? (
+                <div className="space-y-1">
+                  {payments.map(p => (
+                    <div key={p.id} className="flex items-center justify-between text-xs bg-muted/30 rounded p-2">
+                      <div className="flex items-center gap-1">
+                        <CreditCard className="w-3 h-3" />
+                        <span>{Number(p.amount).toLocaleString()} DA</span>
+                        <span className="text-muted-foreground">({p.payment_method})</span>
+                      </div>
+                      <span className="text-muted-foreground">{format(new Date(p.created_at), 'dd/MM HH:mm')}</span>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-xs text-center text-muted-foreground">لا توجد مدفوعات</p>
+              )}
+            </div>
+
+            {debt.status !== 'paid' && (
+              <Button className="w-full" onClick={() => onPay(debt)}>
+                <ArrowDownCircle className="w-4 h-4 ml-1" />
+                تسديد
+              </Button>
+            )}
+          </div>
+        </ScrollArea>
+      </DialogContent>
+    </Dialog>
+  );
+};
+
+export default WorkerDebtsPage;

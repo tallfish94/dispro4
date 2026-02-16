@@ -2085,6 +2085,149 @@ export type Database = {
           },
         ]
       }
+      worker_debt_payments: {
+        Row: {
+          amount: number
+          collected_by: string
+          created_at: string
+          id: string
+          notes: string | null
+          payment_method: string
+          worker_debt_id: string
+        }
+        Insert: {
+          amount: number
+          collected_by: string
+          created_at?: string
+          id?: string
+          notes?: string | null
+          payment_method?: string
+          worker_debt_id: string
+        }
+        Update: {
+          amount?: number
+          collected_by?: string
+          created_at?: string
+          id?: string
+          notes?: string | null
+          payment_method?: string
+          worker_debt_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "worker_debt_payments_collected_by_fkey"
+            columns: ["collected_by"]
+            isOneToOne: false
+            referencedRelation: "workers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "worker_debt_payments_collected_by_fkey"
+            columns: ["collected_by"]
+            isOneToOne: false
+            referencedRelation: "workers_safe"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "worker_debt_payments_worker_debt_id_fkey"
+            columns: ["worker_debt_id"]
+            isOneToOne: false
+            referencedRelation: "worker_debts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      worker_debts: {
+        Row: {
+          amount: number
+          branch_id: string | null
+          created_at: string
+          created_by: string
+          debt_type: string
+          description: string | null
+          id: string
+          paid_amount: number
+          remaining_amount: number | null
+          session_id: string | null
+          status: string
+          updated_at: string
+          worker_id: string
+        }
+        Insert: {
+          amount?: number
+          branch_id?: string | null
+          created_at?: string
+          created_by: string
+          debt_type?: string
+          description?: string | null
+          id?: string
+          paid_amount?: number
+          remaining_amount?: number | null
+          session_id?: string | null
+          status?: string
+          updated_at?: string
+          worker_id: string
+        }
+        Update: {
+          amount?: number
+          branch_id?: string | null
+          created_at?: string
+          created_by?: string
+          debt_type?: string
+          description?: string | null
+          id?: string
+          paid_amount?: number
+          remaining_amount?: number | null
+          session_id?: string | null
+          status?: string
+          updated_at?: string
+          worker_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "worker_debts_branch_id_fkey"
+            columns: ["branch_id"]
+            isOneToOne: false
+            referencedRelation: "branches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "worker_debts_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "workers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "worker_debts_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "workers_safe"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "worker_debts_session_id_fkey"
+            columns: ["session_id"]
+            isOneToOne: false
+            referencedRelation: "accounting_sessions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "worker_debts_worker_id_fkey"
+            columns: ["worker_id"]
+            isOneToOne: false
+            referencedRelation: "workers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "worker_debts_worker_id_fkey"
+            columns: ["worker_id"]
+            isOneToOne: false
+            referencedRelation: "workers_safe"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       worker_roles: {
         Row: {
           branch_id: string | null
