@@ -62,12 +62,19 @@ const ProductStockSummary: React.FC<ProductStockSummaryProps> = ({
 }) => {
   const { t } = useLanguage();
 
+  // Helper to convert period values to proper timestamptz
+  const toTz = (v: string, isEnd: boolean) => {
+    if (v.includes('+') || v.includes('Z')) return v;
+    if (v.includes('T')) return v + ':00+01:00';
+    return isEnd ? v + 'T23:59:59+01:00' : v + 'T00:00:00+01:00';
+  };
+
   // Fetch sold products from stock_movements (delivery type) AND orders for totals
   const { data: salesData, isLoading: soldLoading } = useQuery({
     queryKey: ['sold-products-summary', workerId, periodStart, periodEnd],
     queryFn: async () => {
-      const periodStartTz = periodStart + 'T00:00:00+01:00';
-      const periodEndTz = periodEnd + 'T23:59:59+01:00';
+      const periodStartTz = toTz(periodStart, false);
+      const periodEndTz = toTz(periodEnd, true);
 
       // Get delivered orders total
       const { data: orders } = await supabase
@@ -130,15 +137,13 @@ const ProductStockSummary: React.FC<ProductStockSummaryProps> = ({
   const { data: customerSales, isLoading: customersLoading } = useQuery({
     queryKey: ['customer-sales-summary', workerId, periodStart, periodEnd],
     queryFn: async (): Promise<CustomerSaleRow[]> => {
-      const periodEndTz2 = periodEnd + 'T23:59:59+01:00';
-
       const { data: orders } = await supabase
         .from('orders')
         .select('customer_id, total_amount, customer:customers(name)')
         .eq('assigned_worker_id', workerId)
         .eq('status', 'delivered')
-        .gte('updated_at', periodStart + 'T00:00:00+01:00')
-        .lte('updated_at', periodEndTz2);
+        .gte('updated_at', toTz(periodStart, false))
+        .lte('updated_at', toTz(periodEnd, true));
 
       if (!orders || orders.length === 0) return [];
 
