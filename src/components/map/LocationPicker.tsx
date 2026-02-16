@@ -246,6 +246,11 @@ const LocationPicker: React.FC<LocationPickerProps> = ({
     
     const watchId = navigator.geolocation.watchPosition(
       (pos) => {
+        console.log('📍 GPS Reading:', {
+          lat: pos.coords.latitude,
+          lng: pos.coords.longitude,
+          accuracy: pos.coords.accuracy + 'm',
+        });
         // Keep the most accurate reading
         if (!bestPosition || pos.coords.accuracy < bestPosition.coords.accuracy) {
           bestPosition = pos;
