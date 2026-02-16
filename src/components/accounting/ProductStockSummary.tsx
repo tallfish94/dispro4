@@ -1,9 +1,11 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useLanguage } from '@/contexts/LanguageContext';
-import { Loader2, Package, Truck, ShoppingBag } from 'lucide-react';
+import { Loader2, Package, Truck, ShoppingBag, PackageX } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import EmptyTruckDialog from './EmptyTruckDialog';
 
 interface ProductStockSummaryProps {
   workerId: string;
@@ -56,6 +58,7 @@ const ProductStockSummary: React.FC<ProductStockSummaryProps> = ({
   workerId, branchId, periodStart, periodEnd,
 }) => {
   const { t } = useLanguage();
+  const [showEmptyTruck, setShowEmptyTruck] = useState(false);
 
   // Helper to convert period values to proper timestamptz
   const toTz = (v: string, isEnd: boolean) => {
@@ -207,6 +210,16 @@ const ProductStockSummary: React.FC<ProductStockSummaryProps> = ({
             <span>-</span>
             <span className="text-primary">{totalTruckValue.toLocaleString()} DA</span>
           </div>
+
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setShowEmptyTruck(true)}
+            className="w-full mt-2 text-destructive border-destructive/30 hover:bg-destructive/5"
+          >
+            <PackageX className="w-4 h-4 ml-2" />
+            {t('stock.empty_truck')}
+          </Button>
         </div>
       )}
 
@@ -264,6 +277,11 @@ const ProductStockSummary: React.FC<ProductStockSummaryProps> = ({
         </p>
       )}
 
+      <EmptyTruckDialog
+        workerId={workerId}
+        open={showEmptyTruck}
+        onOpenChange={setShowEmptyTruck}
+      />
     </div>
   );
 };
