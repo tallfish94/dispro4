@@ -70,17 +70,16 @@ const CreateSessionDialog: React.FC<CreateSessionDialogProps> = ({ open, onOpenC
           if (!selectedWorkerId) return;
           const { data } = await supabase
             .from('accounting_sessions')
-            .select('completed_at, period_end')
+            .select('period_end')
             .eq('worker_id', selectedWorkerId)
             .eq('status', 'completed')
-            .order('completed_at', { ascending: false })
+            .order('period_end', { ascending: false })
             .limit(1);
           
-          if (data && data.length > 0) {
-            const lastEnd = data[0].completed_at || data[0].period_end;
-            if (lastEnd) {
-              // Use the completed_at timestamp as the new start
-              const d = new Date(lastEnd);
+          if (data && data.length > 0 && data[0].period_end) {
+            // Use period_end of last session as start of new one
+            const d = new Date(data[0].period_end);
+            if (!isNaN(d.getTime())) {
               const algeriaOffset = 1 * 60;
               const localMs = d.getTime() + (algeriaOffset + d.getTimezoneOffset()) * 60000;
               const localDate = new Date(localMs);
