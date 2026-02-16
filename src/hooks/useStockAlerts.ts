@@ -45,6 +45,9 @@ export const useStockAlerts = () => {
       .on('postgres_changes', { event: '*', schema: 'public', table: 'warehouse_stock' }, () => {
         queryClient.invalidateQueries({ queryKey: ['stock-alerts'] });
       })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'product_shortage_tracking' }, () => {
+        queryClient.invalidateQueries({ queryKey: ['stock-alerts'] });
+      })
       .subscribe();
 
     return () => { supabase.removeChannel(channel); };
@@ -70,6 +73,17 @@ export const useStockAlerts = () => {
       const { data: orders, error: ordersError } = await ordersQuery;
       if (ordersError) throw ordersError;
 
+      // 1b. Get pending shortage records to exclude from shipping gap
+      let shortageQuery = supabase
+        .from('product_shortage_tracking')
+        .select('order_id, product_id')
+        .eq('status', 'pending');
+      if (branchId) shortageQuery = shortageQuery.eq('branch_id', branchId);
+      const { data: shortages } = await shortageQuery;
+      const shortageKeys = new Set(
+        (shortages || []).map(s => `${s.order_id}::${s.product_id}`)
+      );
+
       // 2. Get all worker stocks
       let stockQuery = supabase
         .from('worker_stock')
@@ -83,13 +97,13 @@ export const useStockAlerts = () => {
       if (stockError) throw stockError;
 
       // 3. Get workers info
-      let workersQuery = supabase
+      let workersQuery2 = supabase
         .from('workers_safe')
         .select('id, full_name')
         .eq('is_active', true);
 
       if (branchId) {
-        workersQuery = workersQuery.eq('branch_id', branchId);
+        workersQuery2 = workersQuery2.eq('branch_id', branchId);
       }
 
       // 4. Get products
@@ -98,7 +112,7 @@ export const useStockAlerts = () => {
         .select('id, name')
         .eq('is_active', true);
 
-      const { data: workers } = await workersQuery;
+      const { data: workers } = await workersQuery2;
 
       const productMap = new Map((products || []).map(p => [p.id, p.name]));
       const workerMap = new Map((workers || []).map(w => [w.id!, w.full_name!]));
@@ -113,6 +127,8 @@ export const useStockAlerts = () => {
         if (!requiredByWorker[workerId]) requiredByWorker[workerId] = {};
 
         for (const item of (order as any).order_items || []) {
+          // Skip items already marked as unavailable in shortage tracking
+          if (shortageKeys.has(`${order.id}::${item.product_id}`)) continue;
           requiredByWorker[workerId][item.product_id] =
             (requiredByWorker[workerId][item.product_id] || 0) + item.quantity;
         }
@@ -208,9 +224,20 @@ export const useWorkerLoadSuggestions = (workerId: string | null) => {
       const stockMap = new Map((workerStock || []).map(s => [s.product_id, s.quantity]));
 
       // Calculate required per product
+      // Get pending shortage records for this worker
+      let shortageQ = supabase
+        .from('product_shortage_tracking')
+        .select('order_id, product_id')
+        .eq('status', 'pending');
+      const { data: shortagesW } = await shortageQ;
+      const shortageKeysW = new Set(
+        (shortagesW || []).map(s => `${s.order_id}::${s.product_id}`)
+      );
+
       const required: Record<string, number> = {};
       for (const order of orders || []) {
         for (const item of (order as any).order_items || []) {
+          if (shortageKeysW.has(`${order.id}::${item.product_id}`)) continue;
           required[item.product_id] = (required[item.product_id] || 0) + item.quantity;
         }
       }
