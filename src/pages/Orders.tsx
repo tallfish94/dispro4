@@ -13,7 +13,7 @@ import {
 import { toast } from 'sonner';
 import { useAuth } from '@/contexts/AuthContext';
 import { useLanguage } from '@/contexts/LanguageContext';
-import { useMyOrders, useOrderItems, useAssignOrder, useDeleteOrder, useCancelOrder } from '@/hooks/useOrders';
+import { useMyOrders, useOrders as useAllOrders, useOrderItems, useAssignOrder, useDeleteOrder, useCancelOrder } from '@/hooks/useOrders';
 import { format } from 'date-fns';
 import { ar, fr, enUS } from 'date-fns/locale';
 import PermissionGate from '@/components/auth/PermissionGate';
@@ -31,8 +31,9 @@ const getDateLocale = (lang: string) => {
 };
 
 const OrdersContent: React.FC = () => {
-  const { workerId, activeBranch } = useAuth();
-  const { t, tp, language } = useLanguage();
+  const { workerId, activeBranch, role } = useAuth();
+  const { t, tp, language, loadPrintSettingsFromDB } = useLanguage();
+  const isAdminOrBranchAdmin = role === 'admin' || role === 'branch_admin';
   
   const STATUS_CONFIG = {
     pending: { label: t('orders.pending'), color: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400', icon: Clock },
@@ -66,7 +67,10 @@ const OrdersContent: React.FC = () => {
   const [printColumnConfig, setPrintColumnConfig] = useState<any[]>([]);
   const printRef = useRef<HTMLDivElement>(null);
   
-  const { data: orders, isLoading } = useMyOrders();
+  const { data: adminOrders, isLoading: adminLoading } = useAllOrders();
+  const { data: myOrders, isLoading: myLoading } = useMyOrders();
+  const orders = isAdminOrBranchAdmin ? adminOrders : myOrders;
+  const isLoading = isAdminOrBranchAdmin ? adminLoading : myLoading;
   const { data: selectedOrderItems } = useOrderItems(selectedOrderId);
   const assignOrder = useAssignOrder();
   const deleteOrder = useDeleteOrder();
@@ -75,6 +79,7 @@ const OrdersContent: React.FC = () => {
   useEffect(() => {
     if (workerId) {
       fetchData();
+      loadPrintSettingsFromDB(activeBranch?.id || null);
     }
   }, [activeBranch, workerId]);
 

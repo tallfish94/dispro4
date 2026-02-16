@@ -2,14 +2,16 @@ import React from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useLanguage } from '@/contexts/LanguageContext';
+import { useAuth } from '@/contexts/AuthContext';
 import { Printer } from 'lucide-react';
 import { toast } from 'sonner';
 
 const PrintSettingsCard: React.FC = () => {
   const { t, printLanguage, setPrintLanguage } = useLanguage();
+  const { activeBranch } = useAuth();
 
   const handlePrintLanguageChange = (value: 'ar' | 'fr' | 'en') => {
-    setPrintLanguage(value);
+    setPrintLanguage(value, activeBranch?.id || null);
     toast.success(t('print_settings.saved'));
   };
 
