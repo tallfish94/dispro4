@@ -919,6 +919,18 @@ export const translations: Translations = {
   'stock.orders_need': { ar: 'طلبات', fr: 'Commandes', en: 'Orders' },
   'stock.needs_loading': { ar: 'يحتاج شحن منتجات', fr: 'Nécessite un chargement', en: 'Needs loading' },
   'stock.stock_sufficient': { ar: 'المخزون كافٍ للطلبات', fr: 'Stock suffisant', en: 'Stock sufficient' },
+  'stock.shortage_now_available': { ar: 'منتج أصبح متوفراً', fr: 'produit disponible', en: 'product now available' },
+  'stock.shortage_available_title': { ar: 'منتجات أصبحت متوفرة', fr: 'Produits disponibles', en: 'Products now available' },
+  'stock.shortage_customers': { ar: 'عميل', fr: 'client', en: 'customer' },
+  'stock.shortage_total_needed': { ar: 'الكمية المطلوبة', fr: 'Quantité requise', en: 'Total needed' },
+  'stock.shortage_no_orders': { ar: 'لا توجد طلبات مرتبطة بهذا المنتج', fr: 'Aucune commande liée', en: 'No orders linked to this product' },
+  'stock.shortage_marked': { ar: 'تم تسجيل', fr: 'Enregistré', en: 'Marked' },
+  'stock.shortage_as_unavailable': { ar: 'كغير متوفر', fr: 'comme indisponible', en: 'as unavailable' },
+  'stock.shortage_orders': { ar: 'طلبية', fr: 'commande', en: 'order' },
+  'stock.shortage_fulfilled': { ar: 'تم التسوية بنجاح', fr: 'Résolu avec succès', en: 'Resolved successfully' },
+  'stock.shortage_cancelled': { ar: 'تم الإلغاء', fr: 'Annulé', en: 'Cancelled' },
+  'stock.shortage_done': { ar: 'تم التسوية', fr: 'Résolu', en: 'Resolved' },
+  'stock.shortage_resolve_all': { ar: 'تسوية الكل', fr: 'Résoudre tout', en: 'Resolve all' },
 
   // ==================== Debts ====================
   'debts.payment_confirmation': { ar: 'تأكيد الدفع', fr: 'Confirmation de paiement', en: 'Payment Confirmation' },
