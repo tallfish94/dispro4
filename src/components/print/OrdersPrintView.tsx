@@ -163,16 +163,15 @@ const OrdersPrintView = forwardRef<HTMLDivElement, OrdersPrintViewProps>(
       return product.price_no_invoice || product.price_gros || 0;
     };
 
-    // Calculate total amount per order from items
+    // Calculate total amount per order from items (excluding unavailable products)
     const getOrderTotalAmount = (order: OrderWithDetails): number => {
-      // First try order.total_amount
-      if (order.total_amount && order.total_amount > 0) return order.total_amount;
-      
-      // Then calculate from items
       const items = orderItems.get(order.id);
-      if (!items) return 0;
+      if (!items) return order.total_amount && order.total_amount > 0 ? order.total_amount : 0;
       
       return items.reduce((sum, item) => {
+        // Skip unavailable products
+        if (shortageProductIds.has(item.product_id)) return sum;
+        
         // Try total_price first
         if (item.total_price && item.total_price > 0) return sum + item.total_price;
         // Then try unit_price * quantity (unit_price already includes box multiplier)
@@ -388,6 +387,7 @@ const OrdersPrintView = forwardRef<HTMLDivElement, OrdersPrintViewProps>(
                           const items = orderItems.get(order.id);
                           if (!items) return null;
                           const subtotal = items.reduce((sum, item) => {
+                            if (shortageProductIds.has(item.product_id)) return sum;
                             if (item.total_price && item.total_price > 0) return sum + item.total_price;
                             if (item.unit_price && item.unit_price > 0) return sum + (item.unit_price * item.quantity);
                             if (item.product) {
