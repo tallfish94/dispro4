@@ -40,25 +40,31 @@ export interface DebtCollection {
 
 // Fetch debts due on a specific date for the current worker
 export const useDueDebts = (targetDate?: string) => {
-  const { user } = useAuth();
+  const { user, role } = useAuth();
+  const isAdmin = role === 'admin' || role === 'branch_admin';
 
   return useQuery({
-    queryKey: ['due-debts', user?.id, targetDate],
+    queryKey: ['due-debts', user?.id, targetDate, isAdmin],
     queryFn: async () => {
       const dateToFilter = targetDate || new Date().toISOString().split('T')[0];
 
-      const { data, error } = await supabase
+      let query = supabase
         .from('customer_debts')
         .select(`
           *,
           customer:customers(id, name, phone)
         `)
-        .eq('worker_id', user!.id)
         .in('status', ['active', 'partially_paid'])
         .not('due_date', 'is', null)
         .lte('due_date', dateToFilter)
         .order('due_date', { ascending: true });
 
+      // Workers see only their own debts, admins see all
+      if (!isAdmin) {
+        query = query.eq('worker_id', user!.id);
+      }
+
+      const { data, error } = await query;
       if (error) throw error;
 
       // Filter out debts that have a pending collection
