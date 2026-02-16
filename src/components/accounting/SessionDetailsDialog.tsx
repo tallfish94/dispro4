@@ -1,11 +1,14 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { Loader2, Calendar, User, Receipt, Banknote, ArrowDownCircle, Wallet, CreditCard, TrendingDown, ArrowUpCircle, Coins } from 'lucide-react';
+import { Loader2, Calendar, User, Receipt, Banknote, ArrowDownCircle, Wallet, CreditCard, TrendingDown, ArrowUpCircle, Coins, AlertTriangle } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useSessionItems, AccountingSession, AccountingSessionItem } from '@/hooks/useAccountingSessions';
+import { useCreateWorkerDebt } from '@/hooks/useWorkerDebts';
 import { format } from 'date-fns';
+import { toast } from 'sonner';
 import ProductStockSummary from './ProductStockSummary';
 import SalesDetailsSummary from './SalesDetailsSummary';
 
@@ -25,6 +28,24 @@ const getItemValue = (items: AccountingSessionItem[], type: string): { expected:
 const SessionDetailsDialog: React.FC<SessionDetailsDialogProps> = ({ open, onOpenChange, session }) => {
   const { t, dir } = useLanguage();
   const { data: items, isLoading } = useSessionItems(session.id);
+  const createWorkerDebt = useCreateWorkerDebt();
+  const [deficitAdded, setDeficitAdded] = useState(false);
+
+  const handleAddDeficit = async (amount: number) => {
+    try {
+      await createWorkerDebt.mutateAsync({
+        worker_id: session.worker_id,
+        amount: Math.abs(amount),
+        debt_type: 'deficit',
+        session_id: session.id,
+        description: `عجز جلسة محاسبة ${format(new Date(session.session_date), 'dd/MM/yyyy')}`,
+      });
+      setDeficitAdded(true);
+      toast.success('تم إضافة العجز كدين على العامل');
+    } catch {
+      toast.error('خطأ في إضافة العجز');
+    }
+  };
 
   const statusColor = (s: string) => {
     switch (s) {
@@ -150,6 +171,26 @@ const SessionDetailsDialog: React.FC<SessionDetailsDialogProps> = ({ open, onOpe
               </p>
             </div>
           </div>
+          {/* Deficit Button */}
+          {cashDiff < 0 && !deficitAdded && (
+            <Button
+              size="sm"
+              variant="destructive"
+              className="w-full mt-2 text-xs"
+              onClick={() => handleAddDeficit(cashDiff)}
+              disabled={createWorkerDebt.isPending}
+            >
+              {createWorkerDebt.isPending ? (
+                <Loader2 className="w-3 h-3 animate-spin ml-1" />
+              ) : (
+                <AlertTriangle className="w-3 h-3 ml-1" />
+              )}
+              تسجيل العجز كدين على العامل ({fmt(Math.abs(cashDiff))} DA)
+            </Button>
+          )}
+          {deficitAdded && (
+            <p className="text-xs text-center text-green-600 mt-2 font-medium">✓ تم تسجيل العجز كدين على العامل</p>
+          )}
         </div>
 
         {/* Coin Amount (الصرف) */}
