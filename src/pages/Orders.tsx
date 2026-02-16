@@ -156,6 +156,9 @@ const OrdersContent: React.FC = () => {
 
       // Use the first order as base for merged order
       const baseOrder = { ...customerOrders[0] };
+      // Sum total_amount from all orders for this customer
+      const combinedTotal = customerOrders.reduce((sum, o) => sum + (o.total_amount || 0), 0);
+      if (combinedTotal > 0) baseOrder.total_amount = combinedTotal;
       const mergedId = baseOrder.id; // Keep first order's ID as the merged ID
 
       if (shouldGroupProducts) {
