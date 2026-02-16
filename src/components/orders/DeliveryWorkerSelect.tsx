@@ -1,9 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { Worker } from '@/types/database';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
-import { Truck, Loader2 } from 'lucide-react';
+import { Truck, Loader2, User, XCircle } from 'lucide-react';
+import WorkerPickerDialog from '@/components/stock/WorkerPickerDialog';
 
 interface DeliveryWorkerSelectProps {
   customerBranchId: string | null;
@@ -18,6 +19,7 @@ const DeliveryWorkerSelect: React.FC<DeliveryWorkerSelectProps> = ({
 }) => {
   const [deliveryWorkers, setDeliveryWorkers] = useState<Worker[]>([]);
   const [isLoading, setIsLoading] = useState(false);
+  const [pickerOpen, setPickerOpen] = useState(false);
 
   useEffect(() => {
     if (customerBranchId) {
@@ -32,7 +34,6 @@ const DeliveryWorkerSelect: React.FC<DeliveryWorkerSelectProps> = ({
     
     setIsLoading(true);
     try {
-      // Get workers with delivery role from the same branch
       const { data: workerRoles } = await supabase
         .from('worker_roles')
         .select(`
@@ -69,6 +70,8 @@ const DeliveryWorkerSelect: React.FC<DeliveryWorkerSelectProps> = ({
     return null;
   }
 
+  const selectedWorker = deliveryWorkers.find(w => w.id === value);
+
   return (
     <div className="space-y-2">
       <Label className="flex items-center gap-2">
@@ -80,25 +83,42 @@ const DeliveryWorkerSelect: React.FC<DeliveryWorkerSelectProps> = ({
           <Loader2 className="w-4 h-4 animate-spin" />
         </div>
       ) : (
-        <Select value={value} onValueChange={onChange}>
-          <SelectTrigger>
-            <SelectValue placeholder="اختر عامل التوصيل" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="none">بدون تعيين</SelectItem>
-            {deliveryWorkers.map((worker) => (
-              <SelectItem key={worker.id} value={worker.id}>
-                {worker.full_name}
-              </SelectItem>
-            ))}
-            {deliveryWorkers.length === 0 && (
-              <div className="px-2 py-1.5 text-sm text-muted-foreground">
-                لا يوجد عمال توصيل في هذا الفرع
-              </div>
+        <div className="flex items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            className="flex-1 justify-start h-10"
+            onClick={() => setPickerOpen(true)}
+          >
+            {selectedWorker ? (
+              <span className="flex items-center gap-2">
+                <User className="w-4 h-4 text-primary" />
+                {selectedWorker.full_name}
+              </span>
+            ) : (
+              <span className="text-muted-foreground">اختر عامل التوصيل</span>
             )}
-          </SelectContent>
-        </Select>
+          </Button>
+          {value && value !== 'none' && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="shrink-0"
+              onClick={() => onChange('none')}
+            >
+              <XCircle className="w-4 h-4 text-muted-foreground" />
+            </Button>
+          )}
+        </div>
       )}
+      <WorkerPickerDialog
+        open={pickerOpen}
+        onOpenChange={setPickerOpen}
+        workers={deliveryWorkers.map(w => ({ id: w.id, full_name: w.full_name, username: w.username }))}
+        selectedWorkerId={value}
+        onSelect={onChange}
+      />
     </div>
   );
 };

@@ -4,7 +4,7 @@ import { Product, Worker, OrderWithDetails } from '@/types/database';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import WorkerPickerDialog from '@/components/stock/WorkerPickerDialog';
 import { Badge } from '@/components/ui/badge';
 import { 
   ShoppingCart, Loader2, Package, User, Calendar, 
@@ -505,40 +505,28 @@ const OrdersContent: React.FC = () => {
         </DialogContent>
       </Dialog>
 
-      {/* Assign Worker Dialog */}
-      <Dialog open={showAssignDialog} onOpenChange={setShowAssignDialog}>
-        <DialogContent className="max-w-sm" dir={language === 'ar' ? 'rtl' : 'ltr'}>
-          <DialogHeader>
-            <DialogTitle>{t('orders.assign_worker')}</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-4">
-            <Select value={selectedWorker} onValueChange={setSelectedWorker}>
-              <SelectTrigger>
-                <SelectValue placeholder={t('orders.select_worker')} />
-              </SelectTrigger>
-              <SelectContent>
-                {workers.map((worker) => (
-                  <SelectItem key={worker.id} value={worker.id}>
-                    {worker.full_name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <Button 
-              onClick={handleAssignOrder} 
-              className="w-full"
-              disabled={assignOrder.isPending || !selectedWorker}
-            >
-              {assignOrder.isPending ? (
-                <Loader2 className="w-4 h-4 ml-2 animate-spin" />
-              ) : (
-                <UserCheck className="w-4 h-4 ml-2" />
-              )}
-              {t('orders.assign_worker')}
-            </Button>
-          </div>
-        </DialogContent>
-      </Dialog>
+      {/* Assign Worker Picker Dialog */}
+      <WorkerPickerDialog
+        open={showAssignDialog}
+        onOpenChange={setShowAssignDialog}
+        workers={workers.map(w => ({ id: w.id, full_name: w.full_name, username: w.username }))}
+        selectedWorkerId={selectedWorker}
+        onSelect={(workerId) => {
+          setSelectedWorker(workerId);
+          // Auto-assign on select
+          if (selectedOrderId) {
+            assignOrder.mutateAsync({ orderId: selectedOrderId, workerId })
+              .then(() => {
+                toast.success(t('orders.worker_assigned'));
+                setShowAssignDialog(false);
+                setSelectedWorker('');
+              })
+              .catch((error: any) => {
+                toast.error(error.message || t('common.error'));
+              });
+          }
+        }}
+      />
     </div>
   );
 };
