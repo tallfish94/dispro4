@@ -109,6 +109,28 @@ const OrdersPrintView = forwardRef<HTMLDivElement, OrdersPrintViewProps>(
       return orderId.substring(0, 8).toUpperCase();
     };
 
+    // Get payment/pricing symbols for an order
+    const getOrderSymbols = (order: OrderWithDetails): string => {
+      const symbols: string[] = [];
+      // Payment type: ف1 = with_invoice, ف2 = without_invoice
+      if (order.payment_type === 'with_invoice') {
+        symbols.push('ف1');
+      } else if (order.payment_type === 'without_invoice') {
+        symbols.push('ف2');
+      }
+      // Invoice payment method
+      if (order.payment_type === 'with_invoice' && order.invoice_payment_method) {
+        const methodMap: Record<string, string> = { cash: '💵', check: '📄', receipt: '🧾', transfer: '🏦' };
+        symbols.push(methodMap[order.invoice_payment_method] || '');
+      }
+      // Pricing subtype from customer
+      if (order.payment_type === 'without_invoice' && order.customer?.default_price_subtype) {
+        const subtypeMap: Record<string, string> = { super_gros: 'SG', gros: 'G', retail: 'D' };
+        symbols.push(subtypeMap[order.customer.default_price_subtype] || '');
+      }
+      return symbols.filter(Boolean).join(' ');
+    };
+
     const content = (
       <div 
         ref={ref} 
@@ -161,6 +183,7 @@ const OrdersPrintView = forwardRef<HTMLDivElement, OrdersPrintViewProps>(
               <th style={{ width: '90px' }}>{tp('print.header.phone')}</th>
               <th>{tp('print.header.address')}</th>
               <th style={{ width: '80px' }}>{tp('print.header.delivery_worker')}</th>
+              <th style={{ width: '45px' }}>{tp('print.header.payment_info')}</th>
               {productsWithOrders.map((product) => (
                 <th key={product.id} style={{ width: '50px' }}>{product.name}</th>
               ))}
@@ -186,6 +209,7 @@ const OrdersPrintView = forwardRef<HTMLDivElement, OrdersPrintViewProps>(
                 <td className="ltr-text">{order.customer?.phone || ''}</td>
                 <td className="small-text">{order.customer?.address || ''}</td>
                 <td className="small-text">{order.assigned_worker?.full_name || '-'}</td>
+                <td className="center small-text" style={{ fontSize: '8pt' }}>{getOrderSymbols(order)}</td>
                 {productsWithOrders.map((product) => {
                   const qty = getQuantity(order.id, product.id);
                   return (
@@ -202,7 +226,7 @@ const OrdersPrintView = forwardRef<HTMLDivElement, OrdersPrintViewProps>(
             
             {/* Totals row */}
             <tr className="totals-row">
-              <td colSpan={7} className="totals-label">{tp('print.header.total')}</td>
+              <td colSpan={8} className="totals-label">{tp('print.header.total')}</td>
               {productsWithOrders.map((product) => (
                 <td key={product.id} className="center bold">
                   {productTotals[product.id] > 0 ? productTotals[product.id] : ''}
