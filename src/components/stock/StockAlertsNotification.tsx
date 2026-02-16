@@ -156,7 +156,7 @@ const StockAlertsNotification: React.FC = () => {
             )}
           </Button>
         </PopoverTrigger>
-        <PopoverContent className="w-[420px] p-0" align="end" dir={dir}>
+        <PopoverContent className="w-[calc(100vw-16px)] max-w-[420px] p-0" align="end" dir={dir} sideOffset={8}>
           {/* Header */}
           <div className="p-3 border-b bg-destructive text-destructive-foreground rounded-t-lg">
             <div className="flex items-center gap-2">
