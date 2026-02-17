@@ -380,9 +380,14 @@ const OrdersPrintView = forwardRef<HTMLDivElement, OrdersPrintViewProps>(
                 })}
                 {isColVisible('total_amount') && (
                   <td className="center bold" style={{ padding: '2px 1px' }}>
-                    {getOrderTotalAmount(order) > 0 && (
+                    {(() => {
+                      const calculatedTotal = getOrderTotalAmount(order);
+                      const displayTotal = (order.payment_type === 'with_invoice' && order.invoice_payment_method === 'cash' && order.total_amount && order.total_amount > 0)
+                        ? order.total_amount
+                        : calculatedTotal;
+                      return displayTotal > 0 ? (
                       <>
-                        <div>{getOrderTotalAmount(order).toLocaleString()}</div>
+                        <div>{displayTotal.toLocaleString()}</div>
                         {order.payment_type === 'with_invoice' && order.invoice_payment_method === 'cash' && (() => {
                           const items = orderItems.get(order.id);
                           if (!items) return null;
@@ -397,8 +402,8 @@ const OrdersPrintView = forwardRef<HTMLDivElement, OrdersPrintViewProps>(
                             }
                             return sum;
                           }, 0);
-                          const total = getOrderTotalAmount(order);
-                          const stampAmount = total - subtotal;
+                          const savedTotal = order.total_amount || 0;
+                          const stampAmount = savedTotal > subtotal ? savedTotal - subtotal : 0;
                           if (stampAmount <= 0) return null;
                           const stampPct = subtotal > 0 ? Math.round((stampAmount / subtotal) * 100 * 10) / 10 : 0;
                           return (
@@ -408,7 +413,8 @@ const OrdersPrintView = forwardRef<HTMLDivElement, OrdersPrintViewProps>(
                           );
                         })()}
                       </>
-                    )}
+                      ) : null;
+                    })()}
                   </td>
                 )}
               </tr>
