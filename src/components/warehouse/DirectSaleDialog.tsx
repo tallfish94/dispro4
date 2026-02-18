@@ -191,11 +191,20 @@ const DirectSaleDialog: React.FC<DirectSaleDialogProps> = ({ open, onOpenChange,
     setShowQuantityDialog(true);
   };
 
-  const handleAddProductWithQuantity = (productId: string, quantity: number) => {
+  const handleAddProductWithQuantity = (productId: string, quantity: number, giftInfo?: any, isUnitSale?: boolean) => {
     const product = availableProducts.find(p => p.id === productId);
     if (!product) return;
 
     const available = getAvailable(productId);
+
+    if (isUnitSale) {
+      const boxPrice = getProductPrice(product);
+      const piecePrice = product.pieces_per_box > 0 ? boxPrice / product.pieces_per_box : boxPrice;
+      const totalPrice = piecePrice * quantity;
+      setOrderItems(prev => [...prev, { productId, quantity, unitPrice: piecePrice, totalPrice }]);
+      return;
+    }
+
     const unitPrice = getProductPrice(product);
 
     setOrderItems(prev => {
@@ -740,6 +749,7 @@ const DirectSaleDialog: React.FC<DirectSaleDialogProps> = ({ open, onOpenChange,
         product={selectedProduct}
         onConfirm={handleAddProductWithQuantity}
         unitPrice={selectedProduct ? getProductPrice(selectedProduct) : 0}
+        unitPiecePrice={selectedProduct ? (getProductPrice(selectedProduct) / (selectedProduct.pieces_per_box || 1)) : 0}
       />
 
       {/* Payment Dialog */}

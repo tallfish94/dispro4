@@ -300,6 +300,7 @@ export const translations: Translations = {
   'orders.manage': { ar: 'إدارة الطلبيات', fr: 'Gérer les commandes', en: 'Manage Orders' },
   'orders.add_product': { ar: 'إضافة منتج', fr: 'Ajouter un produit', en: 'Add Product' },
   'orders.quantity_boxes': { ar: 'عدد الصناديق', fr: 'Nombre de boîtes', en: 'Number of Boxes' },
+  'orders.quantity_pieces': { ar: 'عدد القطع', fr: 'Nombre de pièces', en: 'Number of Pieces' },
   'orders.add_to_order': { ar: 'إضافة للطلبية', fr: 'Ajouter à la commande', en: 'Add to Order' },
   'orders.customer_gets': { ar: 'سيحصل العميل على', fr: 'Le client reçoit', en: 'Customer gets' },
   'orders.pays_for': { ar: 'يدفع ثمن', fr: 'Paie pour', en: 'Pays for' },
