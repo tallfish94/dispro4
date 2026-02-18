@@ -13,7 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { Switch } from '@/components/ui/switch';
 import { Badge } from '@/components/ui/badge';
-import { Plus, User, Loader2, Trash2, Phone, MapPin, Search, Pencil, Building2, ChevronDown, ChevronUp, Navigation, Shield, Tag, UserCircle, Store } from 'lucide-react';
+import { Plus, User, Loader2, Trash2, Phone, MapPin, Search, Pencil, Building2, ChevronDown, ChevronUp, Navigation, Shield, Tag, UserCircle, Store, CreditCard } from 'lucide-react';
 import { toast } from 'sonner';
 import { ALGERIAN_WILAYAS, DEFAULT_WILAYA } from '@/data/algerianWilayas';
 import LazyLocationPicker from '@/components/map/LazyLocationPicker';
@@ -22,11 +22,14 @@ import LazyCustomersMapView from '@/components/map/LazyCustomersMapView';
 import CustomerSpecialPricesDialog from '@/components/customers/CustomerSpecialPricesDialog';
 import ManageSectorsDialog from '@/components/customers/ManageSectorsDialog';
 import { useSectors } from '@/hooks/useSectors';
+import { useCustomerDebtSummary, useCreateDebt, useUpdateDebtPayment } from '@/hooks/useCustomerDebts';
 
 const Customers: React.FC = () => {
   const { workerId, activeBranch, role } = useAuth();
   const { t } = useLanguage();
   const { sectors } = useSectors();
+  const createDebt = useCreateDebt();
+  const updateDebtPayment = useUpdateDebtPayment();
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [branches, setBranches] = useState<Branch[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -51,6 +54,9 @@ const Customers: React.FC = () => {
   const [trustNotes, setTrustNotes] = useState('');
   const [defaultPaymentType, setDefaultPaymentType] = useState<string>('without_invoice');
   const [defaultPriceSubtype, setDefaultPriceSubtype] = useState<string>('gros');
+  const [salesRepName, setSalesRepName] = useState('');
+  const [salesRepPhone, setSalesRepPhone] = useState('');
+  const [debtAmount, setDebtAmount] = useState('');
   // Edit state
   const [editingCustomer, setEditingCustomer] = useState<Customer | null>(null);
   const [showEditDialog, setShowEditDialog] = useState(false);
@@ -62,6 +68,14 @@ const Customers: React.FC = () => {
   // Special prices dialog
   const [customerForPrices, setCustomerForPrices] = useState<Customer | null>(null);
 
+  const { data: editDebtSummary } = useCustomerDebtSummary(editingCustomer?.id || null);
+
+  // Sync debt amount when summary loads
+  useEffect(() => {
+    if (editDebtSummary) {
+      setDebtAmount(editDebtSummary.totalDebt.toString());
+    }
+  }, [editDebtSummary]);
   useEffect(() => {
     fetchData();
   }, []);
@@ -145,10 +159,54 @@ const Customers: React.FC = () => {
           default_payment_type: defaultPaymentType,
           default_price_subtype: defaultPriceSubtype,
           sector_id: sectorId && sectorId !== 'none' ? sectorId : null,
+          sales_rep_name: salesRepName.trim() || null,
+          sales_rep_phone: salesRepPhone.trim() || null,
         })
         .eq('id', editingCustomer.id);
 
       if (error) throw error;
+
+      // Handle debt changes
+      const currentDebt = editDebtSummary?.totalDebt || 0;
+      const newDebt = parseFloat(debtAmount) || 0;
+      const difference = newDebt - currentDebt;
+
+      if (difference > 0 && workerId) {
+        await createDebt.mutateAsync({
+          customer_id: editingCustomer.id,
+          worker_id: workerId,
+          total_amount: difference,
+          paid_amount: 0,
+          notes: 'تعديل دين من بيانات العميل',
+        });
+      } else if (difference < 0 && workerId) {
+        const absDiff = Math.abs(difference);
+        const { data: activeDebts } = await supabase
+          .from('customer_debts')
+          .select('id, total_amount, paid_amount, remaining_amount')
+          .eq('customer_id', editingCustomer.id)
+          .eq('status', 'active')
+          .order('created_at', { ascending: true });
+
+        if (activeDebts && activeDebts.length > 0) {
+          let remainingPayment = absDiff;
+          for (const debt of activeDebts) {
+            if (remainingPayment <= 0) break;
+            const debtRemaining = Number(debt.remaining_amount) || (Number(debt.total_amount) - Number(debt.paid_amount));
+            const payAmount = Math.min(remainingPayment, debtRemaining);
+            if (payAmount > 0) {
+              await updateDebtPayment.mutateAsync({
+                debtId: debt.id,
+                amount: payAmount,
+                workerId,
+                paymentMethod: 'cash',
+                notes: 'تخفيض دين من بيانات العميل',
+              });
+              remainingPayment -= payAmount;
+            }
+          }
+        }
+      }
 
       toast.success(t('common.save') + ' ✓');
       setShowEditDialog(false);
@@ -190,6 +248,9 @@ const Customers: React.FC = () => {
     setTrustNotes(customer.trust_notes || '');
     setDefaultPaymentType(customer.default_payment_type || 'without_invoice');
     setDefaultPriceSubtype(customer.default_price_subtype || 'gros');
+    setSalesRepName(customer.sales_rep_name || '');
+    setSalesRepPhone(customer.sales_rep_phone || '');
+    setDebtAmount('0');
     setShowMap(false);
     setShowEditDialog(true);
   };
@@ -210,6 +271,9 @@ const Customers: React.FC = () => {
     setTrustNotes('');
     setDefaultPaymentType('without_invoice');
     setDefaultPriceSubtype('gros');
+    setSalesRepName('');
+    setSalesRepPhone('');
+    setDebtAmount('');
   };
 
   const handleDeleteCustomer = async () => {
@@ -471,6 +535,50 @@ const Customers: React.FC = () => {
                 dir="ltr"
               />
             </div>
+
+            {/* Sales Representative */}
+            <div className="border rounded-lg p-3 space-y-2 bg-muted/20">
+              <Label className="flex items-center gap-1 text-sm font-semibold">
+                <User className="w-3.5 h-3.5" />
+                مسؤول المبيعات
+              </Label>
+              <div className="grid grid-cols-2 gap-2">
+                <Input
+                  value={salesRepName}
+                  onChange={(e) => setSalesRepName(e.target.value)}
+                  placeholder="الاسم"
+                  className="text-right text-sm"
+                />
+                <Input
+                  value={salesRepPhone}
+                  onChange={(e) => setSalesRepPhone(e.target.value)}
+                  placeholder="رقم الهاتف"
+                  className="text-right text-sm"
+                  dir="ltr"
+                />
+              </div>
+            </div>
+
+            {/* Debt */}
+            <div className="border rounded-lg p-3 bg-muted/20 space-y-2">
+              <Label className="flex items-center gap-1 text-sm font-semibold">
+                <CreditCard className="w-3.5 h-3.5" />
+                الدين (دج)
+              </Label>
+              <Input
+                type="number"
+                min="0"
+                value={debtAmount}
+                onChange={(e) => setDebtAmount(e.target.value)}
+                placeholder="0"
+                className="text-right"
+                dir="ltr"
+              />
+              {editDebtSummary && editDebtSummary.count > 0 && (
+                <p className="text-xs text-muted-foreground">{editDebtSummary.count} سند(ات) نشطة</p>
+              )}
+            </div>
+
             <div className="space-y-2">
               <Label>{t('customers.wilaya')}</Label>
               <Select value={wilaya} onValueChange={setWilaya}>
