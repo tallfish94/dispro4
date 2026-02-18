@@ -12,7 +12,8 @@ import { ALGERIAN_WILAYAS } from '@/data/algerianWilayas';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import LazyLocationPicker from '@/components/map/LazyLocationPicker';
 import { useSectors } from '@/hooks/useSectors';
-import { useCustomerDebtSummary } from '@/hooks/useCustomerDebts';
+import { useCustomerDebtSummary, useCreateDebt, useUpdateDebtPayment } from '@/hooks/useCustomerDebts';
+import { useAuth } from '@/contexts/AuthContext';
 
 interface EditCustomerDialogProps {
   open: boolean;
@@ -29,6 +30,9 @@ const EditCustomerDialog: React.FC<EditCustomerDialogProps> = ({
 }) => {
   const { sectors } = useSectors();
   const { data: debtSummary } = useCustomerDebtSummary(customer?.id || null);
+  const createDebt = useCreateDebt();
+  const updateDebtPayment = useUpdateDebtPayment();
+  const { workerId } = useAuth();
   const [name, setName] = useState('');
   const [storeName, setStoreName] = useState('');
   const [sectorId, setSectorId] = useState('');
@@ -42,6 +46,14 @@ const EditCustomerDialog: React.FC<EditCustomerDialogProps> = ({
   const [locationType, setLocationType] = useState<'store' | 'warehouse' | 'office'>('store');
   const [salesRepName, setSalesRepName] = useState('');
   const [salesRepPhone, setSalesRepPhone] = useState('');
+  const [debtAmount, setDebtAmount] = useState('');
+
+  // Sync debt amount when summary loads
+  useEffect(() => {
+    if (debtSummary) {
+      setDebtAmount(debtSummary.totalDebt.toString());
+    }
+  }, [debtSummary]);
 
   useEffect(() => {
     if (open && customer) {
@@ -102,6 +114,51 @@ const EditCustomerDialog: React.FC<EditCustomerDialogProps> = ({
         .single();
 
       if (error) throw error;
+
+      // Handle debt changes
+      const currentDebt = debtSummary?.totalDebt || 0;
+      const newDebt = parseFloat(debtAmount) || 0;
+      const difference = newDebt - currentDebt;
+
+      if (difference > 0 && workerId) {
+        // Increase: create new debt for the difference
+        await createDebt.mutateAsync({
+          customer_id: customer.id,
+          worker_id: workerId,
+          total_amount: difference,
+          paid_amount: 0,
+          notes: 'تعديل دين من بيانات العميل',
+        });
+      } else if (difference < 0 && workerId) {
+        // Decrease: apply payment to active debts
+        const absDiff = Math.abs(difference);
+        // Get active debts to apply payment
+        const { data: activeDebts } = await supabase
+          .from('customer_debts')
+          .select('id, total_amount, paid_amount, remaining_amount')
+          .eq('customer_id', customer.id)
+          .eq('status', 'active')
+          .order('created_at', { ascending: true });
+
+        if (activeDebts && activeDebts.length > 0) {
+          let remainingPayment = absDiff;
+          for (const debt of activeDebts) {
+            if (remainingPayment <= 0) break;
+            const debtRemaining = Number(debt.remaining_amount) || (Number(debt.total_amount) - Number(debt.paid_amount));
+            const payAmount = Math.min(remainingPayment, debtRemaining);
+            if (payAmount > 0) {
+              await updateDebtPayment.mutateAsync({
+                debtId: debt.id,
+                amount: payAmount,
+                workerId,
+                paymentMethod: 'cash',
+                notes: 'تخفيض دين من بيانات العميل',
+              });
+              remainingPayment -= payAmount;
+            }
+          }
+        }
+      }
 
       toast.success('تم تحديث بيانات العميل بنجاح');
       onSuccess(data);
@@ -201,15 +258,21 @@ const EditCustomerDialog: React.FC<EditCustomerDialogProps> = ({
             </div>
           </div>
 
-          {/* Debt Summary */}
-          <div className="border rounded-lg p-3 bg-muted/20">
-            <Label className="flex items-center gap-1 text-sm font-semibold mb-1">
+          {/* Debt - Editable */}
+          <div className="border rounded-lg p-3 bg-muted/20 space-y-2">
+            <Label className="flex items-center gap-1 text-sm font-semibold">
               <CreditCard className="w-3.5 h-3.5" />
-              الدين الحالي
+              الدين (دج)
             </Label>
-            <p className={`text-lg font-bold ${debtSummary && debtSummary.totalDebt > 0 ? 'text-destructive' : 'text-green-600'}`}>
-              {debtSummary ? debtSummary.totalDebt.toLocaleString() : '0'} دج
-            </p>
+            <Input
+              type="number"
+              min="0"
+              value={debtAmount}
+              onChange={(e) => setDebtAmount(e.target.value)}
+              placeholder="0"
+              className="text-right"
+              dir="ltr"
+            />
             {debtSummary && debtSummary.count > 0 && (
               <p className="text-xs text-muted-foreground">{debtSummary.count} سند(ات) نشطة</p>
             )}
