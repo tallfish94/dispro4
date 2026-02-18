@@ -586,6 +586,7 @@ export type Database = {
           longitude: number | null
           name: string
           phone: string | null
+          store_name: string | null
           trust_notes: string | null
           wilaya: string | null
         }
@@ -604,6 +605,7 @@ export type Database = {
           longitude?: number | null
           name: string
           phone?: string | null
+          store_name?: string | null
           trust_notes?: string | null
           wilaya?: string | null
         }
@@ -622,6 +624,7 @@ export type Database = {
           longitude?: number | null
           name?: string
           phone?: string | null
+          store_name?: string | null
           trust_notes?: string | null
           wilaya?: string | null
         }
