@@ -194,11 +194,6 @@ const Workers: React.FC = () => {
   const handleDeleteWorker = async (worker: WorkerWithRoles) => {
     if (!confirm(`هل أنت متأكد من حذف العامل "${worker.full_name}"؟ سيتم حذف جميع بياناته.`)) return;
     try {
-      // Unlink worker from sectors first (avoid FK constraint error)
-      await supabase.from('sectors').update({ delivery_worker_id: null }).eq('delivery_worker_id', worker.id);
-      await supabase.from('sectors').update({ sales_worker_id: null }).eq('sales_worker_id', worker.id);
-      // Unlink from sector_groups
-      await supabase.from('sector_groups' as any).update({ delivery_worker_id: null }).eq('delivery_worker_id', worker.id);
       // Delete worker roles first
       await supabase.from('worker_roles').delete().eq('worker_id', worker.id);
       await supabase.from('user_roles').delete().eq('worker_id', worker.id);
