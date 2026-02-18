@@ -988,7 +988,10 @@ export type Database = {
           gift_offer_id: string | null
           gift_quantity: number
           id: string
+          invoice_payment_method: string | null
           order_id: string
+          payment_type: string | null
+          price_subtype: string | null
           product_id: string
           quantity: number
           total_price: number | null
@@ -999,7 +1002,10 @@ export type Database = {
           gift_offer_id?: string | null
           gift_quantity?: number
           id?: string
+          invoice_payment_method?: string | null
           order_id: string
+          payment_type?: string | null
+          price_subtype?: string | null
           product_id: string
           quantity?: number
           total_price?: number | null
@@ -1010,7 +1016,10 @@ export type Database = {
           gift_offer_id?: string | null
           gift_quantity?: number
           id?: string
+          invoice_payment_method?: string | null
           order_id?: string
+          payment_type?: string | null
+          price_subtype?: string | null
           product_id?: string
           quantity?: number
           total_price?: number | null

@@ -59,10 +59,9 @@ const CustomerDebts: React.FC = () => {
   const [search, setSearch] = useState('');
   const [selectedCustomer, setSelectedCustomer] = useState<{ id: string; name: string; debts: CustomerDebtWithDetails[] } | null>(null);
 
-  // Workers only see debts they created; admins see all
+  // All workers can see all debts
   const { data: debts, isLoading } = useCustomerDebts({ 
     status: statusFilter,
-    workerId: isAdmin ? undefined : workerId || undefined,
   });
 
   // Group debts by customer
