@@ -7,7 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Checkbox } from '@/components/ui/checkbox';
 import { Switch } from '@/components/ui/switch';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { Printer, Users, UserCheck, Calendar, Download, Layers, Package, Settings2, Filter } from 'lucide-react';
+import { Printer, Users, UserCheck, Calendar, Download, Layers, Package, Settings2, Filter, Eye } from 'lucide-react';
 import { Worker, OrderWithDetails, Product } from '@/types/database';
 import { format } from 'date-fns';
 import { ar, fr, enUS } from 'date-fns/locale';
@@ -22,6 +22,7 @@ interface PrintOrdersDialogProps {
   products: Product[];
   onPrint: (filterWorkerId: string | null, printPerWorker: boolean, filteredOrders: OrderWithDetails[], groupCustomers: boolean, groupProducts: boolean, columnConfig: PrintColumnConfig[]) => void;
   onExportCSV: (filteredOrders: OrderWithDetails[]) => void;
+  onPreview?: (filteredOrders: OrderWithDetails[], columnConfig: PrintColumnConfig[]) => void;
 }
 
 const PrintOrdersDialog: React.FC<PrintOrdersDialogProps> = ({
@@ -32,6 +33,7 @@ const PrintOrdersDialog: React.FC<PrintOrdersDialogProps> = ({
   products,
   onPrint,
   onExportCSV,
+  onPreview,
 }) => {
   const { t, language, dir } = useLanguage();
   const [selectedWorkerFilter, setSelectedWorkerFilter] = useState<string>('all');
@@ -328,7 +330,7 @@ const PrintOrdersDialog: React.FC<PrintOrdersDialogProps> = ({
             </div>
 
             {/* Action Buttons */}
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-3 gap-2">
               <Button 
                 onClick={handlePrint} 
                 disabled={getDisplayOrdersCount() === 0}
@@ -337,6 +339,17 @@ const PrintOrdersDialog: React.FC<PrintOrdersDialogProps> = ({
                 <Printer className="w-4 h-4 ms-2" />
                 {t('common.print')}
               </Button>
+              {onPreview && (
+                <Button
+                  variant="secondary"
+                  onClick={() => onPreview(filteredOrders, columnConfig)}
+                  disabled={filteredOrders.length === 0}
+                  className="h-9"
+                >
+                  <Eye className="w-4 h-4 ms-2" />
+                  {t('orders.preview') || 'معاينة'}
+                </Button>
+              )}
               <Button 
                 variant="outline"
                 onClick={handleExportCSV}

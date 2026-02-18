@@ -97,6 +97,9 @@ export interface OrderItem {
   total_price: number | null;
   gift_quantity: number;
   gift_offer_id: string | null;
+  payment_type: string | null;
+  invoice_payment_method: string | null;
+  price_subtype: string | null;
   created_at: string;
 }
 

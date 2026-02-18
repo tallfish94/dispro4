@@ -22,7 +22,7 @@ import { useCreateOrder, useMyOrders } from '@/hooks/useOrders';
 import { Customer, Product, PaymentType, PriceSubType } from '@/types/database';
 import { InvoicePaymentMethod, INVOICE_PAYMENT_METHODS } from '@/types/stamp';
 import { useActiveStampTiers, calculateStampAmount } from '@/hooks/useStampTiers';
-import ProductQuantityDialog from './ProductQuantityDialog';
+import ProductQuantityDialog, { PerItemPricing } from './ProductQuantityDialog';
 import AssignWorkerAfterSaveDialog from './AssignWorkerAfterSaveDialog';
 import AddCustomerDialog from '@/components/promo/AddCustomerDialog';
 import EditCustomerDialog from './EditCustomerDialog';
@@ -44,6 +44,9 @@ interface OrderItemWithPrice {
   giftPieces?: number;
   giftOfferId?: string;
   isUnitSale?: boolean;
+  itemPaymentType?: string;
+  itemInvoicePaymentMethod?: string | null;
+  itemPriceSubType?: string;
 }
 
 const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({ open, onOpenChange }) => {
@@ -201,42 +204,46 @@ const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({ open, onOpenChang
     return basePrice;
   };
 
-  const handleAddProductWithQuantity = (productId: string, quantity: number, giftInfo?: { giftQuantity: number; giftPieces: number; offerId?: string }, isUnitSale?: boolean) => {
+  const handleAddProductWithQuantity = (productId: string, quantity: number, giftInfo?: { giftQuantity: number; giftPieces: number; offerId?: string }, isUnitSale?: boolean, perItemPricing?: PerItemPricing) => {
     const product = products.find(p => p.id === productId);
     if (!product) return;
     
+    // Use per-item pricing if provided, otherwise use order-level defaults
+    const effectivePaymentType = perItemPricing?.paymentType || paymentType;
+    const effectivePriceSubType = perItemPricing?.priceSubType || priceSubType;
+    
     if (isUnitSale) {
-      // Unit sale: quantity is in pieces, price is per piece
-      const boxPrice = getProductPrice(product);
+      const boxPrice = getProductPrice(product, effectivePaymentType, effectivePriceSubType);
       const piecePrice = product.pieces_per_box > 0 ? boxPrice / product.pieces_per_box : boxPrice;
       const totalPrice = piecePrice * quantity;
       
       setOrderItems(prev => {
-        // For unit sales, create a separate line item (don't merge with box items)
         return [...prev, { 
           productId, 
-          quantity, // in pieces
+          quantity,
           unitPrice: piecePrice, 
           totalPrice,
           isUnitSale: true,
+          itemPaymentType: perItemPricing?.paymentType,
+          itemInvoicePaymentMethod: perItemPricing?.invoicePaymentMethod,
+          itemPriceSubType: perItemPricing?.priceSubType,
         }];
       });
       return;
     }
     
-    const unitPrice = getProductPrice(product);
+    const unitPrice = getProductPrice(product, effectivePaymentType, effectivePriceSubType);
     const giftQuantity = giftInfo?.giftQuantity || 0;
-    // Price is calculated only for non-gift quantity
     const paidQuantity = quantity - giftQuantity;
     
     setOrderItems(prev => {
-      const existing = prev.find(item => item.productId === productId && !item.isUnitSale);
-      if (existing) {
+      const existing = prev.find(item => item.productId === productId && !item.isUnitSale && !item.itemPaymentType && !perItemPricing);
+      if (existing && !perItemPricing) {
         const newQuantity = existing.quantity + quantity;
         const newGift = (existing.giftQuantity || 0) + giftQuantity;
         const newPaid = newQuantity - newGift;
         return prev.map(item => 
-          item.productId === productId && !item.isUnitSale
+          item === existing
             ? { ...item, quantity: newQuantity, totalPrice: newPaid * unitPrice, giftQuantity: newGift }
             : item
         );
@@ -249,6 +256,9 @@ const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({ open, onOpenChang
         giftQuantity: giftQuantity || undefined,
         giftPieces: giftInfo?.giftPieces || undefined,
         giftOfferId: giftInfo?.offerId,
+        itemPaymentType: perItemPricing?.paymentType,
+        itemInvoicePaymentMethod: perItemPricing?.invoicePaymentMethod,
+        itemPriceSubType: perItemPricing?.priceSubType,
       }];
     });
   };
@@ -840,6 +850,9 @@ const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({ open, onOpenChang
         onConfirm={handleAddProductWithQuantity}
         unitPrice={selectedProduct ? getProductPrice(selectedProduct) : 0}
         unitPiecePrice={selectedProduct ? (getProductPrice(selectedProduct) / (selectedProduct.pieces_per_box || 1)) : 0}
+        defaultPaymentType={paymentType}
+        defaultPriceSubType={priceSubType}
+        defaultInvoicePaymentMethod={invoicePaymentMethod}
       />
 
       <AddCustomerDialog

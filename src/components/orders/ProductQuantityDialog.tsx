@@ -11,24 +11,36 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { Switch } from '@/components/ui/switch';
-import { Plus, Minus, Package, Gift, Check } from 'lucide-react';
-import { Product } from '@/types/database';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
+import { Plus, Minus, Package, Gift, Check, Settings2, Receipt, ReceiptText } from 'lucide-react';
+import { Product, PaymentType, PriceSubType } from '@/types/database';
+import { InvoicePaymentMethod } from '@/types/stamp';
 import { useLanguage } from '@/contexts/LanguageContext';
 import ProductOfferBadge from '@/components/offers/ProductOfferBadge';
+import InvoicePaymentMethodSelect from '@/components/orders/InvoicePaymentMethodSelect';
 
 export interface GiftInfo {
-  giftQuantity: number; // gift in boxes
-  giftPieces: number;   // gift in pieces (total)
+  giftQuantity: number;
+  giftPieces: number;
   offerId?: string;
+}
+
+export interface PerItemPricing {
+  paymentType: PaymentType;
+  invoicePaymentMethod: InvoicePaymentMethod | null;
+  priceSubType: PriceSubType;
 }
 
 interface ProductQuantityDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   product: Product | null;
-  onConfirm: (productId: string, quantity: number, giftInfo?: GiftInfo, isUnitSale?: boolean) => void;
+  onConfirm: (productId: string, quantity: number, giftInfo?: GiftInfo, isUnitSale?: boolean, perItemPricing?: PerItemPricing) => void;
   unitPrice?: number;
   unitPiecePrice?: number;
+  defaultPaymentType?: PaymentType;
+  defaultPriceSubType?: PriceSubType;
+  defaultInvoicePaymentMethod?: InvoicePaymentMethod | null;
 }
 
 const ProductQuantityDialog: React.FC<ProductQuantityDialogProps> = ({
@@ -38,73 +50,78 @@ const ProductQuantityDialog: React.FC<ProductQuantityDialogProps> = ({
   onConfirm,
   unitPrice = 0,
   unitPiecePrice = 0,
+  defaultPaymentType = 'with_invoice',
+  defaultPriceSubType = 'gros',
+  defaultInvoicePaymentMethod = null,
 }) => {
   const { t, dir } = useLanguage();
   const [quantity, setQuantity] = useState(1);
   const [giftPieces, setGiftPieces] = useState(0);
   const [offerApplied, setOfferApplied] = useState(false);
   const [isUnitSale, setIsUnitSale] = useState(false);
+  const [showPricingOverride, setShowPricingOverride] = useState(false);
+  const [itemPaymentType, setItemPaymentType] = useState<PaymentType>(defaultPaymentType);
+  const [itemPriceSubType, setItemPriceSubType] = useState<PriceSubType>(defaultPriceSubType);
+  const [itemInvoicePaymentMethod, setItemInvoicePaymentMethod] = useState<InvoicePaymentMethod | null>(defaultInvoicePaymentMethod);
 
   const handleConfirm = () => {
     if (product && quantity > 0) {
+      const perItemPricing: PerItemPricing | undefined = showPricingOverride ? {
+        paymentType: itemPaymentType,
+        invoicePaymentMethod: itemPaymentType === 'with_invoice' ? itemInvoicePaymentMethod : null,
+        priceSubType: itemPriceSubType,
+      } : undefined;
+
       if (isUnitSale) {
-        // Unit sale: quantity is in pieces, no gift logic
-        onConfirm(product.id, quantity, undefined, true);
+        onConfirm(product.id, quantity, undefined, true, perItemPricing);
       } else {
         const giftBoxes = product.pieces_per_box > 0 ? Math.floor(giftPieces / product.pieces_per_box) : 0;
-        
         if (offerApplied && giftPieces > 0) {
-          onConfirm(product.id, quantity, {
-            giftQuantity: giftBoxes,
-            giftPieces: giftPieces,
-          });
+          onConfirm(product.id, quantity, { giftQuantity: giftBoxes, giftPieces }, false, perItemPricing);
         } else {
-          onConfirm(product.id, quantity);
+          onConfirm(product.id, quantity, undefined, false, perItemPricing);
         }
       }
       setQuantity(1);
       setGiftPieces(0);
       setOfferApplied(false);
       setIsUnitSale(false);
+      setShowPricingOverride(false);
       onOpenChange(false);
     }
   };
 
   const handleQuantityChange = (delta: number) => {
-    if (offerApplied) {
-      // Reset offer when quantity changes
-      setOfferApplied(false);
-    }
+    if (offerApplied) setOfferApplied(false);
     setQuantity(Math.max(1, quantity + delta));
   };
 
   const handleGiftCalculated = useCallback((pieces: number) => {
     setGiftPieces(pieces);
-    // Reset offer applied when gift changes
     setOfferApplied(false);
   }, []);
 
   const handleApplyOffer = () => {
     if (!product || giftPieces <= 0) return;
     const giftBoxes = product.pieces_per_box > 0 ? Math.floor(giftPieces / product.pieces_per_box) : 0;
-    if (giftBoxes > 0) {
-      setQuantity(prev => prev + giftBoxes);
-    }
+    if (giftBoxes > 0) setQuantity(prev => prev + giftBoxes);
     setOfferApplied(true);
   };
 
-  // Reset when dialog closes
   const handleOpenChange = (isOpen: boolean) => {
     if (!isOpen) {
       setGiftPieces(0);
       setQuantity(1);
       setOfferApplied(false);
       setIsUnitSale(false);
+      setShowPricingOverride(false);
+      setItemPaymentType(defaultPaymentType);
+      setItemPriceSubType(defaultPriceSubType);
+      setItemInvoicePaymentMethod(defaultInvoicePaymentMethod);
     }
     onOpenChange(isOpen);
   };
 
-  // Reset when quantity input changes directly
   const handleQuantityInput = (value: string) => {
     if (offerApplied) setOfferApplied(false);
     setQuantity(Math.max(1, parseInt(value) || 1));
@@ -114,13 +131,9 @@ const ProductQuantityDialog: React.FC<ProductQuantityDialogProps> = ({
 
   const giftBoxes = product.pieces_per_box > 0 ? Math.floor(giftPieces / product.pieces_per_box) : 0;
   const giftRemainingPieces = product.pieces_per_box > 0 ? giftPieces % product.pieces_per_box : 0;
-  
-  // Calculate base quantity (without gift) for price calculation
   const baseQuantity = offerApplied ? quantity - giftBoxes : quantity;
   const basePieces = isUnitSale ? quantity : baseQuantity * product.pieces_per_box;
   const totalPieces = isUnitSale ? quantity : (quantity * product.pieces_per_box + (offerApplied ? 0 : giftPieces));
-
-  // Current display price
   const displayPrice = isUnitSale ? unitPiecePrice : unitPrice;
   const displayTotal = isUnitSale ? (unitPiecePrice * quantity) : (unitPrice * baseQuantity);
 
@@ -134,9 +147,9 @@ const ProductQuantityDialog: React.FC<ProductQuantityDialogProps> = ({
           </DialogTitle>
         </DialogHeader>
 
-        <div className="space-y-6 py-4">
+        <div className="space-y-4 py-2">
           {/* Product Info */}
-          <div className="bg-muted/50 rounded-lg p-4 text-center space-y-2">
+          <div className="bg-muted/50 rounded-lg p-3 text-center space-y-2">
             <h3 className="font-bold text-lg">{product.name}</h3>
             <div className="flex items-center justify-center gap-2 flex-wrap">
               <Badge variant="secondary" className="text-xs">
@@ -149,7 +162,6 @@ const ProductQuantityDialog: React.FC<ProductQuantityDialogProps> = ({
               )}
             </div>
 
-            {/* Unit Sale Switch */}
             {product.allow_unit_sale && product.pieces_per_box > 1 && (
               <div className="flex items-center justify-center gap-3 pt-2 border-t border-border mt-2">
                 <Label htmlFor="unit-sale-switch" className="text-sm cursor-pointer">
@@ -178,37 +190,15 @@ const ProductQuantityDialog: React.FC<ProductQuantityDialogProps> = ({
               {isUnitSale ? t('orders.quantity_pieces') || 'الكمية (قطع)' : t('orders.quantity_boxes')}
             </Label>
             <div className="flex items-center justify-center gap-4">
-              <Button
-                variant="outline"
-                size="icon"
-                className="h-12 w-12 rounded-full"
-                onClick={() => handleQuantityChange(-1)}
-                disabled={quantity <= 1}
-              >
+              <Button variant="outline" size="icon" className="h-12 w-12 rounded-full" onClick={() => handleQuantityChange(-1)} disabled={quantity <= 1}>
                 <Minus className="w-5 h-5" />
               </Button>
-              
-              <div className="relative">
-                <Input
-                  type="number"
-                  min={1}
-                  value={quantity}
-                  onChange={(e) => handleQuantityInput(e.target.value)}
-                  className="w-24 h-14 text-center text-2xl font-bold"
-                />
-              </div>
-              
-              <Button
-                variant="outline"
-                size="icon"
-                className="h-12 w-12 rounded-full"
-                onClick={() => handleQuantityChange(1)}
-              >
+              <Input type="number" min={1} value={quantity} onChange={(e) => handleQuantityInput(e.target.value)} className="w-24 h-14 text-center text-2xl font-bold" />
+              <Button variant="outline" size="icon" className="h-12 w-12 rounded-full" onClick={() => handleQuantityChange(1)}>
                 <Plus className="w-5 h-5" />
               </Button>
             </div>
             
-            {/* Total pieces info */}
             <div className="text-center space-y-2">
               {!isUnitSale && (
                 <p className="text-sm text-muted-foreground">
@@ -221,7 +211,6 @@ const ProductQuantityDialog: React.FC<ProductQuantityDialogProps> = ({
                 </p>
               )}
 
-              {/* Gift section - only for box sales */}
               {!isUnitSale && giftPieces > 0 && !offerApplied && (
                 <div className="bg-green-100 dark:bg-green-900/30 border border-green-500 rounded-lg p-3">
                   <div className="flex items-center justify-center gap-2">
@@ -235,7 +224,6 @@ const ProductQuantityDialog: React.FC<ProductQuantityDialogProps> = ({
                       )}
                     </span>
                   </div>
-                  
                   <div className="mt-2 pt-2 border-t border-green-300 dark:border-green-700">
                     <p className="text-sm font-bold text-green-800 dark:text-green-200">
                       {t('orders.customer_gets')}: {totalPieces} {t('offers.unit_piece')}
@@ -249,37 +237,24 @@ const ProductQuantityDialog: React.FC<ProductQuantityDialogProps> = ({
                       ({t('orders.pays_for')} {basePieces} {t('offers.unit_piece')})
                     </p>
                   </div>
-
-                  <Button
-                    className="w-full mt-3 bg-green-600 hover:bg-green-700 text-white"
-                    onClick={handleApplyOffer}
-                  >
+                  <Button className="w-full mt-3 bg-green-600 hover:bg-green-700 text-white" onClick={handleApplyOffer}>
                     <Gift className="w-4 h-4 ms-2" />
                     {t('offers.apply_offer')} ({giftBoxes > 0 ? `+${giftBoxes} ${t('offers.unit_box')}` : ''}{giftBoxes > 0 && giftRemainingPieces > 0 ? ' + ' : ''}{giftRemainingPieces > 0 ? `+${giftRemainingPieces} ${t('offers.unit_piece')}` : ''})
                   </Button>
                 </div>
               )}
 
-              {/* Offer Applied Confirmation */}
               {!isUnitSale && offerApplied && (
                 <div className="bg-green-600 text-white rounded-lg p-3">
                   <div className="flex items-center justify-center gap-2">
                     <Check className="w-5 h-5" />
-                    <span className="font-bold">
-                      {t('offers.offer_applied_success')}
-                    </span>
+                    <span className="font-bold">{t('offers.offer_applied_success')}</span>
                   </div>
                   <p className="text-sm mt-1 text-green-100">
-                    {giftBoxes > 0 && (
-                      <>{t('orders.total')}: {quantity} {t('offers.unit_box')} ({baseQuantity} + {giftBoxes} {t('common.free')})</>
-                    )}
+                    {giftBoxes > 0 && <>{t('orders.total')}: {quantity} {t('offers.unit_box')} ({baseQuantity} + {giftBoxes} {t('common.free')})</>}
                     {giftBoxes > 0 && giftRemainingPieces > 0 && <br />}
-                    {giftRemainingPieces > 0 && (
-                      <>+ {giftRemainingPieces} {t('offers.unit_piece')} {t('common.free')}</>
-                    )}
-                    {giftBoxes === 0 && giftRemainingPieces > 0 && (
-                      <>{giftPieces} {t('offers.unit_piece')} {t('common.free')}</>
-                    )}
+                    {giftRemainingPieces > 0 && <>+ {giftRemainingPieces} {t('offers.unit_piece')} {t('common.free')}</>}
+                    {giftBoxes === 0 && giftRemainingPieces > 0 && <>{giftPieces} {t('offers.unit_piece')} {t('common.free')}</>}
                   </p>
                   {displayPrice > 0 && (
                     <p className="text-sm mt-1 text-green-100">
@@ -291,15 +266,69 @@ const ProductQuantityDialog: React.FC<ProductQuantityDialogProps> = ({
             </div>
           </div>
 
-          {/* Product Offers - only for box sales */}
           {!isUnitSale && !offerApplied && (
-            <ProductOfferBadge 
-              productId={product.id} 
-              quantity={quantity} 
-              piecesPerBox={product.pieces_per_box}
-              onGiftCalculated={handleGiftCalculated}
-            />
+            <ProductOfferBadge productId={product.id} quantity={quantity} piecesPerBox={product.pieces_per_box} onGiftCalculated={handleGiftCalculated} />
           )}
+
+          {/* Per-Item Pricing Override */}
+          <Collapsible open={showPricingOverride} onOpenChange={setShowPricingOverride}>
+            <CollapsibleTrigger asChild>
+              <Button variant="ghost" size="sm" className="w-full text-xs text-muted-foreground gap-1">
+                <Settings2 className="w-3.5 h-3.5" />
+                {showPricingOverride ? t('orders.hide_pricing_options') || 'إخفاء خيارات التسعير' : t('orders.custom_pricing') || 'تسعير مخصص لهذا المنتج'}
+              </Button>
+            </CollapsibleTrigger>
+            <CollapsibleContent className="space-y-3 pt-2">
+              <div className="border rounded-lg p-3 space-y-3 bg-muted/30">
+                <div className="grid grid-cols-2 gap-2">
+                  <Button
+                    type="button"
+                    variant={itemPaymentType === 'with_invoice' ? 'default' : 'outline'}
+                    size="sm"
+                    className="h-9 flex items-center gap-1 text-xs"
+                    onClick={() => setItemPaymentType('with_invoice')}
+                  >
+                    <Receipt className="w-3.5 h-3.5" />
+                    {t('orders.with_invoice')}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant={itemPaymentType === 'without_invoice' ? 'default' : 'outline'}
+                    size="sm"
+                    className="h-9 flex items-center gap-1 text-xs"
+                    onClick={() => setItemPaymentType('without_invoice')}
+                  >
+                    <ReceiptText className="w-3.5 h-3.5" />
+                    {t('orders.without_invoice')}
+                  </Button>
+                </div>
+
+                {itemPaymentType === 'without_invoice' && (
+                  <div className="grid grid-cols-3 gap-1">
+                    {(['super_gros', 'gros', 'retail'] as PriceSubType[]).map((pst) => (
+                      <Button
+                        key={pst}
+                        type="button"
+                        variant={itemPriceSubType === pst ? 'default' : 'outline'}
+                        size="sm"
+                        className="h-8 text-[10px]"
+                        onClick={() => setItemPriceSubType(pst)}
+                      >
+                        {pst === 'super_gros' ? t('products.price_super_gros') : pst === 'gros' ? t('products.price_gros') : t('products.price_retail')}
+                      </Button>
+                    ))}
+                  </div>
+                )}
+
+                {itemPaymentType === 'with_invoice' && (
+                  <InvoicePaymentMethodSelect
+                    value={itemInvoicePaymentMethod}
+                    onChange={setItemInvoicePaymentMethod}
+                  />
+                )}
+              </div>
+            </CollapsibleContent>
+          </Collapsible>
         </div>
 
         <DialogFooter className="gap-2">

@@ -1,14 +1,15 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { Product, Worker, OrderWithDetails } from '@/types/database';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import WorkerPickerDialog from '@/components/stock/WorkerPickerDialog';
 import { Badge } from '@/components/ui/badge';
 import { 
   ShoppingCart, Loader2, Package, User, Calendar, 
-  CheckCircle, Clock, Truck, XCircle, UserCheck, Receipt, ReceiptText, Printer, Search, Gift
+  CheckCircle, Clock, Truck, XCircle, UserCheck, Receipt, ReceiptText, Printer, Search, Gift, Eye
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '@/contexts/AuthContext';
@@ -52,6 +53,11 @@ const OrdersContent: React.FC = () => {
   const [showDetailsDialog, setShowDetailsDialog] = useState(false);
   const [showAssignDialog, setShowAssignDialog] = useState(false);
   const [showSearchDialog, setShowSearchDialog] = useState(false);
+  const [showPreviewDialog, setShowPreviewDialog] = useState(false);
+  const [previewOrders, setPreviewOrders] = useState<OrderWithDetails[]>([]);
+  const [previewItems, setPreviewItems] = useState<Map<string, any[]>>(new Map());
+  const [previewColumnConfig, setPreviewColumnConfig] = useState<any[]>([]);
+  const [activeTab, setActiveTab] = useState('all');
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
   
   const [products, setProducts] = useState<Product[]>([]);
@@ -378,7 +384,69 @@ const OrdersContent: React.FC = () => {
         products={products}
         onPrint={handlePrint}
         onExportCSV={handleExportCSV}
+        onPreview={async (filteredOrders, columnConfig) => {
+          // Fetch items for preview
+          const orderIds = filteredOrders.map(o => o.id);
+          const { data: items } = await supabase
+            .from('order_items')
+            .select('*, product:products(*)')
+            .in('order_id', orderIds);
+          const itemsMap = new Map<string, any[]>();
+          items?.forEach(item => {
+            const existing = itemsMap.get(item.order_id) || [];
+            existing.push(item);
+            itemsMap.set(item.order_id, existing);
+          });
+          setPreviewOrders(filteredOrders);
+          setPreviewItems(itemsMap);
+          setPreviewColumnConfig(columnConfig);
+          setShowPrintDialog(false);
+          setShowPreviewDialog(true);
+        }}
       />
+
+      {/* Print Preview Dialog */}
+      <Dialog open={showPreviewDialog} onOpenChange={setShowPreviewDialog}>
+        <DialogContent className="max-w-[95vw] max-h-[90vh] p-0 overflow-hidden">
+          <DialogHeader className="p-4 pb-2 border-b">
+            <DialogTitle className="flex items-center gap-2">
+              <Eye className="w-5 h-5" />
+              {t('orders.preview')}
+            </DialogTitle>
+          </DialogHeader>
+          <div className="overflow-auto max-h-[calc(90vh-8rem)] p-2">
+            <div className="transform scale-[0.6] origin-top-left" style={{ width: '166%' }}>
+              <OrdersPrintView
+                orders={previewOrders}
+                orderItems={previewItems}
+                products={products}
+                title={tp('print.order_list')}
+                isVisible={true}
+                columnConfig={previewColumnConfig}
+              />
+            </div>
+          </div>
+          <div className="p-3 border-t flex gap-2 justify-end">
+            <Button variant="outline" onClick={() => setShowPreviewDialog(false)}>
+              {t('common.cancel')}
+            </Button>
+            <Button onClick={() => {
+              setShowPreviewDialog(false);
+              setAllOrderItems(previewItems);
+              setFilteredOrdersForPrint(previewOrders);
+              setPrintColumnConfig(previewColumnConfig);
+              setIsPrintReady(true);
+              setTimeout(() => {
+                window.print();
+                setIsPrintReady(false);
+              }, 500);
+            }}>
+              <Printer className="w-4 h-4 ms-2" />
+              {t('common.print')}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       {/* Create Order Dialog */}
       <CreateOrderDialog
@@ -419,25 +487,34 @@ const OrdersContent: React.FC = () => {
         </div>
       </div>
 
-      {/* Stats */}
-      <div className="grid grid-cols-2 gap-3">
-        <Card className="bg-primary/10">
-          <CardContent className="p-4 text-center">
-            <p className="text-2xl font-bold">{orders?.length || 0}</p>
-            <p className="text-sm text-muted-foreground">{t('orders.total')}</p>
-          </CardContent>
-        </Card>
-        <Card className="bg-accent">
-          <CardContent className="p-4 text-center">
-            <p className="text-2xl font-bold">{orders?.filter(o => o.status === 'pending').length || 0}</p>
-            <p className="text-sm text-muted-foreground">{t('orders.pending')}</p>
-          </CardContent>
-        </Card>
-      </div>
+      {/* Status Tabs */}
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
+        <TabsList className="w-full grid grid-cols-5 h-9">
+          <TabsTrigger value="all" className="text-xs px-1">
+            {t('common.all')} ({orders?.length || 0})
+          </TabsTrigger>
+          <TabsTrigger value="pending" className="text-xs px-1">
+            {t('orders.pending')} ({orders?.filter(o => o.status === 'pending' || o.status === 'assigned').length || 0})
+          </TabsTrigger>
+          <TabsTrigger value="in_progress" className="text-xs px-1">
+            {t('orders.in_progress')} ({orders?.filter(o => o.status === 'in_progress').length || 0})
+          </TabsTrigger>
+          <TabsTrigger value="delivered" className="text-xs px-1">
+            {t('orders.delivered')} ({orders?.filter(o => o.status === 'delivered').length || 0})
+          </TabsTrigger>
+          <TabsTrigger value="cancelled" className="text-xs px-1">
+            {t('orders.cancelled')} ({orders?.filter(o => o.status === 'cancelled').length || 0})
+          </TabsTrigger>
+        </TabsList>
+      </Tabs>
 
-      {/* Orders List */}
+      {/* Orders List - Filtered by Tab */}
       <div className="space-y-3">
-        {orders?.map((order) => {
+        {orders?.filter(order => {
+          if (activeTab === 'all') return true;
+          if (activeTab === 'pending') return order.status === 'pending' || order.status === 'assigned';
+          return order.status === activeTab;
+        }).map((order) => {
           const StatusIcon = STATUS_CONFIG[order.status]?.icon || Clock;
           return (
             <Card key={order.id}>
