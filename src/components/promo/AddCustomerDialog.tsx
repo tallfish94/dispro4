@@ -167,22 +167,20 @@ const AddCustomerDialog: React.FC<AddCustomerDialogProps> = ({
             />
           </div>
 
-          {sectors.length > 0 && (
-            <div className="space-y-2">
-              <Label>السكتور</Label>
-              <Select value={sectorId} onValueChange={setSectorId}>
-                <SelectTrigger>
-                  <SelectValue placeholder="اختر السكتور" />
-                </SelectTrigger>
-                <SelectContent position="popper" className="bg-popover z-[100] max-h-60">
-                  <SelectItem value="none">بدون سكتور</SelectItem>
-                  {sectors.map(s => (
-                    <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          )}
+          <div className="space-y-2">
+            <Label>السكتور</Label>
+            <Select value={sectorId || 'none'} onValueChange={(val) => setSectorId(val === 'none' ? '' : val)}>
+              <SelectTrigger>
+                <SelectValue placeholder="اختر السكتور" />
+              </SelectTrigger>
+              <SelectContent position="popper" className="bg-popover z-[100] max-h-60">
+                <SelectItem value="none">بدون سكتور</SelectItem>
+                {sectors.map(s => (
+                  <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
 
           <div className="space-y-2">
             <Label htmlFor="customer-phone">{t('common.phone')}</Label>

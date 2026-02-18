@@ -211,3 +211,17 @@ export const useUpdateFullSession = () => {
     },
   });
 };
+
+export const useDeleteSession = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (sessionId: string) => {
+      await supabase.from('accounting_session_items').delete().eq('session_id', sessionId);
+      const { error } = await supabase.from('accounting_sessions').delete().eq('id', sessionId);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['accounting-sessions'] });
+    },
+  });
+};

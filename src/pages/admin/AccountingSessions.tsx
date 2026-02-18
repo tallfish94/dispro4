@@ -4,14 +4,16 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Loader2, Calculator, User, Calendar, ClipboardList, TrendingUp, TrendingDown, Banknote, ArrowDownCircle, CreditCard, AlertTriangle, ChevronDown } from 'lucide-react';
+import { Loader2, Calculator, User, Calendar, ClipboardList, TrendingUp, TrendingDown, Banknote, ArrowDownCircle, CreditCard, AlertTriangle, ChevronDown, Trash2 } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useAuth } from '@/contexts/AuthContext';
-import { useAccountingSessions, AccountingSession, AccountingSessionItem } from '@/hooks/useAccountingSessions';
+import { useAccountingSessions, AccountingSession, AccountingSessionItem, useDeleteSession } from '@/hooks/useAccountingSessions';
 import CreateSessionDialog from '@/components/accounting/CreateSessionDialog';
 import SessionDetailsDialog from '@/components/accounting/SessionDetailsDialog';
 import { supabase } from '@/integrations/supabase/client';
 import { format } from 'date-fns';
+import { toast } from 'sonner';
+
 
 const fmt = (n: number) => n.toLocaleString();
 
@@ -23,15 +25,18 @@ const getItemAmount = (items: AccountingSessionItem[] | undefined, type: string,
 
 const AccountingSessions: React.FC = () => {
   const { t } = useLanguage();
-  const { activeBranch } = useAuth();
+  const { activeBranch, role } = useAuth();
   const [statusFilter, setStatusFilter] = useState('all');
   const [showCreate, setShowCreate] = useState(false);
   const [preselectedWorkerId, setPreselectedWorkerId] = useState('');
   const [selectedSession, setSelectedSession] = useState<AccountingSession | null>(null);
   const [workers, setWorkers] = useState<{ id: string; full_name: string }[]>([]);
   const [loadingWorkers, setLoadingWorkers] = useState(true);
+  const isAdminOrBranchAdmin = role === 'admin' || role === 'branch_admin';
 
   const { data: sessions, isLoading } = useAccountingSessions({ status: statusFilter });
+  const deleteSession = useDeleteSession();
+
 
   useEffect(() => {
     const fetchWorkers = async () => {
@@ -49,6 +54,19 @@ const AccountingSessions: React.FC = () => {
     setPreselectedWorkerId(workerId);
     setShowCreate(true);
   };
+
+  const handleDeleteSession = async (session: AccountingSession, e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (!confirm(`هل أنت متأكد من حذف جلسة محاسبة "${session.worker?.full_name}"؟`)) return;
+    try {
+      await deleteSession.mutateAsync(session.id);
+      toast.success('تم حذف الجلسة بنجاح');
+      if (selectedSession?.id === session.id) setSelectedSession(null);
+    } catch (error: any) {
+      toast.error('فشل في حذف الجلسة: ' + error.message);
+    }
+  };
+
 
   const statusColor = (s: string) => {
     switch (s) {
@@ -164,9 +182,20 @@ const AccountingSessions: React.FC = () => {
                         </div>
                         <span className="font-bold text-sm">{session.worker?.full_name}</span>
                       </div>
-                      <Badge className={`${statusColor(session.status)} text-[11px] px-2.5 py-0.5 rounded-full`}>
-                        {t(`accounting.status_${session.status}`)}
-                      </Badge>
+                      <div className="flex items-center gap-2">
+                        <Badge className={`${statusColor(session.status)} text-[11px] px-2.5 py-0.5 rounded-full`}>
+                          {t(`accounting.status_${session.status}`)}
+                        </Badge>
+                        {isAdminOrBranchAdmin && (
+                          <button
+                            onClick={(e) => handleDeleteSession(session, e)}
+                            className="p-1 rounded-md text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
+                            title="حذف الجلسة"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
                     </div>
                     <div className="flex items-center gap-2 text-xs text-muted-foreground bg-muted/40 rounded-lg px-2.5 py-1.5">
                       <Calendar className="w-3.5 h-3.5" />

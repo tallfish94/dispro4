@@ -10,7 +10,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { Checkbox } from '@/components/ui/checkbox';
-import { UserPlus, Users, Loader2, Eye, EyeOff, Shield, Building2, Plus, X, Briefcase } from 'lucide-react';
+import { UserPlus, Users, Loader2, Eye, EyeOff, Shield, Building2, Plus, X, Briefcase, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useAuth } from '@/contexts/AuthContext';
@@ -187,6 +187,24 @@ const Workers: React.FC = () => {
   const getCustomRoleName = (customRoleId: string | null) => {
     if (!customRoleId) return null;
     return customRoles.find(cr => cr.id === customRoleId)?.name_ar;
+  };
+
+
+
+  const handleDeleteWorker = async (worker: WorkerWithRoles) => {
+    if (!confirm(`هل أنت متأكد من حذف العامل "${worker.full_name}"؟ سيتم حذف جميع بياناته.`)) return;
+    try {
+      // Delete worker roles first
+      await supabase.from('worker_roles').delete().eq('worker_id', worker.id);
+      await supabase.from('user_roles').delete().eq('worker_id', worker.id);
+      const { error } = await supabase.from('workers').delete().eq('id', worker.id);
+      if (error) throw error;
+      toast.success(`تم حذف العامل "${worker.full_name}" بنجاح`);
+      fetchData();
+    } catch (error: any) {
+      console.error('Error deleting worker:', error);
+      toast.error('فشل في حذف العامل: ' + error.message);
+    }
   };
 
   const handleAddWorker = async (e: React.FormEvent) => {
@@ -662,6 +680,15 @@ const Workers: React.FC = () => {
                     checked={worker.is_active}
                     onCheckedChange={() => toggleWorkerStatus(worker)}
                   />
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    className="h-8 w-8 text-destructive hover:bg-destructive hover:text-destructive-foreground border-destructive/30"
+                    onClick={() => handleDeleteWorker(worker)}
+                    title="حذف العامل"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </Button>
                 </div>
               </div>
             </CardContent>
