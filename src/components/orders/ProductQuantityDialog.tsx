@@ -142,11 +142,21 @@ const ProductQuantityDialog: React.FC<ProductQuantityDialogProps> = ({
                     <Gift className="w-5 h-5 text-green-600 dark:text-green-400" />
                     <span className="font-bold text-green-700 dark:text-green-300">
                       +{giftPieces} {t('offers.unit_piece')} {t('common.free')}
+                      {product.pieces_per_box > 1 && giftPieces >= product.pieces_per_box && (
+                        <span className="text-green-600 dark:text-green-400 font-normal">
+                          {' '}({Math.floor(giftPieces / product.pieces_per_box)} {t('offers.unit_box')}{giftPieces % product.pieces_per_box > 0 ? ` + ${giftPieces % product.pieces_per_box} ${t('offers.unit_piece')}` : ''})
+                        </span>
+                      )}
                     </span>
                   </div>
                   <div className="mt-2 pt-2 border-t border-green-300 dark:border-green-700">
                     <p className="text-sm font-bold text-green-800 dark:text-green-200">
                       {t('orders.customer_gets')}: {totalPieces} {t('offers.unit_piece')}
+                      {product.pieces_per_box > 1 && (
+                        <span className="font-normal text-green-600 dark:text-green-400">
+                          {' '}({Math.floor(totalPieces / product.pieces_per_box)} {t('offers.unit_box')}{totalPieces % product.pieces_per_box > 0 ? ` + ${totalPieces % product.pieces_per_box} ${t('offers.unit_piece')}` : ''})
+                        </span>
+                      )}
                     </p>
                     <p className="text-xs text-green-600 dark:text-green-400">
                       ({t('orders.pays_for')} {basePieces} {t('offers.unit_piece')})
