@@ -394,7 +394,7 @@ const Customers: React.FC = () => {
       />
 
       {/* Edit Dialog */}
-      <Dialog open={showEditDialog} onOpenChange={(open) => {
+      <Dialog modal={false} open={showEditDialog} onOpenChange={(open) => {
         setShowEditDialog(open);
         if (!open) {
           setEditingCustomer(null);
