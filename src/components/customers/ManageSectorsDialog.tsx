@@ -90,13 +90,22 @@ const ManageSectorsDialog: React.FC<ManageSectorsDialogProps> = ({ open, onOpenC
       let query = (supabase as any).from('sector_groups').select('*').order('name');
       if (activeBranch) query = query.eq('branch_id', activeBranch.id);
       const { data, error } = await query;
-      if (!error && data) {
+      // Silently ignore if table doesn't exist yet (needs migration)
+      if (error) {
+        if (error.code === '42P01' || error.message?.includes('schema cache') || error.message?.includes('sector_groups')) {
+          setGroups([]);
+          return;
+        }
+        console.error('Error fetching sector groups:', error);
+        return;
+      }
+      if (data) {
         setGroups(data);
-        // Expand all groups by default
         setExpandedGroups(new Set(data.map((g: SectorGroup) => g.id)));
       }
     } catch (e) {
       console.error('Error fetching sector groups:', e);
+      setGroups([]);
     } finally {
       setIsLoadingGroups(false);
     }
@@ -205,11 +214,23 @@ const ManageSectorsDialog: React.FC<ManageSectorsDialogProps> = ({ open, onOpenC
 
       if (editingGroup) {
         const { error } = await (supabase as any).from('sector_groups').update(groupData).eq('id', editingGroup.id);
-        if (error) throw error;
+        if (error) {
+          if (error.message?.includes('schema cache') || error.message?.includes('sector_groups')) {
+            toast.error('يرجى تشغيل SQL الخاص بإنشاء جدول المجموعات أولاً');
+            return;
+          }
+          throw error;
+        }
         toast.success('تم تحديث المجموعة');
       } else {
         const { error } = await (supabase as any).from('sector_groups').insert(groupData);
-        if (error) throw error;
+        if (error) {
+          if (error.message?.includes('schema cache') || error.message?.includes('sector_groups')) {
+            toast.error('يرجى تشغيل SQL الخاص بإنشاء جدول المجموعات أولاً');
+            return;
+          }
+          throw error;
+        }
         toast.success('تم إنشاء المجموعة');
       }
       await fetchGroups();
@@ -224,7 +245,6 @@ const ManageSectorsDialog: React.FC<ManageSectorsDialogProps> = ({ open, onOpenC
   const handleDeleteGroup = async () => {
     if (!groupToDelete) return;
     try {
-      // Unlink sectors from this group first
       await (supabase as any).from('sectors').update({ group_id: null }).eq('group_id', groupToDelete.id);
       const { error } = await (supabase as any).from('sector_groups').delete().eq('id', groupToDelete.id);
       if (error) throw error;
