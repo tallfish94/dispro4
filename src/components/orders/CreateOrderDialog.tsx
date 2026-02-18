@@ -58,6 +58,7 @@ const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({ open, onOpenChang
   const [isLoadingData, setIsLoadingData] = useState(false);
   const [shortageProductIds, setShortageProductIds] = useState<Set<string>>(new Set());
   const [offerProductIds, setOfferProductIds] = useState<Set<string>>(new Set());
+  const [workerStockProductIds, setWorkerStockProductIds] = useState<Set<string>>(new Set());
 
   // Form states
   const [selectedCustomerId, setSelectedCustomerId] = useState('');
@@ -111,7 +112,17 @@ const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({ open, onOpenChang
       }
 
       const today = new Date().toISOString().split('T')[0];
-      const [customersRes, productsRes, shortageRes, offersRes] = await Promise.all([
+      
+      // Build worker stock query
+      let workerStockQuery = supabase
+        .from('worker_stock')
+        .select('product_id, quantity')
+        .gt('quantity', 0);
+      if (workerId) {
+        workerStockQuery = workerStockQuery.eq('worker_id', workerId);
+      }
+
+      const [customersRes, productsRes, shortageRes, offersRes, workerStockRes] = await Promise.all([
         customersQuery,
         supabase.from('products').select('*').eq('is_active', true).order('name'),
         shortageQuery,
@@ -119,6 +130,7 @@ const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({ open, onOpenChang
           .eq('is_active', true)
           .or(`start_date.is.null,start_date.lte.${today}`)
           .or(`end_date.is.null,end_date.gte.${today}`),
+        workerStockQuery,
       ]);
 
       if (customersRes.error) throw customersRes.error;
@@ -128,6 +140,7 @@ const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({ open, onOpenChang
       setProducts(productsRes.data || []);
       setShortageProductIds(new Set((shortageRes.data || []).map(s => s.product_id)));
       setOfferProductIds(new Set((offersRes.data || []).map(o => o.product_id)));
+      setWorkerStockProductIds(new Set((workerStockRes.data || []).map(s => s.product_id)));
     } catch (error) {
       console.error('Error fetching data:', error);
       toast.error(t('orders.fetch_error'));
@@ -157,7 +170,7 @@ const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({ open, onOpenChang
 
   // Product handlers
   const handleProductClick = (product: Product) => {
-    if (shortageProductIds.has(product.id)) {
+    if (shortageProductIds.has(product.id) || !workerStockProductIds.has(product.id)) {
       toast.warning(t('stock.product_unavailable_warning'), { duration: 5000 });
     }
     setSelectedProduct(product);
@@ -568,6 +581,7 @@ const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({ open, onOpenChang
                     const inCart = orderItems.find(item => item.productId === product.id);
                     const price = getProductPrice(product);
                     const isShortage = shortageProductIds.has(product.id);
+                    const isNotInStock = !workerStockProductIds.has(product.id);
                     const hasOffer = offerProductIds.has(product.id);
                     return (
                       <Button
@@ -577,31 +591,27 @@ const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({ open, onOpenChang
                         onClick={() => handleProductClick(product)}
                         className={cn(
                           "text-xs h-auto py-2.5 justify-start flex-wrap relative",
-                          isShortage && "border-destructive/50",
-                          hasOffer && !isShortage && "border-green-500/50"
+                          (isShortage || isNotInStock) && "border-orange-400/60",
+                          hasOffer && !isShortage && !isNotInStock && "border-green-500/50"
                         )}
                       >
                         <Plus className="w-3.5 h-3.5 ms-1.5 shrink-0" />
                         <span className="truncate">{product.name}</span>
-                        {isShortage ? (
-                          <Badge variant="destructive" className="mr-auto text-[10px] px-1 flex items-center gap-0.5">
-                            <AlertTriangle className="w-3 h-3" />
-                            {t('stock.product_unavailable')}
-                          </Badge>
-                        ) : (
-                          <div className="flex items-center gap-1 mr-auto flex-wrap">
-                            {hasOffer && (
-                              <Badge variant="outline" className="text-[10px] px-1 border-green-500 text-green-600">
-                                <Gift className="w-3 h-3" />
-                              </Badge>
-                            )}
-                            {price > 0 && (
-                              <Badge variant="outline" className="text-[10px] px-1 text-primary">
-                                {price.toLocaleString()} {t('common.currency')}
-                              </Badge>
-                            )}
-                          </div>
-                        )}
+                        <div className="flex items-center gap-1 mr-auto flex-wrap">
+                          {(isShortage || isNotInStock) && (
+                            <AlertTriangle className="w-3.5 h-3.5 text-orange-500 shrink-0" />
+                          )}
+                          {hasOffer && (
+                            <Badge variant="outline" className="text-[10px] px-1 border-green-500 text-green-600">
+                              <Gift className="w-3 h-3" />
+                            </Badge>
+                          )}
+                          {price > 0 && (
+                            <Badge variant="outline" className="text-[10px] px-1 text-primary">
+                              {price.toLocaleString()} {t('common.currency')}
+                            </Badge>
+                          )}
+                        </div>
                         {inCart && (
                           <Badge variant="default" className="text-[10px] px-1.5">
                             {inCart.quantity}
