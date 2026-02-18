@@ -10,7 +10,7 @@ import {
   Search, QrCode, Loader2, Package, User, Phone, MapPin, Calendar,
   CheckCircle, Clock, Truck, XCircle, UserCheck, Trash2, CreditCard,
   Banknote, FileText, Wallet, AlertCircle, Flashlight, FlashlightOff,
-  ZoomIn, ZoomOut, SwitchCamera, ImagePlus
+  ZoomIn, ZoomOut, SwitchCamera, ImagePlus, Gift
 } from 'lucide-react';
 import jsQR from 'jsqr';
 import { toast } from 'sonner';
@@ -958,12 +958,20 @@ const OrderSearchDialog: React.FC<OrderSearchDialogProps> = ({ open, onOpenChang
                     {orderItems.map((item) => (
                       <div key={item.id} className="p-2 bg-muted/50 rounded">
                         <div className="flex justify-between items-center">
-                          <span className="font-medium">{item.product?.name}</span>
+                          <span className="font-medium">
+                            {item.product?.name}
+                            {item.gift_quantity > 0 && (
+                              <Badge variant="outline" className="ms-1 text-[10px] px-1 py-0 border-green-500 text-green-600">
+                                <Gift className="w-3 h-3 ms-0.5" />
+                                {item.gift_quantity} صندوق مجاناً
+                              </Badge>
+                            )}
+                          </span>
                           <Badge variant="secondary">{item.quantity} صندوق</Badge>
                         </div>
                         {(item.unit_price || 0) > 0 && (
                           <p className="text-xs text-muted-foreground mt-1">
-                            {Number(item.unit_price).toLocaleString()} دج × {item.quantity} = {Number(item.total_price || 0).toLocaleString()} دج
+                            {Number(item.unit_price).toLocaleString()} دج × {item.quantity - (item.gift_quantity || 0)} = {Number(item.total_price || 0).toLocaleString()} دج
                           </p>
                         )}
                       </div>

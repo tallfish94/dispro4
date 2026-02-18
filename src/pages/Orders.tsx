@@ -8,7 +8,7 @@ import WorkerPickerDialog from '@/components/stock/WorkerPickerDialog';
 import { Badge } from '@/components/ui/badge';
 import { 
   ShoppingCart, Loader2, Package, User, Calendar, 
-  CheckCircle, Clock, Truck, XCircle, UserCheck, Receipt, ReceiptText, Printer, Search
+  CheckCircle, Clock, Truck, XCircle, UserCheck, Receipt, ReceiptText, Printer, Search, Gift
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '@/contexts/AuthContext';
@@ -563,10 +563,18 @@ const OrdersContent: React.FC = () => {
             {selectedOrderItems?.map((item) => (
               <div key={item.id} className="flex items-center justify-between p-3 bg-muted/50 rounded-lg">
                 <div className="flex-1 min-w-0">
-                  <span className="font-medium">{item.product?.name}</span>
+                  <span className="font-medium">
+                    {item.product?.name}
+                    {item.gift_quantity > 0 && (
+                      <Badge variant="outline" className="ms-1 text-[10px] px-1 py-0 border-green-500 text-green-600">
+                        <Gift className="w-3 h-3 ms-0.5" />
+                        {item.gift_quantity} {t('offers.unit_box')} {t('common.free')}
+                      </Badge>
+                    )}
+                  </span>
                   {(item.unit_price || 0) > 0 && (
                     <p className="text-xs text-muted-foreground">
-                      {Number(item.unit_price).toLocaleString()} دج × {item.quantity} = {Number(item.total_price || 0).toLocaleString()} دج
+                      {Number(item.unit_price).toLocaleString()} دج × {item.quantity - (item.gift_quantity || 0)} = {Number(item.total_price || 0).toLocaleString()} دج
                     </p>
                   )}
                 </div>

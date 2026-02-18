@@ -14,6 +14,7 @@ interface OrderItemWithProduct {
   quantity: number;
   unit_price?: number | null;
   total_price?: number | null;
+  gift_quantity?: number;
   product?: Product;
 }
 
@@ -175,7 +176,7 @@ const OrdersPrintView = forwardRef<HTMLDivElement, OrdersPrintViewProps>(
         // Try total_price first
         if (item.total_price && item.total_price > 0) return sum + item.total_price;
         // Then try unit_price * quantity (unit_price already includes box multiplier)
-        if (item.unit_price && item.unit_price > 0) return sum + (item.unit_price * item.quantity);
+        if (item.unit_price && item.unit_price > 0) return sum + (item.unit_price * (item.quantity - (item.gift_quantity || 0)));
         // Fallback: use product prices with box multiplier
         if (item.product) {
           const basePrice = getBaseUnitPrice(order, item.product);
@@ -389,7 +390,7 @@ const OrdersPrintView = forwardRef<HTMLDivElement, OrdersPrintViewProps>(
                           const subtotal = items.reduce((sum, item) => {
                             if (shortageProductIds.has(item.product_id)) return sum;
                             if (item.total_price && item.total_price > 0) return sum + item.total_price;
-                            if (item.unit_price && item.unit_price > 0) return sum + (item.unit_price * item.quantity);
+                            if (item.unit_price && item.unit_price > 0) return sum + (item.unit_price * (item.quantity - (item.gift_quantity || 0)));
                             if (item.product) {
                               const bp = getBaseUnitPrice(order, item.product);
                               const m = getBoxMultiplier(item.product);
