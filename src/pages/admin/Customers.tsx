@@ -401,7 +401,7 @@ const Customers: React.FC = () => {
           resetForm();
         }
       }}>
-        <DialogContent className="max-w-sm max-h-[90vh] overflow-y-auto" dir="rtl">
+        <DialogContent className="max-w-sm max-h-[90vh] overflow-y-auto" dir="rtl" onPointerDownOutside={(e) => e.preventDefault()} onInteractOutside={(e) => e.preventDefault()}>
           <DialogHeader>
             <DialogTitle>{t('customers.edit')}</DialogTitle>
           </DialogHeader>
