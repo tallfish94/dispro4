@@ -31,6 +31,7 @@ const AddCustomerDialog: React.FC<AddCustomerDialogProps> = ({
   const { workerId, activeBranch, role } = useAuth();
   const { t } = useLanguage();
   const { sectors } = useSectors();
+  const [localSectors, setLocalSectors] = useState<typeof sectors>([]);
   const createDebt = useCreateDebt();
   const [name, setName] = useState('');
   const [storeName, setStoreName] = useState('');
@@ -49,6 +50,7 @@ const AddCustomerDialog: React.FC<AddCustomerDialogProps> = ({
   const [salesRepPhone, setSalesRepPhone] = useState('');
   const effectiveBranchId = role === 'admin' && activeBranch ? activeBranch.id : null;
 
+  // Fetch sectors directly when dialog opens to avoid stale state
   useEffect(() => {
     if (open) {
       setName('');
@@ -65,6 +67,16 @@ const AddCustomerDialog: React.FC<AddCustomerDialogProps> = ({
       setDebtAmount('');
       setSalesRepName('');
       setSalesRepPhone('');
+
+      // Force-fetch sectors each time dialog opens
+      const loadSectors = async () => {
+        const { data } = await (await import('@/integrations/supabase/client')).supabase
+          .from('sectors')
+          .select('*')
+          .order('name');
+        setLocalSectors((data || []) as typeof sectors);
+      };
+      loadSectors();
     }
   }, [open]);
 
@@ -175,7 +187,7 @@ const AddCustomerDialog: React.FC<AddCustomerDialogProps> = ({
               </SelectTrigger>
               <SelectContent position="popper" className="bg-popover z-[100] max-h-60">
                 <SelectItem value="none">بدون سكتور</SelectItem>
-                {sectors.map(s => (
+                {(localSectors.length > 0 ? localSectors : sectors).map(s => (
                   <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>
                 ))}
               </SelectContent>
