@@ -78,6 +78,8 @@ export interface OrderItem {
   quantity: number;
   unit_price: number | null;
   total_price: number | null;
+  gift_quantity: number;
+  gift_offer_id: string | null;
   created_at: string;
 }
 
