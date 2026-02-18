@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Loader2, Store, Building2, Warehouse, ChevronDown, ChevronUp } from 'lucide-react';
+import { Loader2, Store, Building2, Warehouse, ChevronDown, ChevronUp, CreditCard, User } from 'lucide-react';
 import { Customer } from '@/types/database';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
@@ -12,6 +12,7 @@ import { ALGERIAN_WILAYAS } from '@/data/algerianWilayas';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import LazyLocationPicker from '@/components/map/LazyLocationPicker';
 import { useSectors } from '@/hooks/useSectors';
+import { useCustomerDebtSummary } from '@/hooks/useCustomerDebts';
 
 interface EditCustomerDialogProps {
   open: boolean;
@@ -27,6 +28,7 @@ const EditCustomerDialog: React.FC<EditCustomerDialogProps> = ({
   onSuccess,
 }) => {
   const { sectors } = useSectors();
+  const { data: debtSummary } = useCustomerDebtSummary(customer?.id || null);
   const [name, setName] = useState('');
   const [storeName, setStoreName] = useState('');
   const [sectorId, setSectorId] = useState('');
@@ -38,8 +40,9 @@ const EditCustomerDialog: React.FC<EditCustomerDialogProps> = ({
   const [isLoading, setIsLoading] = useState(false);
   const [showMap, setShowMap] = useState(false);
   const [locationType, setLocationType] = useState<'store' | 'warehouse' | 'office'>('store');
+  const [salesRepName, setSalesRepName] = useState('');
+  const [salesRepPhone, setSalesRepPhone] = useState('');
 
-  // Load customer data when dialog opens
   useEffect(() => {
     if (open && customer) {
       setName(customer.name || '');
@@ -51,6 +54,8 @@ const EditCustomerDialog: React.FC<EditCustomerDialogProps> = ({
       setLatitude(customer.latitude);
       setLongitude(customer.longitude);
       setLocationType((customer as any).location_type || 'store');
+      setSalesRepName(customer.sales_rep_name || '');
+      setSalesRepPhone(customer.sales_rep_phone || '');
       setShowMap(false);
     }
   }, [open, customer]);
@@ -89,6 +94,8 @@ const EditCustomerDialog: React.FC<EditCustomerDialogProps> = ({
           longitude,
           location_type: locationType,
           sector_id: sectorId && sectorId !== 'none' ? sectorId : null,
+          sales_rep_name: salesRepName.trim() || null,
+          sales_rep_phone: salesRepPhone.trim() || null,
         })
         .eq('id', customer.id)
         .select()
@@ -169,6 +176,43 @@ const EditCustomerDialog: React.FC<EditCustomerDialogProps> = ({
               className="text-right"
               dir="ltr"
             />
+          </div>
+
+          {/* Sales Representative */}
+          <div className="border rounded-lg p-3 space-y-2 bg-muted/20">
+            <Label className="flex items-center gap-1 text-sm font-semibold">
+              <User className="w-3.5 h-3.5" />
+              مسؤول المبيعات
+            </Label>
+            <div className="grid grid-cols-2 gap-2">
+              <Input
+                value={salesRepName}
+                onChange={(e) => setSalesRepName(e.target.value)}
+                placeholder="الاسم"
+                className="text-right text-sm"
+              />
+              <Input
+                value={salesRepPhone}
+                onChange={(e) => setSalesRepPhone(e.target.value)}
+                placeholder="رقم الهاتف"
+                className="text-right text-sm"
+                dir="ltr"
+              />
+            </div>
+          </div>
+
+          {/* Debt Summary */}
+          <div className="border rounded-lg p-3 bg-muted/20">
+            <Label className="flex items-center gap-1 text-sm font-semibold mb-1">
+              <CreditCard className="w-3.5 h-3.5" />
+              الدين الحالي
+            </Label>
+            <p className={`text-lg font-bold ${debtSummary && debtSummary.totalDebt > 0 ? 'text-destructive' : 'text-green-600'}`}>
+              {debtSummary ? debtSummary.totalDebt.toLocaleString() : '0'} دج
+            </p>
+            {debtSummary && debtSummary.count > 0 && (
+              <p className="text-xs text-muted-foreground">{debtSummary.count} سند(ات) نشطة</p>
+            )}
           </div>
 
           <div className="space-y-2">

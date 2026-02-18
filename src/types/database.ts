@@ -43,6 +43,8 @@ export interface Customer {
   trust_notes?: string | null;
   default_payment_type?: string | null;
   default_price_subtype?: string | null;
+  sales_rep_name?: string | null;
+  sales_rep_phone?: string | null;
   created_at: string;
   created_by: string | null;
 }

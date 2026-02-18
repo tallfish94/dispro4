@@ -586,6 +586,8 @@ export type Database = {
           longitude: number | null
           name: string
           phone: string | null
+          sales_rep_name: string | null
+          sales_rep_phone: string | null
           sector_id: string | null
           store_name: string | null
           trust_notes: string | null
@@ -606,6 +608,8 @@ export type Database = {
           longitude?: number | null
           name: string
           phone?: string | null
+          sales_rep_name?: string | null
+          sales_rep_phone?: string | null
           sector_id?: string | null
           store_name?: string | null
           trust_notes?: string | null
@@ -626,6 +630,8 @@ export type Database = {
           longitude?: number | null
           name?: string
           phone?: string | null
+          sales_rep_name?: string | null
+          sales_rep_phone?: string | null
           sector_id?: string | null
           store_name?: string | null
           trust_notes?: string | null
