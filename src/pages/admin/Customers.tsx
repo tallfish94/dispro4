@@ -13,26 +13,32 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { Switch } from '@/components/ui/switch';
 import { Badge } from '@/components/ui/badge';
-import { Plus, User, Loader2, Trash2, Phone, MapPin, Search, Pencil, Building2, ChevronDown, ChevronUp, Navigation, Shield, Tag, UserCircle } from 'lucide-react';
+import { Plus, User, Loader2, Trash2, Phone, MapPin, Search, Pencil, Building2, ChevronDown, ChevronUp, Navigation, Shield, Tag, UserCircle, Store } from 'lucide-react';
 import { toast } from 'sonner';
 import { ALGERIAN_WILAYAS, DEFAULT_WILAYA } from '@/data/algerianWilayas';
 import LazyLocationPicker from '@/components/map/LazyLocationPicker';
 import AddCustomerDialog from '@/components/promo/AddCustomerDialog';
 import LazyCustomersMapView from '@/components/map/LazyCustomersMapView';
 import CustomerSpecialPricesDialog from '@/components/customers/CustomerSpecialPricesDialog';
+import ManageSectorsDialog from '@/components/customers/ManageSectorsDialog';
+import { useSectors } from '@/hooks/useSectors';
 
 const Customers: React.FC = () => {
   const { workerId, activeBranch, role } = useAuth();
   const { t } = useLanguage();
+  const { sectors } = useSectors();
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [branches, setBranches] = useState<Branch[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [showAddDialog, setShowAddDialog] = useState(false);
+  const [showSectorsDialog, setShowSectorsDialog] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   
   // Edit form state
   const [name, setName] = useState('');
   const [internalName, setInternalName] = useState('');
+  const [storeName, setStoreName] = useState('');
+  const [sectorId, setSectorId] = useState('');
   const [phone, setPhone] = useState('');
   const [address, setAddress] = useState('');
   const [wilaya, setWilaya] = useState(DEFAULT_WILAYA);
@@ -127,6 +133,7 @@ const Customers: React.FC = () => {
         .update({
           name: name.trim(),
           internal_name: internalName.trim() || null,
+          store_name: storeName.trim() || null,
           phone: phone.trim() || null,
           address: address.trim() || null,
           wilaya: wilaya,
@@ -137,6 +144,7 @@ const Customers: React.FC = () => {
           trust_notes: trustNotes.trim() || null,
           default_payment_type: defaultPaymentType,
           default_price_subtype: defaultPriceSubtype,
+          sector_id: sectorId && sectorId !== 'none' ? sectorId : null,
         })
         .eq('id', editingCustomer.id);
 
@@ -170,6 +178,8 @@ const Customers: React.FC = () => {
     setEditingCustomer(customer);
     setName(customer.name);
     setInternalName(customer.internal_name || '');
+    setStoreName(customer.store_name || '');
+    setSectorId(customer.sector_id || '');
     setPhone(customer.phone || '');
     setAddress(customer.address || '');
     setWilaya(customer.wilaya || DEFAULT_WILAYA);
@@ -187,6 +197,8 @@ const Customers: React.FC = () => {
   const resetForm = () => {
     setName('');
     setInternalName('');
+    setStoreName('');
+    setSectorId('');
     setPhone('');
     setAddress('');
     setWilaya(DEFAULT_WILAYA);
@@ -234,12 +246,18 @@ const Customers: React.FC = () => {
   return (
     <div className="p-4 space-y-4">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-2">
         <h2 className="text-xl font-bold">{t('customers.title')}</h2>
-        <Button size="sm" onClick={() => setShowAddDialog(true)}>
-          <Plus className="w-4 h-4 ml-2" />
-          {t('customers.add')}
-        </Button>
+        <div className="flex gap-2">
+          <Button size="sm" variant="outline" onClick={() => setShowSectorsDialog(true)}>
+            <MapPin className="w-4 h-4 ml-1" />
+            السكتورات
+          </Button>
+          <Button size="sm" onClick={() => setShowAddDialog(true)}>
+            <Plus className="w-4 h-4 ml-2" />
+            {t('customers.add')}
+          </Button>
+        </div>
       </div>
 
       {/* Stats */}
@@ -398,6 +416,37 @@ const Customers: React.FC = () => {
                 autoFocus
               />
             </div>
+            <div className="space-y-2">
+              <Label className="flex items-center gap-2">
+                <Store className="w-4 h-4 text-primary" />
+                اسم المحل
+              </Label>
+              <Input
+                value={storeName}
+                onChange={(e) => setStoreName(e.target.value)}
+                placeholder="اسم المحل التجاري"
+                className="text-right"
+              />
+            </div>
+            {sectors.length > 0 && (
+              <div className="space-y-2">
+                <Label className="flex items-center gap-2">
+                  <MapPin className="w-4 h-4 text-primary" />
+                  السكتور
+                </Label>
+                <Select value={sectorId} onValueChange={setSectorId}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="اختر السكتور" />
+                  </SelectTrigger>
+                  <SelectContent className="bg-popover z-[100]">
+                    <SelectItem value="none">بدون سكتور</SelectItem>
+                    {sectors.map(s => (
+                      <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
             <div className="space-y-2">
               <Label className="flex items-center gap-2">
                 <UserCircle className="w-4 h-4 text-primary" />
@@ -630,6 +679,12 @@ const Customers: React.FC = () => {
         open={!!customerForPrices}
         onOpenChange={(open) => !open && setCustomerForPrices(null)}
         customer={customerForPrices}
+      />
+
+      {/* Manage Sectors Dialog */}
+      <ManageSectorsDialog
+        open={showSectorsDialog}
+        onOpenChange={setShowSectorsDialog}
       />
     </div>
   );

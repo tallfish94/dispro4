@@ -30,10 +30,12 @@ export interface Customer {
   id: string;
   name: string;
   internal_name?: string | null;
+  store_name?: string | null;
   phone: string | null;
   address: string | null;
   wilaya: string | null;
   branch_id: string | null;
+  sector_id?: string | null;
   latitude: number | null;
   longitude: number | null;
   location_type?: string | null;
@@ -43,6 +45,19 @@ export interface Customer {
   default_price_subtype?: string | null;
   created_at: string;
   created_by: string | null;
+}
+
+export interface Sector {
+  id: string;
+  name: string;
+  branch_id: string | null;
+  visit_day_sales: string | null;
+  visit_day_delivery: string | null;
+  sales_worker_id: string | null;
+  delivery_worker_id: string | null;
+  created_by: string | null;
+  created_at: string;
+  updated_at: string;
 }
 
 export type PricingUnit = 'box' | 'kg' | 'unit';

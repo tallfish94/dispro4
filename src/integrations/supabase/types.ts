@@ -586,6 +586,7 @@ export type Database = {
           longitude: number | null
           name: string
           phone: string | null
+          sector_id: string | null
           store_name: string | null
           trust_notes: string | null
           wilaya: string | null
@@ -605,6 +606,7 @@ export type Database = {
           longitude?: number | null
           name: string
           phone?: string | null
+          sector_id?: string | null
           store_name?: string | null
           trust_notes?: string | null
           wilaya?: string | null
@@ -624,6 +626,7 @@ export type Database = {
           longitude?: number | null
           name?: string
           phone?: string | null
+          sector_id?: string | null
           store_name?: string | null
           trust_notes?: string | null
           wilaya?: string | null
@@ -648,6 +651,13 @@ export type Database = {
             columns: ["created_by"]
             isOneToOne: false
             referencedRelation: "workers_safe"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "customers_sector_id_fkey"
+            columns: ["sector_id"]
+            isOneToOne: false
+            referencedRelation: "sectors"
             referencedColumns: ["id"]
           },
         ]
@@ -1748,6 +1758,95 @@ export type Database = {
             columns: ["role_id"]
             isOneToOne: false
             referencedRelation: "custom_roles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      sectors: {
+        Row: {
+          branch_id: string | null
+          created_at: string
+          created_by: string | null
+          delivery_worker_id: string | null
+          id: string
+          name: string
+          sales_worker_id: string | null
+          updated_at: string
+          visit_day_delivery: string | null
+          visit_day_sales: string | null
+        }
+        Insert: {
+          branch_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          delivery_worker_id?: string | null
+          id?: string
+          name: string
+          sales_worker_id?: string | null
+          updated_at?: string
+          visit_day_delivery?: string | null
+          visit_day_sales?: string | null
+        }
+        Update: {
+          branch_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          delivery_worker_id?: string | null
+          id?: string
+          name?: string
+          sales_worker_id?: string | null
+          updated_at?: string
+          visit_day_delivery?: string | null
+          visit_day_sales?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sectors_branch_id_fkey"
+            columns: ["branch_id"]
+            isOneToOne: false
+            referencedRelation: "branches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sectors_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "workers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sectors_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "workers_safe"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sectors_delivery_worker_id_fkey"
+            columns: ["delivery_worker_id"]
+            isOneToOne: false
+            referencedRelation: "workers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sectors_delivery_worker_id_fkey"
+            columns: ["delivery_worker_id"]
+            isOneToOne: false
+            referencedRelation: "workers_safe"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sectors_sales_worker_id_fkey"
+            columns: ["sales_worker_id"]
+            isOneToOne: false
+            referencedRelation: "workers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sectors_sales_worker_id_fkey"
+            columns: ["sales_worker_id"]
+            isOneToOne: false
+            referencedRelation: "workers_safe"
             referencedColumns: ["id"]
           },
         ]
