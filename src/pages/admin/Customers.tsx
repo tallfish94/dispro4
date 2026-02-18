@@ -458,14 +458,14 @@ const Customers: React.FC = () => {
       />
 
       {/* Edit Dialog */}
-      <Dialog modal={false} open={showEditDialog} onOpenChange={(open) => {
+      <Dialog open={showEditDialog} onOpenChange={(open) => {
         setShowEditDialog(open);
         if (!open) {
           setEditingCustomer(null);
           resetForm();
         }
       }}>
-        <DialogContent className="max-w-sm max-h-[90vh] overflow-y-auto" dir="rtl" onPointerDownOutside={(e) => e.preventDefault()} onInteractOutside={(e) => e.preventDefault()}>
+        <DialogContent className="max-w-sm max-h-[90vh] overflow-y-auto" dir="rtl">
           <DialogHeader>
             <DialogTitle>{t('customers.edit')}</DialogTitle>
           </DialogHeader>
@@ -502,7 +502,7 @@ const Customers: React.FC = () => {
                   <SelectTrigger>
                     <SelectValue placeholder="اختر السكتور" />
                   </SelectTrigger>
-                  <SelectContent className="bg-popover z-[100]">
+                  <SelectContent>
                     <SelectItem value="none">بدون سكتور</SelectItem>
                     {sectors.map(s => (
                       <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>
@@ -585,7 +585,7 @@ const Customers: React.FC = () => {
                 <SelectTrigger>
                   <SelectValue placeholder={t('customers.select_wilaya')} />
                 </SelectTrigger>
-                <SelectContent className="bg-popover z-50 max-h-60">
+                 <SelectContent className="max-h-60">
                   {ALGERIAN_WILAYAS.map((w) => (
                     <SelectItem key={w.code} value={w.name}>
                       {w.code} - {w.name}
@@ -601,7 +601,7 @@ const Customers: React.FC = () => {
                   <SelectTrigger>
                     <SelectValue placeholder={t('branches.select_branch')} />
                   </SelectTrigger>
-                  <SelectContent className="bg-popover z-50 max-h-60">
+                  <SelectContent className="max-h-60">
                     <SelectItem value="none">بدون فرع</SelectItem>
                     {branches.map((branch) => (
                       <SelectItem key={branch.id} value={branch.id}>

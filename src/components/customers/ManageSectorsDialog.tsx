@@ -132,8 +132,8 @@ const ManageSectorsDialog: React.FC<ManageSectorsDialogProps> = ({ open, onOpenC
 
   return (
     <>
-      <Dialog open={open} onOpenChange={(v) => { onOpenChange(v); if (!v) resetForm(); }} modal={false}>
-        <DialogContent className="max-w-md max-h-[90vh] overflow-y-auto" dir="rtl" onPointerDownOutside={(e) => e.preventDefault()} onInteractOutside={(e) => e.preventDefault()}>
+      <Dialog open={open} onOpenChange={(v) => { onOpenChange(v); if (!v) resetForm(); }}>
+        <DialogContent className="max-w-md max-h-[90vh] overflow-y-auto" dir="rtl">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <MapPin className="w-5 h-5 text-primary" />
@@ -161,7 +161,7 @@ const ManageSectorsDialog: React.FC<ManageSectorsDialogProps> = ({ open, onOpenC
                   <Label className="text-xs flex items-center gap-1"><Calendar className="w-3 h-3" /> يوم زيارة الطلبات</Label>
                   <Select value={visitDaySales} onValueChange={setVisitDaySales}>
                     <SelectTrigger className="text-xs h-9"><SelectValue placeholder="اختر اليوم" /></SelectTrigger>
-                    <SelectContent className="bg-popover z-[200]">
+                     <SelectContent>
                       <SelectItem value="none">بدون</SelectItem>
                       {DAYS.map(d => <SelectItem key={d.value} value={d.value}>{d.label}</SelectItem>)}
                     </SelectContent>
@@ -171,7 +171,7 @@ const ManageSectorsDialog: React.FC<ManageSectorsDialogProps> = ({ open, onOpenC
                   <Label className="text-xs flex items-center gap-1"><Calendar className="w-3 h-3" /> يوم التوصيل</Label>
                   <Select value={visitDayDelivery} onValueChange={setVisitDayDelivery}>
                     <SelectTrigger className="text-xs h-9"><SelectValue placeholder="اختر اليوم" /></SelectTrigger>
-                    <SelectContent className="bg-popover z-[200]">
+                     <SelectContent>
                       <SelectItem value="none">بدون</SelectItem>
                       {DAYS.map(d => <SelectItem key={d.value} value={d.value}>{d.label}</SelectItem>)}
                     </SelectContent>
@@ -184,7 +184,7 @@ const ManageSectorsDialog: React.FC<ManageSectorsDialogProps> = ({ open, onOpenC
                   <Label className="text-xs flex items-center gap-1"><UserCheck className="w-3 h-3" /> مندوب المبيعات</Label>
                   <Select value={salesWorkerId} onValueChange={setSalesWorkerId}>
                     <SelectTrigger className="text-xs h-9"><SelectValue placeholder="اختر المندوب" /></SelectTrigger>
-                    <SelectContent className="bg-popover z-[200]">
+                     <SelectContent>
                       <SelectItem value="none">بدون</SelectItem>
                       {workers.map(w => <SelectItem key={w.id} value={w.id}>{w.full_name}</SelectItem>)}
                     </SelectContent>
@@ -194,7 +194,7 @@ const ManageSectorsDialog: React.FC<ManageSectorsDialogProps> = ({ open, onOpenC
                   <Label className="text-xs flex items-center gap-1"><Truck className="w-3 h-3" /> مندوب التوصيل</Label>
                   <Select value={deliveryWorkerId} onValueChange={setDeliveryWorkerId}>
                     <SelectTrigger className="text-xs h-9"><SelectValue placeholder="اختر المندوب" /></SelectTrigger>
-                    <SelectContent className="bg-popover z-[200]">
+                    <SelectContent>
                       <SelectItem value="none">بدون</SelectItem>
                       {workers.map(w => <SelectItem key={w.id} value={w.id}>{w.full_name}</SelectItem>)}
                     </SelectContent>
