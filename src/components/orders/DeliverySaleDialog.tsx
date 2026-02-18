@@ -38,6 +38,7 @@ interface SaleItem {
   totalPrice: number;
   originalItemId?: string; // existing order_item id
   originalQuantity: number;
+  giftQuantity: number; // gift boxes included in quantity
 }
 
 const DeliverySaleDialog: React.FC<DeliverySaleDialogProps> = ({ open, onOpenChange, order }) => {
@@ -104,15 +105,20 @@ const DeliverySaleDialog: React.FC<DeliverySaleDialogProps> = ({ open, onOpenCha
   // Initialize sale items from order items
   useEffect(() => {
     if (open && orderItems && orderItems.length > 0 && !initialized) {
-      setSaleItems(orderItems.map(item => ({
-        productId: item.product_id,
-        productName: item.product?.name || '',
-        quantity: item.quantity,
-        unitPrice: Number(item.unit_price || 0),
-        totalPrice: Number(item.total_price || 0) || (item.quantity * Number(item.unit_price || 0)),
-        originalItemId: item.id,
-        originalQuantity: item.quantity,
-      })));
+      setSaleItems(orderItems.map(item => {
+        const giftQty = Number((item as any).gift_quantity || 0);
+        const paidQty = item.quantity - giftQty;
+        return {
+          productId: item.product_id,
+          productName: item.product?.name || '',
+          quantity: item.quantity,
+          unitPrice: Number(item.unit_price || 0),
+          totalPrice: Number(item.total_price || 0) || (paidQty * Number(item.unit_price || 0)),
+          originalItemId: item.id,
+          originalQuantity: item.quantity,
+          giftQuantity: giftQty,
+        };
+      }));
       setNotes(order.notes || '');
       setInitialized(true);
     }
@@ -180,6 +186,7 @@ const DeliverySaleDialog: React.FC<DeliverySaleDialogProps> = ({ open, onOpenCha
       unitPrice: price,
       totalPrice: price,
       originalQuantity: 0,
+      giftQuantity: 0,
     }]);
     setNewProductId('');
   };
@@ -291,6 +298,21 @@ const DeliverySaleDialog: React.FC<DeliverySaleDialogProps> = ({ open, onOpenCha
           worker_id: workerId!,
           order_id: order.id,
           notes: 'بيع بالتوصيل',
+        });
+      }
+
+      // Record gifts in promos table
+      const giftItems = activeItems.filter(i => i.giftQuantity > 0);
+      for (const item of giftItems) {
+        await supabase.from('promos').insert({
+          worker_id: workerId!,
+          customer_id: order.customer_id,
+          product_id: item.productId,
+          vente_quantity: item.quantity - item.giftQuantity,
+          gratuite_quantity: item.giftQuantity,
+          has_bonus: false,
+          bonus_amount: 0,
+          notes: `هدية عرض - طلبية ${order.id.slice(0, 8)}`,
         });
       }
 

@@ -11,7 +11,7 @@ import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, Command
 import { 
   ShoppingCart, Plus, Minus, Loader2, User, 
   Receipt, ReceiptText, UserPlus, Edit2, XCircle, Package, Check, ChevronsUpDown, Stamp,
-  AlertTriangle
+  AlertTriangle, Gift
 } from 'lucide-react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { toast } from 'sonner';
@@ -40,6 +40,8 @@ interface OrderItemWithPrice {
   quantity: number;
   unitPrice: number;
   totalPrice: number;
+  giftQuantity?: number;
+  giftOfferId?: string;
 }
 
 const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({ open, onOpenChange }) => {
@@ -177,23 +179,35 @@ const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({ open, onOpenChang
     return basePrice;
   };
 
-  const handleAddProductWithQuantity = (productId: string, quantity: number) => {
+  const handleAddProductWithQuantity = (productId: string, quantity: number, giftInfo?: { giftQuantity: number; giftPieces: number; offerId?: string }) => {
     const product = products.find(p => p.id === productId);
     if (!product) return;
     
     const unitPrice = getProductPrice(product);
+    const giftQuantity = giftInfo?.giftQuantity || 0;
+    // Price is calculated only for non-gift quantity
+    const paidQuantity = quantity - giftQuantity;
     
     setOrderItems(prev => {
       const existing = prev.find(item => item.productId === productId);
       if (existing) {
         const newQuantity = existing.quantity + quantity;
+        const newGift = (existing.giftQuantity || 0) + giftQuantity;
+        const newPaid = newQuantity - newGift;
         return prev.map(item => 
           item.productId === productId 
-            ? { ...item, quantity: newQuantity, totalPrice: newQuantity * unitPrice }
+            ? { ...item, quantity: newQuantity, totalPrice: newPaid * unitPrice, giftQuantity: newGift }
             : item
         );
       }
-      return [...prev, { productId, quantity, unitPrice, totalPrice: quantity * unitPrice }];
+      return [...prev, { 
+        productId, 
+        quantity, 
+        unitPrice, 
+        totalPrice: paidQuantity * unitPrice,
+        giftQuantity: giftQuantity || undefined,
+        giftOfferId: giftInfo?.offerId,
+      }];
     });
   };
 
@@ -226,7 +240,8 @@ const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({ open, onOpenChang
         const product = products.find(p => p.id === item.productId);
         if (product) {
           const unitPrice = getProductPrice(product);
-          return { ...item, unitPrice, totalPrice: item.quantity * unitPrice };
+          const paidQty = item.quantity - (item.giftQuantity || 0);
+          return { ...item, unitPrice, totalPrice: paidQty * unitPrice };
         }
         return item;
       }));
@@ -587,10 +602,18 @@ const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({ open, onOpenChang
                     {orderItems.map((item) => (
                       <div key={item.productId} className="flex items-center justify-between gap-2">
                         <div className="flex-1 min-w-0">
-                          <span className="font-medium text-sm truncate block">{getProductName(item.productId)}</span>
+                          <span className="font-medium text-sm truncate block">
+                            {getProductName(item.productId)}
+                            {item.giftQuantity && item.giftQuantity > 0 && (
+                              <Badge variant="outline" className="ms-1 text-[10px] px-1 py-0 border-green-500 text-green-600">
+                                <Gift className="w-3 h-3 ms-0.5" />
+                                {item.giftQuantity} {t('common.free')}
+                              </Badge>
+                            )}
+                          </span>
                           {item.unitPrice > 0 && (
                             <span className="text-xs text-muted-foreground">
-                              {item.unitPrice.toLocaleString()} دج × {item.quantity} = {item.totalPrice.toLocaleString()} دج
+                              {item.unitPrice.toLocaleString()} دج × {item.quantity - (item.giftQuantity || 0)} = {item.totalPrice.toLocaleString()} دج
                             </span>
                           )}
                         </div>
