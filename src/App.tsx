@@ -130,7 +130,7 @@ const AppRoutes = () => {
       } />
 
       <Route path="/customers" element={
-        <ProtectedRoute adminOnly>
+        <ProtectedRoute>
           <Customers />
         </ProtectedRoute>
       } />
