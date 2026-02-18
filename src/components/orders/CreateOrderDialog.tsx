@@ -41,6 +41,7 @@ interface OrderItemWithPrice {
   unitPrice: number;
   totalPrice: number;
   giftQuantity?: number;
+  giftPieces?: number;
   giftOfferId?: string;
 }
 
@@ -206,6 +207,7 @@ const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({ open, onOpenChang
         unitPrice, 
         totalPrice: paidQuantity * unitPrice,
         giftQuantity: giftQuantity || undefined,
+        giftPieces: giftInfo?.giftPieces || undefined,
         giftOfferId: giftInfo?.offerId,
       }];
     });
@@ -604,10 +606,13 @@ const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({ open, onOpenChang
                         <div className="flex-1 min-w-0">
                           <span className="font-medium text-sm truncate block">
                             {getProductName(item.productId)}
-                            {item.giftQuantity && item.giftQuantity > 0 && (
+                            {((item.giftQuantity && item.giftQuantity > 0) || (item.giftPieces && item.giftPieces > 0)) && (
                               <Badge variant="outline" className="ms-1 text-[10px] px-1 py-0 border-green-500 text-green-600">
                                 <Gift className="w-3 h-3 ms-0.5" />
-                                {item.giftQuantity} {t('common.free')}
+                                {item.giftQuantity && item.giftQuantity > 0 ? `${item.giftQuantity} ${t('offers.unit_box')}` : ''}
+                                {item.giftQuantity && item.giftQuantity > 0 && item.giftPieces && (item.giftPieces % (products.find(p => p.id === item.productId)?.pieces_per_box || 1)) > 0 ? ' + ' : ''}
+                                {item.giftPieces && (item.giftPieces % (products.find(p => p.id === item.productId)?.pieces_per_box || 1)) > 0 ? `${item.giftPieces % (products.find(p => p.id === item.productId)?.pieces_per_box || 1)} ${t('offers.unit_piece')}` : ''}
+                                {' '}{t('common.free')}
                               </Badge>
                             )}
                           </span>

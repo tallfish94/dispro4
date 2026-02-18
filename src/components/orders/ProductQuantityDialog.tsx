@@ -45,7 +45,7 @@ const ProductQuantityDialog: React.FC<ProductQuantityDialogProps> = ({
     if (product && quantity > 0) {
       const giftBoxes = product.pieces_per_box > 0 ? Math.floor(giftPieces / product.pieces_per_box) : 0;
       
-      if (offerApplied && giftBoxes > 0) {
+      if (offerApplied && giftPieces > 0) {
         // Quantity already includes gift boxes
         onConfirm(product.id, quantity, {
           giftQuantity: giftBoxes,
@@ -80,8 +80,8 @@ const ProductQuantityDialog: React.FC<ProductQuantityDialogProps> = ({
     const giftBoxes = product.pieces_per_box > 0 ? Math.floor(giftPieces / product.pieces_per_box) : 0;
     if (giftBoxes > 0) {
       setQuantity(prev => prev + giftBoxes);
-      setOfferApplied(true);
     }
+    setOfferApplied(true);
   };
 
   // Reset when dialog closes
@@ -188,9 +188,9 @@ const ProductQuantityDialog: React.FC<ProductQuantityDialogProps> = ({
                     <Gift className="w-5 h-5 text-green-600 dark:text-green-400" />
                     <span className="font-bold text-green-700 dark:text-green-300">
                       +{giftPieces} {t('offers.unit_piece')} {t('common.free')}
-                      {giftBoxes > 0 && (
+                      {(giftBoxes > 0 || giftRemainingPieces > 0) && (
                         <span className="text-green-600 dark:text-green-400 font-normal">
-                          {' '}({giftBoxes} {t('offers.unit_box')}{giftRemainingPieces > 0 ? ` + ${giftRemainingPieces} ${t('offers.unit_piece')}` : ''})
+                          {' '}({giftBoxes > 0 ? `${giftBoxes} ${t('offers.unit_box')}` : ''}{giftBoxes > 0 && giftRemainingPieces > 0 ? ' + ' : ''}{giftRemainingPieces > 0 ? `${giftRemainingPieces} ${t('offers.unit_piece')}` : ''})
                         </span>
                       )}
                     </span>
@@ -212,15 +212,13 @@ const ProductQuantityDialog: React.FC<ProductQuantityDialogProps> = ({
                   </div>
 
                   {/* Apply Offer Button */}
-                  {giftBoxes > 0 && (
-                    <Button
-                      className="w-full mt-3 bg-green-600 hover:bg-green-700 text-white"
-                      onClick={handleApplyOffer}
-                    >
-                      <Gift className="w-4 h-4 ms-2" />
-                      {t('offers.apply_offer')} (+{giftBoxes} {t('offers.unit_box')})
-                    </Button>
-                  )}
+                  <Button
+                    className="w-full mt-3 bg-green-600 hover:bg-green-700 text-white"
+                    onClick={handleApplyOffer}
+                  >
+                    <Gift className="w-4 h-4 ms-2" />
+                    {t('offers.apply_offer')} ({giftBoxes > 0 ? `+${giftBoxes} ${t('offers.unit_box')}` : ''}{giftBoxes > 0 && giftRemainingPieces > 0 ? ' + ' : ''}{giftRemainingPieces > 0 ? `+${giftRemainingPieces} ${t('offers.unit_piece')}` : ''})
+                  </Button>
                 </div>
               )}
 
@@ -234,7 +232,16 @@ const ProductQuantityDialog: React.FC<ProductQuantityDialogProps> = ({
                     </span>
                   </div>
                   <p className="text-sm mt-1 text-green-100">
-                    {t('orders.total')}: {quantity} {t('offers.unit_box')} ({baseQuantity} + {giftBoxes} {t('common.free')})
+                    {giftBoxes > 0 && (
+                      <>{t('orders.total')}: {quantity} {t('offers.unit_box')} ({baseQuantity} + {giftBoxes} {t('common.free')})</>
+                    )}
+                    {giftBoxes > 0 && giftRemainingPieces > 0 && <br />}
+                    {giftRemainingPieces > 0 && (
+                      <>+ {giftRemainingPieces} {t('offers.unit_piece')} {t('common.free')}</>
+                    )}
+                    {giftBoxes === 0 && giftRemainingPieces > 0 && (
+                      <>{giftPieces} {t('offers.unit_piece')} {t('common.free')}</>
+                    )}
                   </p>
                   {unitPrice > 0 && (
                     <p className="text-sm mt-1 text-green-100">
