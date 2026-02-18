@@ -172,39 +172,52 @@ const Customers: React.FC = () => {
       const difference = newDebt - currentDebt;
 
       if (difference > 0 && workerId) {
-        await createDebt.mutateAsync({
-          customer_id: editingCustomer.id,
-          worker_id: workerId,
-          total_amount: difference,
-          paid_amount: 0,
-          notes: 'تعديل دين من بيانات العميل',
-        });
+        try {
+          await createDebt.mutateAsync({
+            customer_id: editingCustomer.id,
+            worker_id: workerId,
+            branch_id: activeBranch?.id || editingCustomer.branch_id || undefined,
+            total_amount: difference,
+            paid_amount: 0,
+            notes: 'تعديل دين من بيانات العميل',
+          });
+          toast.success(`تم إضافة دين بقيمة ${difference} دج`);
+        } catch (debtError: any) {
+          console.error('Error creating debt:', debtError);
+          toast.error('فشل في إنشاء الدين: ' + (debtError.message || ''));
+        }
       } else if (difference < 0 && workerId) {
         const absDiff = Math.abs(difference);
-        const { data: activeDebts } = await supabase
-          .from('customer_debts')
-          .select('id, total_amount, paid_amount, remaining_amount')
-          .eq('customer_id', editingCustomer.id)
-          .eq('status', 'active')
-          .order('created_at', { ascending: true });
+        try {
+          const { data: activeDebts } = await supabase
+            .from('customer_debts')
+            .select('id, total_amount, paid_amount, remaining_amount')
+            .eq('customer_id', editingCustomer.id)
+            .eq('status', 'active')
+            .order('created_at', { ascending: true });
 
-        if (activeDebts && activeDebts.length > 0) {
-          let remainingPayment = absDiff;
-          for (const debt of activeDebts) {
-            if (remainingPayment <= 0) break;
-            const debtRemaining = Number(debt.remaining_amount) || (Number(debt.total_amount) - Number(debt.paid_amount));
-            const payAmount = Math.min(remainingPayment, debtRemaining);
-            if (payAmount > 0) {
-              await updateDebtPayment.mutateAsync({
-                debtId: debt.id,
-                amount: payAmount,
-                workerId,
-                paymentMethod: 'cash',
-                notes: 'تخفيض دين من بيانات العميل',
-              });
-              remainingPayment -= payAmount;
+          if (activeDebts && activeDebts.length > 0) {
+            let remainingPayment = absDiff;
+            for (const debt of activeDebts) {
+              if (remainingPayment <= 0) break;
+              const debtRemaining = Number(debt.remaining_amount) || (Number(debt.total_amount) - Number(debt.paid_amount));
+              const payAmount = Math.min(remainingPayment, debtRemaining);
+              if (payAmount > 0) {
+                await updateDebtPayment.mutateAsync({
+                  debtId: debt.id,
+                  amount: payAmount,
+                  workerId,
+                  paymentMethod: 'cash',
+                  notes: 'تخفيض دين من بيانات العميل',
+                });
+                remainingPayment -= payAmount;
+              }
             }
+            toast.success(`تم تخفيض الدين بقيمة ${absDiff} دج`);
           }
+        } catch (debtError: any) {
+          console.error('Error updating debt:', debtError);
+          toast.error('فشل في تحديث الدين: ' + (debtError.message || ''));
         }
       }
 
