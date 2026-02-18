@@ -18,13 +18,12 @@ interface DataCategory {
 
 const DATA_CATEGORIES: DataCategory[] = [
   { id: 'promos', label: 'العمليات (البروموهات)', tables: ['promos'], description: 'جميع عمليات البيع والتوزيع', order: 10 },
-  { id: 'orders', label: 'الطلبات والتوصيلات', tables: ['order_items', 'orders'], description: 'جميع الطلبات وعناصرها', order: 9 },
+  { id: 'orders', label: 'الطلبات والتوصيلات', tables: ['product_shortage_tracking', 'order_items', 'orders'], description: 'جميع الطلبات وعناصرها وتتبع النقص المرتبط', order: 9 },
   { id: 'debts', label: 'الديون والتحصيلات', tables: ['debt_payments', 'debt_collections', 'customer_debts'], description: 'ديون العملاء وسجلات التحصيل', order: 8 },
   { id: 'expenses', label: 'المصاريف', tables: ['expenses'], description: 'جميع المصاريف المسجلة', order: 7 },
   { id: 'accounting', label: 'جلسات المحاسبة', tables: ['accounting_session_items', 'accounting_sessions'], description: 'جلسات المحاسبة وتفاصيلها', order: 6 },
   { id: 'offers', label: 'العروض', tables: ['product_offer_tiers', 'product_offers'], description: 'عروض المنتجات', order: 5 },
   { id: 'logs', label: 'سجل الأحداث', tables: ['activity_logs'], description: 'سجلات النشاط والأحداث', order: 4 },
-  { id: 'shortage', label: 'تتبع النقص', tables: ['product_shortage_tracking'], description: 'سجلات نقص المنتجات', order: 3 },
   { id: 'customers', label: 'العملاء', tables: ['customer_special_prices', 'customers'], description: 'جميع بيانات العملاء وأسعارهم الخاصة', order: 2 },
   { id: 'products', label: 'المنتجات', tables: ['quantity_price_tiers', 'product_pricing_groups', 'products'], description: 'جميع المنتجات وأسعارها', order: 1 },
   { id: 'workers', label: 'العمال', tables: ['navbar_preferences', 'worker_roles'], description: 'بيانات العمال (ما عدا الحساب الحالي)', order: 0 },
@@ -64,35 +63,36 @@ const DataManagement: React.FC = () => {
     setShowConfirm(false);
 
     try {
-      // Sort selected categories by deletion order (higher first for FK constraints)
       const categoriesToDelete = DATA_CATEGORIES
         .filter(c => selected.has(c.id))
         .sort((a, b) => b.order - a.order);
+
+      let hasErrors = false;
 
       for (const category of categoriesToDelete) {
         setDeletionProgress(`جاري حذف: ${category.label}...`);
         
         for (const table of category.tables) {
-          // Special case for workers - don't delete current user
-          if (table === 'worker_roles') {
-            // Skip - we don't want to delete role assignments directly
-            continue;
-          }
+          if (table === 'worker_roles') continue;
           
           const { error } = await supabase
             .from(table as any)
             .delete()
-            .neq('id', '00000000-0000-0000-0000-000000000000'); // Delete all rows
+            .neq('id', '00000000-0000-0000-0000-000000000000');
 
           if (error) {
             console.error(`Error deleting from ${table}:`, error);
-            // Continue with other tables even if one fails
+            hasErrors = true;
             toast.error(`خطأ في حذف ${category.label}: ${error.message}`);
           }
         }
       }
 
-      toast.success(`تم حذف البيانات المحددة بنجاح (${selected.size} فئة)`);
+      if (!hasErrors) {
+        toast.success(`تم حذف البيانات المحددة بنجاح (${selected.size} فئة)`);
+      } else {
+        toast.warning('تم حذف بعض البيانات مع وجود أخطاء في بعض الفئات');
+      }
       setSelected(new Set());
     } catch (error: any) {
       console.error('Error during bulk deletion:', error);
