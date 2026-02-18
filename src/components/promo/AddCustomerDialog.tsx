@@ -14,6 +14,7 @@ import { toast } from 'sonner';
 import { ALGERIAN_WILAYAS, DEFAULT_WILAYA } from '@/data/algerianWilayas';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import LazyLocationPicker from '@/components/map/LazyLocationPicker';
+import { useSectors } from '@/hooks/useSectors';
 
 interface AddCustomerDialogProps {
   open: boolean;
@@ -28,7 +29,10 @@ const AddCustomerDialog: React.FC<AddCustomerDialogProps> = ({
 }) => {
   const { workerId, activeBranch, role } = useAuth();
   const { t } = useLanguage();
+  const { sectors } = useSectors();
   const [name, setName] = useState('');
+  const [storeName, setStoreName] = useState('');
+  const [sectorId, setSectorId] = useState('');
   const [phone, setPhone] = useState('');
   const [address, setAddress] = useState('');
   const [wilaya, setWilaya] = useState(DEFAULT_WILAYA);
@@ -45,6 +49,8 @@ const AddCustomerDialog: React.FC<AddCustomerDialogProps> = ({
   useEffect(() => {
     if (open) {
       setName('');
+      setStoreName('');
+      setSectorId('');
       setPhone('');
       setAddress('');
       setWilaya(DEFAULT_WILAYA);
@@ -81,6 +87,7 @@ const AddCustomerDialog: React.FC<AddCustomerDialogProps> = ({
         .from('customers')
         .insert({
           name: name.trim(),
+          store_name: storeName.trim() || null,
           phone: phone.trim() || null,
           address: address.trim() || null,
           wilaya: wilaya,
@@ -89,6 +96,7 @@ const AddCustomerDialog: React.FC<AddCustomerDialogProps> = ({
           latitude: latitude,
           longitude: longitude,
           location_type: locationType,
+          sector_id: sectorId && sectorId !== 'none' ? sectorId : null,
         })
         .select()
         .single();
@@ -127,6 +135,34 @@ const AddCustomerDialog: React.FC<AddCustomerDialogProps> = ({
               autoFocus
             />
           </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="store-name">اسم المحل</Label>
+            <Input
+              id="store-name"
+              value={storeName}
+              onChange={(e) => setStoreName(e.target.value)}
+              placeholder="اسم المحل التجاري"
+              className="text-right"
+            />
+          </div>
+
+          {sectors.length > 0 && (
+            <div className="space-y-2">
+              <Label>السكتور</Label>
+              <Select value={sectorId} onValueChange={setSectorId}>
+                <SelectTrigger>
+                  <SelectValue placeholder="اختر السكتور" />
+                </SelectTrigger>
+                <SelectContent className="bg-popover z-[100]">
+                  <SelectItem value="none">بدون سكتور</SelectItem>
+                  {sectors.map(s => (
+                    <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
 
           <div className="space-y-2">
             <Label htmlFor="customer-phone">{t('common.phone')}</Label>
