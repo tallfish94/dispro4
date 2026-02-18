@@ -174,7 +174,7 @@ const AddCustomerDialog: React.FC<AddCustomerDialogProps> = ({
                 <SelectTrigger>
                   <SelectValue placeholder="اختر السكتور" />
                 </SelectTrigger>
-                <SelectContent className="bg-popover z-[100]">
+                <SelectContent position="popper" className="bg-popover z-[100] max-h-60">
                   <SelectItem value="none">بدون سكتور</SelectItem>
                   {sectors.map(s => (
                     <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>
