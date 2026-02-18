@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { UserPlus, Loader2, MapPin, ChevronDown, ChevronUp, Store, Building2, Warehouse } from 'lucide-react';
+import { UserPlus, Loader2, MapPin, ChevronDown, ChevronUp, Store, Building2, Warehouse, CreditCard, User } from 'lucide-react';
 import { Customer, Branch } from '@/types/database';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
@@ -15,6 +15,7 @@ import { ALGERIAN_WILAYAS, DEFAULT_WILAYA } from '@/data/algerianWilayas';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import LazyLocationPicker from '@/components/map/LazyLocationPicker';
 import { useSectors } from '@/hooks/useSectors';
+import { useCreateDebt } from '@/hooks/useCustomerDebts';
 
 interface AddCustomerDialogProps {
   open: boolean;
@@ -30,6 +31,7 @@ const AddCustomerDialog: React.FC<AddCustomerDialogProps> = ({
   const { workerId, activeBranch, role } = useAuth();
   const { t } = useLanguage();
   const { sectors } = useSectors();
+  const createDebt = useCreateDebt();
   const [name, setName] = useState('');
   const [storeName, setStoreName] = useState('');
   const [sectorId, setSectorId] = useState('');
@@ -42,10 +44,11 @@ const AddCustomerDialog: React.FC<AddCustomerDialogProps> = ({
   const [showMap, setShowMap] = useState(false);
   const [searchAddressQuery, setSearchAddressQuery] = useState('');
   const [locationType, setLocationType] = useState<'store' | 'warehouse' | 'office'>('store');
-  // Use activeBranch automatically for admins
+  const [debtAmount, setDebtAmount] = useState('');
+  const [salesRepName, setSalesRepName] = useState('');
+  const [salesRepPhone, setSalesRepPhone] = useState('');
   const effectiveBranchId = role === 'admin' && activeBranch ? activeBranch.id : null;
 
-  // Reset form when dialog opens
   useEffect(() => {
     if (open) {
       setName('');
@@ -59,6 +62,9 @@ const AddCustomerDialog: React.FC<AddCustomerDialogProps> = ({
       setShowMap(false);
       setSearchAddressQuery('');
       setLocationType('store');
+      setDebtAmount('');
+      setSalesRepName('');
+      setSalesRepPhone('');
     }
   }, [open]);
 
@@ -66,7 +72,6 @@ const AddCustomerDialog: React.FC<AddCustomerDialogProps> = ({
     setLatitude(lat);
     setLongitude(lng);
     if (addressFromMap) {
-      // Format address with dashes: حي الاستقلال - ماماش - مستغانم
       const parts = addressFromMap.split(',').map(p => p.trim()).filter(Boolean);
       const formattedAddress = parts.join(' - ');
       setAddress(formattedAddress);
@@ -97,11 +102,26 @@ const AddCustomerDialog: React.FC<AddCustomerDialogProps> = ({
           longitude: longitude,
           location_type: locationType,
           sector_id: sectorId && sectorId !== 'none' ? sectorId : null,
+          sales_rep_name: salesRepName.trim() || null,
+          sales_rep_phone: salesRepPhone.trim() || null,
         })
         .select()
         .single();
 
       if (error) throw error;
+
+      // Create initial debt if amount > 0
+      const debt = parseFloat(debtAmount);
+      if (debt > 0 && workerId) {
+        await createDebt.mutateAsync({
+          customer_id: data.id,
+          worker_id: workerId,
+          branch_id: effectiveBranchId || undefined,
+          total_amount: debt,
+          paid_amount: 0,
+          notes: 'دين أولي عند إنشاء العميل',
+        });
+      }
 
       toast.success(t('customers.add') + ' ✓');
       onSuccess(data as Customer);
@@ -177,6 +197,48 @@ const AddCustomerDialog: React.FC<AddCustomerDialogProps> = ({
             />
           </div>
 
+          {/* Sales Representative */}
+          <div className="border rounded-lg p-3 space-y-2 bg-muted/20">
+            <Label className="flex items-center gap-1 text-sm font-semibold">
+              <User className="w-3.5 h-3.5" />
+              مسؤول المبيعات
+            </Label>
+            <div className="grid grid-cols-2 gap-2">
+              <Input
+                value={salesRepName}
+                onChange={(e) => setSalesRepName(e.target.value)}
+                placeholder="الاسم"
+                className="text-right text-sm"
+              />
+              <Input
+                value={salesRepPhone}
+                onChange={(e) => setSalesRepPhone(e.target.value)}
+                placeholder="رقم الهاتف"
+                className="text-right text-sm"
+                dir="ltr"
+              />
+            </div>
+          </div>
+
+          {/* Debt Amount */}
+          <div className="space-y-2">
+            <Label className="flex items-center gap-1">
+              <CreditCard className="w-3.5 h-3.5" />
+              الدين (دج)
+            </Label>
+            <Input
+              type="number"
+              min="0"
+              step="0.01"
+              value={debtAmount}
+              onChange={(e) => setDebtAmount(e.target.value)}
+              placeholder="0"
+              className="text-right"
+              dir="ltr"
+            />
+            <p className="text-xs text-muted-foreground">اتركه فارغاً أو 0 إذا لم يكن هناك دين</p>
+          </div>
+
           <div className="space-y-2">
             <Label>{t('customers.wilaya')}</Label>
             <Select value={wilaya} onValueChange={setWilaya}>
@@ -193,7 +255,6 @@ const AddCustomerDialog: React.FC<AddCustomerDialogProps> = ({
             </Select>
           </div>
 
-          {/* Show active branch info if admin has selected one */}
           {role === 'admin' && activeBranch && (
             <div className="p-3 bg-primary/10 rounded-lg border border-primary/20">
               <p className="text-sm text-muted-foreground">{t('nav.branches')}</p>
@@ -219,56 +280,33 @@ const AddCustomerDialog: React.FC<AddCustomerDialogProps> = ({
           <div className="space-y-2">
             <Label>نوع الموقع</Label>
             <div className="flex gap-2">
-              <Button
-                type="button"
-                variant={locationType === 'store' ? 'default' : 'outline'}
-                size="sm"
-                className="flex-1"
-                onClick={() => setLocationType('store')}
-              >
+              <Button type="button" variant={locationType === 'store' ? 'default' : 'outline'} size="sm" className="flex-1" onClick={() => setLocationType('store')}>
                 <Store className="w-4 h-4 ml-1" />
                 محل
               </Button>
-              <Button
-                type="button"
-                variant={locationType === 'warehouse' ? 'default' : 'outline'}
-                size="sm"
-                className="flex-1"
-                onClick={() => setLocationType('warehouse')}
-              >
+              <Button type="button" variant={locationType === 'warehouse' ? 'default' : 'outline'} size="sm" className="flex-1" onClick={() => setLocationType('warehouse')}>
                 <Warehouse className="w-4 h-4 ml-1" />
                 مخزن
               </Button>
-              <Button
-                type="button"
-                variant={locationType === 'office' ? 'default' : 'outline'}
-                size="sm"
-                className="flex-1"
-                onClick={() => setLocationType('office')}
-              >
+              <Button type="button" variant={locationType === 'office' ? 'default' : 'outline'} size="sm" className="flex-1" onClick={() => setLocationType('office')}>
                 <Building2 className="w-4 h-4 ml-1" />
                 مكتب
               </Button>
             </div>
           </div>
 
-          {/* Location Map Section - GPS Feature */}
+          {/* Location Map Section */}
           <Collapsible 
             open={showMap} 
             onOpenChange={(isOpen) => {
               setShowMap(isOpen);
-              // Auto-search when opening map if address has text
               if (isOpen && address.trim()) {
                 setSearchAddressQuery(address.trim());
               }
             }}
           >
             <CollapsibleTrigger asChild>
-              <Button
-                type="button"
-                variant="outline"
-                className="w-full justify-between border-primary/30 hover:bg-primary/5"
-              >
+              <Button type="button" variant="outline" className="w-full justify-between border-primary/30 hover:bg-primary/5">
                 <span className="flex items-center gap-2">
                   <MapPin className="w-4 h-4 text-primary" />
                   <span>تحديد الموقع على الخريطة (GPS)</span>
@@ -276,11 +314,7 @@ const AddCustomerDialog: React.FC<AddCustomerDialogProps> = ({
                     <span className="text-xs bg-primary text-primary-foreground px-1.5 py-0.5 rounded">✓</span>
                   )}
                 </span>
-                {showMap ? (
-                  <ChevronUp className="w-4 h-4" />
-                ) : (
-                  <ChevronDown className="w-4 h-4" />
-                )}
+                {showMap ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
               </Button>
             </CollapsibleTrigger>
             <CollapsibleContent className="pt-3">
@@ -295,29 +329,15 @@ const AddCustomerDialog: React.FC<AddCustomerDialogProps> = ({
             </CollapsibleContent>
           </Collapsible>
 
-          {/* Search Nearby Stores Button */}
           {latitude && longitude && (
-            <Button
-              type="button"
-              variant="secondary"
-              className="w-full"
-              onClick={() => {
-                // Open nearby stores page with coordinates
-                window.open(`/nearby-stores?lat=${latitude}&lng=${longitude}`, '_blank');
-              }}
-            >
+            <Button type="button" variant="secondary" className="w-full" onClick={() => window.open(`/nearby-stores?lat=${latitude}&lng=${longitude}`, '_blank')}>
               <Store className="w-4 h-4 ml-2" />
               البحث عن المحلات القريبة من هذا الموقع
             </Button>
           )}
 
           <div className="flex gap-2 pt-2">
-            <Button
-              type="button"
-              variant="outline"
-              className="flex-1"
-              onClick={() => onOpenChange(false)}
-            >
+            <Button type="button" variant="outline" className="flex-1" onClick={() => onOpenChange(false)}>
               {t('common.cancel')}
             </Button>
             <Button type="submit" className="flex-1" disabled={isLoading}>
