@@ -32,7 +32,6 @@ const Customers: React.FC = () => {
   
   // Edit form state
   const [name, setName] = useState('');
-  const [storeName, setStoreName] = useState('');
   const [internalName, setInternalName] = useState('');
   const [phone, setPhone] = useState('');
   const [address, setAddress] = useState('');
@@ -127,7 +126,6 @@ const Customers: React.FC = () => {
         .from('customers')
         .update({
           name: name.trim(),
-          store_name: storeName.trim() || null,
           internal_name: internalName.trim() || null,
           phone: phone.trim() || null,
           address: address.trim() || null,
@@ -171,7 +169,6 @@ const Customers: React.FC = () => {
   const openEditDialog = (customer: Customer) => {
     setEditingCustomer(customer);
     setName(customer.name);
-    setStoreName((customer as any).store_name || '');
     setInternalName(customer.internal_name || '');
     setPhone(customer.phone || '');
     setAddress(customer.address || '');
@@ -189,7 +186,6 @@ const Customers: React.FC = () => {
 
   const resetForm = () => {
     setName('');
-    setStoreName('');
     setInternalName('');
     setPhone('');
     setAddress('');
@@ -400,15 +396,6 @@ const Customers: React.FC = () => {
                 placeholder={t('customers.name')}
                 className="text-right"
                 autoFocus
-              />
-            </div>
-            <div className="space-y-2">
-              <Label>اسم المحل</Label>
-              <Input
-                value={storeName}
-                onChange={(e) => setStoreName(e.target.value)}
-                placeholder="اسم المحل أو المتجر"
-                className="text-right"
               />
             </div>
             <div className="space-y-2">

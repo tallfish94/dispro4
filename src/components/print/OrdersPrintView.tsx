@@ -380,21 +380,12 @@ const OrdersPrintView = forwardRef<HTMLDivElement, OrdersPrintViewProps>(
                 })}
                 {isColVisible('total_amount') && (
                   <td className="center bold" style={{ padding: '2px 1px' }}>
-                    {(() => {
-                      const calculatedTotal = getOrderTotalAmount(order);
-                      const isInvoiceCash = order.payment_type === 'with_invoice' && order.invoice_payment_method === 'cash';
-                      const savedTotal = order.total_amount || 0;
-                      // For invoice+cash: use saved total (includes stamp), otherwise use calculated
-                      const displayTotal = (isInvoiceCash && savedTotal > 0) ? savedTotal : calculatedTotal;
-                      if (displayTotal <= 0) return null;
-                      
-                      // Calculate stamp amount for invoice+cash orders
-                      let stampAmount = 0;
-                      let stampPct = 0;
-                      if (isInvoiceCash && savedTotal > 0) {
-                        // Get items subtotal (without stamp)
-                        const items = orderItems.get(order.id);
-                        if (items) {
+                    {getOrderTotalAmount(order) > 0 && (
+                      <>
+                        <div>{getOrderTotalAmount(order).toLocaleString()}</div>
+                        {order.payment_type === 'with_invoice' && order.invoice_payment_method === 'cash' && (() => {
+                          const items = orderItems.get(order.id);
+                          if (!items) return null;
                           const subtotal = items.reduce((sum, item) => {
                             if (shortageProductIds.has(item.product_id)) return sum;
                             if (item.total_price && item.total_price > 0) return sum + item.total_price;
@@ -406,24 +397,18 @@ const OrdersPrintView = forwardRef<HTMLDivElement, OrdersPrintViewProps>(
                             }
                             return sum;
                           }, 0);
-                          stampAmount = savedTotal - subtotal;
-                          if (stampAmount > 0 && subtotal > 0) {
-                            stampPct = Math.round((stampAmount / subtotal) * 100 * 10) / 10;
-                          }
-                        }
-                      }
-                      
-                      return (
-                        <>
-                          <div>{displayTotal.toLocaleString()}</div>
-                          {stampAmount > 0 && (
+                          const total = getOrderTotalAmount(order);
+                          const stampAmount = total - subtotal;
+                          if (stampAmount <= 0) return null;
+                          const stampPct = subtotal > 0 ? Math.round((stampAmount / subtotal) * 100 * 10) / 10 : 0;
+                          return (
                             <div style={{ fontSize: '5.5pt', opacity: 0.5, fontWeight: 'normal', borderTop: '1px dotted #ccc', marginTop: '1px', paddingTop: '1px' }}>
                               {tp('print.header.stamp') || 'T'} {stampPct}% = {stampAmount.toLocaleString()}
                             </div>
-                          )}
-                        </>
-                      );
-                    })()}
+                          );
+                        })()}
+                      </>
+                    )}
                   </td>
                 )}
               </tr>
