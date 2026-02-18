@@ -10,16 +10,22 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
-import { Plus, Minus, Package, Gift } from 'lucide-react';
+import { Plus, Minus, Package, Gift, Check } from 'lucide-react';
 import { Product } from '@/types/database';
 import { useLanguage } from '@/contexts/LanguageContext';
 import ProductOfferBadge from '@/components/offers/ProductOfferBadge';
+
+export interface GiftInfo {
+  giftQuantity: number; // gift in boxes
+  giftPieces: number;   // gift in pieces (total)
+  offerId?: string;
+}
 
 interface ProductQuantityDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   product: Product | null;
-  onConfirm: (productId: string, quantity: number) => void;
+  onConfirm: (productId: string, quantity: number, giftInfo?: GiftInfo) => void;
   unitPrice?: number;
 }
 
@@ -33,37 +39,76 @@ const ProductQuantityDialog: React.FC<ProductQuantityDialogProps> = ({
   const { t, dir } = useLanguage();
   const [quantity, setQuantity] = useState(1);
   const [giftPieces, setGiftPieces] = useState(0);
+  const [offerApplied, setOfferApplied] = useState(false);
 
   const handleConfirm = () => {
     if (product && quantity > 0) {
-      onConfirm(product.id, quantity);
+      const giftBoxes = product.pieces_per_box > 0 ? Math.floor(giftPieces / product.pieces_per_box) : 0;
+      
+      if (offerApplied && giftBoxes > 0) {
+        // Quantity already includes gift boxes
+        onConfirm(product.id, quantity, {
+          giftQuantity: giftBoxes,
+          giftPieces: giftPieces,
+        });
+      } else {
+        onConfirm(product.id, quantity);
+      }
       setQuantity(1);
       setGiftPieces(0);
+      setOfferApplied(false);
       onOpenChange(false);
     }
   };
 
   const handleQuantityChange = (delta: number) => {
+    if (offerApplied) {
+      // Reset offer when quantity changes
+      setOfferApplied(false);
+    }
     setQuantity(Math.max(1, quantity + delta));
   };
 
   const handleGiftCalculated = useCallback((pieces: number) => {
     setGiftPieces(pieces);
+    // Reset offer applied when gift changes
+    setOfferApplied(false);
   }, []);
 
-  // Reset gift pieces when dialog closes
+  const handleApplyOffer = () => {
+    if (!product || giftPieces <= 0) return;
+    const giftBoxes = product.pieces_per_box > 0 ? Math.floor(giftPieces / product.pieces_per_box) : 0;
+    if (giftBoxes > 0) {
+      setQuantity(prev => prev + giftBoxes);
+      setOfferApplied(true);
+    }
+  };
+
+  // Reset when dialog closes
   const handleOpenChange = (isOpen: boolean) => {
     if (!isOpen) {
       setGiftPieces(0);
       setQuantity(1);
+      setOfferApplied(false);
     }
     onOpenChange(isOpen);
   };
 
+  // Reset when quantity input changes directly
+  const handleQuantityInput = (value: string) => {
+    if (offerApplied) setOfferApplied(false);
+    setQuantity(Math.max(1, parseInt(value) || 1));
+  };
+
   if (!product) return null;
 
-  const basePieces = quantity * product.pieces_per_box;
-  const totalPieces = basePieces + giftPieces;
+  const giftBoxes = product.pieces_per_box > 0 ? Math.floor(giftPieces / product.pieces_per_box) : 0;
+  const giftRemainingPieces = product.pieces_per_box > 0 ? giftPieces % product.pieces_per_box : 0;
+  
+  // Calculate base quantity (without gift) for price calculation
+  const baseQuantity = offerApplied ? quantity - giftBoxes : quantity;
+  const basePieces = baseQuantity * product.pieces_per_box;
+  const totalPieces = quantity * product.pieces_per_box + (offerApplied ? 0 : giftPieces);
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
@@ -110,7 +155,7 @@ const ProductQuantityDialog: React.FC<ProductQuantityDialogProps> = ({
                   type="number"
                   min={1}
                   value={quantity}
-                  onChange={(e) => setQuantity(Math.max(1, parseInt(e.target.value) || 1))}
+                  onChange={(e) => handleQuantityInput(e.target.value)}
                   className="w-24 h-14 text-center text-2xl font-bold"
                 />
               </div>
@@ -125,30 +170,33 @@ const ProductQuantityDialog: React.FC<ProductQuantityDialogProps> = ({
               </Button>
             </div>
             
-            {/* Total pieces info with gift highlight */}
+            {/* Total pieces info */}
             <div className="text-center space-y-2">
               <p className="text-sm text-muted-foreground">
                 {t('orders.total')}: <span className="font-bold text-foreground">{basePieces}</span> {t('offers.unit_piece')}
               </p>
               {unitPrice > 0 && (
                 <p className="text-sm font-bold text-primary">
-                  {t('orders.grand_total')}: {(unitPrice * quantity).toLocaleString()} {t('common.currency')}
+                  {t('orders.grand_total')}: {(unitPrice * baseQuantity).toLocaleString()} {t('common.currency')}
                 </p>
               )}
-              {/* Gift pieces highlight */}
-              {giftPieces > 0 && (
-                <div className="bg-green-100 dark:bg-green-900/30 border border-green-500 rounded-lg p-3 animate-pulse">
+
+              {/* Gift section */}
+              {giftPieces > 0 && !offerApplied && (
+                <div className="bg-green-100 dark:bg-green-900/30 border border-green-500 rounded-lg p-3">
                   <div className="flex items-center justify-center gap-2">
                     <Gift className="w-5 h-5 text-green-600 dark:text-green-400" />
                     <span className="font-bold text-green-700 dark:text-green-300">
                       +{giftPieces} {t('offers.unit_piece')} {t('common.free')}
-                      {product.pieces_per_box > 1 && giftPieces >= product.pieces_per_box && (
+                      {giftBoxes > 0 && (
                         <span className="text-green-600 dark:text-green-400 font-normal">
-                          {' '}({Math.floor(giftPieces / product.pieces_per_box)} {t('offers.unit_box')}{giftPieces % product.pieces_per_box > 0 ? ` + ${giftPieces % product.pieces_per_box} ${t('offers.unit_piece')}` : ''})
+                          {' '}({giftBoxes} {t('offers.unit_box')}{giftRemainingPieces > 0 ? ` + ${giftRemainingPieces} ${t('offers.unit_piece')}` : ''})
                         </span>
                       )}
                     </span>
                   </div>
+                  
+                  {/* Customer gets total */}
                   <div className="mt-2 pt-2 border-t border-green-300 dark:border-green-700">
                     <p className="text-sm font-bold text-green-800 dark:text-green-200">
                       {t('orders.customer_gets')}: {totalPieces} {t('offers.unit_piece')}
@@ -162,18 +210,51 @@ const ProductQuantityDialog: React.FC<ProductQuantityDialogProps> = ({
                       ({t('orders.pays_for')} {basePieces} {t('offers.unit_piece')})
                     </p>
                   </div>
+
+                  {/* Apply Offer Button */}
+                  {giftBoxes > 0 && (
+                    <Button
+                      className="w-full mt-3 bg-green-600 hover:bg-green-700 text-white"
+                      onClick={handleApplyOffer}
+                    >
+                      <Gift className="w-4 h-4 ms-2" />
+                      {t('offers.apply_offer')} (+{giftBoxes} {t('offers.unit_box')})
+                    </Button>
+                  )}
+                </div>
+              )}
+
+              {/* Offer Applied Confirmation */}
+              {offerApplied && (
+                <div className="bg-green-600 text-white rounded-lg p-3">
+                  <div className="flex items-center justify-center gap-2">
+                    <Check className="w-5 h-5" />
+                    <span className="font-bold">
+                      {t('offers.offer_applied_success')}
+                    </span>
+                  </div>
+                  <p className="text-sm mt-1 text-green-100">
+                    {t('orders.total')}: {quantity} {t('offers.unit_box')} ({baseQuantity} + {giftBoxes} {t('common.free')})
+                  </p>
+                  {unitPrice > 0 && (
+                    <p className="text-sm mt-1 text-green-100">
+                      {t('orders.pays_for')}: {(unitPrice * baseQuantity).toLocaleString()} {t('common.currency')}
+                    </p>
+                  )}
                 </div>
               )}
             </div>
           </div>
 
           {/* Product Offers */}
-          <ProductOfferBadge 
-            productId={product.id} 
-            quantity={quantity} 
-            piecesPerBox={product.pieces_per_box}
-            onGiftCalculated={handleGiftCalculated}
-          />
+          {!offerApplied && (
+            <ProductOfferBadge 
+              productId={product.id} 
+              quantity={quantity} 
+              piecesPerBox={product.pieces_per_box}
+              onGiftCalculated={handleGiftCalculated}
+            />
+          )}
         </div>
 
         <DialogFooter className="gap-2">

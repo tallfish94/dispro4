@@ -969,6 +969,8 @@ export type Database = {
       order_items: {
         Row: {
           created_at: string
+          gift_offer_id: string | null
+          gift_quantity: number
           id: string
           order_id: string
           product_id: string
@@ -978,6 +980,8 @@ export type Database = {
         }
         Insert: {
           created_at?: string
+          gift_offer_id?: string | null
+          gift_quantity?: number
           id?: string
           order_id: string
           product_id: string
@@ -987,6 +991,8 @@ export type Database = {
         }
         Update: {
           created_at?: string
+          gift_offer_id?: string | null
+          gift_quantity?: number
           id?: string
           order_id?: string
           product_id?: string
@@ -995,6 +1001,13 @@ export type Database = {
           unit_price?: number | null
         }
         Relationships: [
+          {
+            foreignKeyName: "order_items_gift_offer_id_fkey"
+            columns: ["gift_offer_id"]
+            isOneToOne: false
+            referencedRelation: "product_offers"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "order_items_order_id_fkey"
             columns: ["order_id"]

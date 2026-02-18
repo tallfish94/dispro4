@@ -762,6 +762,8 @@ export const translations: Translations = {
   
   // Offer badges in orders
   'offers.offer_applied': { ar: 'عرض مطبق!', fr: 'Offre appliquée!', en: 'Offer Applied!' },
+  'offers.apply_offer': { ar: 'تطبيق العرض', fr: 'Appliquer l\'offre', en: 'Apply Offer' },
+  'offers.offer_applied_success': { ar: 'تم تطبيق العرض ✓', fr: 'Offre appliquée ✓', en: 'Offer Applied ✓' },
   'offers.available_offer': { ar: 'عرض متاح', fr: 'Offre disponible', en: 'Available Offer' },
   'offers.offer_details': { ar: 'تفاصيل العرض', fr: 'Détails de l\'offre', en: 'Offer Details' },
   'offers.advanced_options': { ar: 'خيارات متقدمة', fr: 'Options avancées', en: 'Advanced Options' },
