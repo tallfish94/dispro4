@@ -26,7 +26,6 @@ const DAYS = [
   { value: 'tuesday', label: 'الثلاثاء' },
   { value: 'wednesday', label: 'الأربعاء' },
   { value: 'thursday', label: 'الخميس' },
-  { value: 'friday', label: 'الجمعة' },
 ];
 
 const ManageSectorsDialog: React.FC<ManageSectorsDialogProps> = ({ open, onOpenChange }) => {
