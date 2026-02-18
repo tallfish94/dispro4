@@ -7,11 +7,12 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Checkbox } from '@/components/ui/checkbox';
 import { Switch } from '@/components/ui/switch';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { Printer, Users, UserCheck, Calendar, Download, Layers, Package, Settings2, Filter } from 'lucide-react';
+import { Printer, Users, UserCheck, Calendar, Download, Layers, Package, Settings2, Filter, Languages } from 'lucide-react';
 import { Worker, OrderWithDetails, Product } from '@/types/database';
 import { format } from 'date-fns';
 import { ar, fr, enUS } from 'date-fns/locale';
 import { useLanguage } from '@/contexts/LanguageContext';
+import { useAuth } from '@/contexts/AuthContext';
 import PrintColumnsConfigDialog, { PrintColumnConfig, DEFAULT_PRINT_COLUMNS } from '@/components/print/PrintColumnsConfigDialog';
 
 interface PrintOrdersDialogProps {
@@ -33,7 +34,8 @@ const PrintOrdersDialog: React.FC<PrintOrdersDialogProps> = ({
   onPrint,
   onExportCSV,
 }) => {
-  const { t, language, dir } = useLanguage();
+  const { t, language, dir, printLanguage, setPrintLanguage } = useLanguage();
+  const { activeBranch } = useAuth();
   const [selectedWorkerFilter, setSelectedWorkerFilter] = useState<string>('all');
   const [statusFilter, setStatusFilter] = useState<string>('active');
   const [printPerWorker, setPrintPerWorker] = useState(false);
@@ -327,7 +329,25 @@ const PrintOrdersDialog: React.FC<PrintOrdersDialogProps> = ({
               <p className="text-xs text-muted-foreground">{t('print.orders_to_print')}</p>
             </div>
 
-            {/* Action Buttons */}
+            {/* Print Language Setting */}
+            <div className="space-y-2">
+              <Label className="flex items-center gap-2 text-sm">
+                <Languages className="w-3.5 h-3.5" />
+                {t('print_settings.language')}
+              </Label>
+              <Select value={printLanguage} onValueChange={(v: 'ar' | 'fr' | 'en') => setPrintLanguage(v, activeBranch?.id || null)}>
+                <SelectTrigger className="h-9">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="ar">🇩🇿 {t('settings.arabic')}</SelectItem>
+                  <SelectItem value="fr">🇫🇷 {t('settings.french')}</SelectItem>
+                  <SelectItem value="en">🇺🇸 {t('settings.english')}</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+
             <div className="grid grid-cols-2 gap-2">
               <Button 
                 onClick={handlePrint} 
