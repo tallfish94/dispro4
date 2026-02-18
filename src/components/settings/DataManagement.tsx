@@ -24,7 +24,8 @@ const DATA_CATEGORIES: DataCategory[] = [
   { id: 'accounting', label: 'جلسات المحاسبة', tables: ['accounting_session_items', 'accounting_sessions'], description: 'جلسات المحاسبة وتفاصيلها', order: 6 },
   { id: 'offers', label: 'العروض', tables: ['product_offer_tiers', 'product_offers'], description: 'عروض المنتجات', order: 5 },
   { id: 'logs', label: 'سجل الأحداث', tables: ['activity_logs'], description: 'سجلات النشاط والأحداث', order: 4 },
-  { id: 'customers', label: 'العملاء', tables: ['customer_special_prices', 'customers'], description: 'جميع بيانات العملاء وأسعارهم الخاصة', order: 2 },
+  { id: 'stock', label: 'حركات المخزون', tables: ['stock_movements', 'worker_stock', 'warehouse_stock'], description: 'جميع حركات وأرصدة المخزون', order: 3 },
+  { id: 'customers', label: 'العملاء', tables: ['customer_special_prices', 'customer_accounts', 'customers'], description: 'جميع بيانات العملاء وأسعارهم الخاصة', order: 2 },
   { id: 'products', label: 'المنتجات', tables: ['quantity_price_tiers', 'product_pricing_groups', 'products'], description: 'جميع المنتجات وأسعارها', order: 1 },
   { id: 'workers', label: 'العمال', tables: ['navbar_preferences', 'worker_roles'], description: 'بيانات العمال (ما عدا الحساب الحالي)', order: 0 },
 ];
@@ -56,6 +57,55 @@ const DataManagement: React.FC = () => {
     }
   };
 
+  const nullifyFkReferences = async (selectedIds: Set<string>) => {
+    // Before deleting orders, nullify order_id in customer_debts and delete stock_movements referencing orders
+    if (selectedIds.has('orders')) {
+      setDeletionProgress('جاري تنظيف المراجع المرتبطة بالطلبات...');
+      
+      // Nullify order_id in customer_debts (if debts category not selected - if selected they'll be deleted anyway)
+      if (!selectedIds.has('debts')) {
+        await supabase
+          .from('customer_debts')
+          .update({ order_id: null } as any)
+          .neq('id', '00000000-0000-0000-0000-000000000000');
+      }
+
+      // Delete stock_movements that reference orders (if stock not selected)
+      if (!selectedIds.has('stock')) {
+        await supabase
+          .from('stock_movements' as any)
+          .delete()
+          .not('order_id', 'is', null);
+      }
+    }
+  };
+
+  const deleteFromTable = async (table: string): Promise<{ success: boolean; error?: string }> => {
+    if (table === 'worker_roles') return { success: true };
+
+    const { error, count } = await supabase
+      .from(table as any)
+      .delete()
+      .neq('id', '00000000-0000-0000-0000-000000000000');
+
+    if (error) {
+      console.error(`Error deleting from ${table}:`, error);
+      return { success: false, error: error.message };
+    }
+
+    // Verify deletion actually worked
+    const { count: remaining } = await supabase
+      .from(table as any)
+      .select('id', { count: 'exact', head: true });
+
+    if (remaining && remaining > 0) {
+      console.warn(`${table}: ${remaining} rows remain after delete (RLS may be blocking)`);
+      return { success: false, error: `لم يتم الحذف بالكامل - بقي ${remaining} سجل (قد تكون صلاحيات RLS تمنع الحذف)` };
+    }
+
+    return { success: true };
+  };
+
   const handleDelete = async () => {
     if (selected.size === 0) return;
 
@@ -67,23 +117,20 @@ const DataManagement: React.FC = () => {
         .filter(c => selected.has(c.id))
         .sort((a, b) => b.order - a.order);
 
+      // First, handle FK references
+      await nullifyFkReferences(selected);
+
       let hasErrors = false;
+      const errors: string[] = [];
 
       for (const category of categoriesToDelete) {
         setDeletionProgress(`جاري حذف: ${category.label}...`);
         
         for (const table of category.tables) {
-          if (table === 'worker_roles') continue;
-          
-          const { error } = await supabase
-            .from(table as any)
-            .delete()
-            .neq('id', '00000000-0000-0000-0000-000000000000');
-
-          if (error) {
-            console.error(`Error deleting from ${table}:`, error);
+          const result = await deleteFromTable(table);
+          if (!result.success) {
             hasErrors = true;
-            toast.error(`خطأ في حذف ${category.label}: ${error.message}`);
+            errors.push(`${category.label} (${table}): ${result.error}`);
           }
         }
       }
@@ -91,7 +138,8 @@ const DataManagement: React.FC = () => {
       if (!hasErrors) {
         toast.success(`تم حذف البيانات المحددة بنجاح (${selected.size} فئة)`);
       } else {
-        toast.warning('تم حذف بعض البيانات مع وجود أخطاء في بعض الفئات');
+        errors.forEach(e => toast.error(e));
+        toast.warning('لم يتم حذف بعض البيانات - راجع الأخطاء أعلاه');
       }
       setSelected(new Set());
     } catch (error: any) {
