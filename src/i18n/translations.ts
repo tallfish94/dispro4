@@ -564,6 +564,7 @@ export const translations: Translations = {
   'orders.subtotal': { ar: 'المجموع الفرعي', fr: 'Sous-total', en: 'Subtotal' },
   'orders.stamp_tax': { ar: 'الطابع الجبائي', fr: 'Timbre fiscal', en: 'Tax Stamp' },
   'orders.grand_total': { ar: 'الإجمالي', fr: 'Total', en: 'Grand Total' },
+  'orders.total_boxes': { ar: 'إجمالي الصناديق', fr: 'Total boîtes', en: 'Total Boxes' },
   'orders.delivery_sale': { ar: 'بيع بالتوصيل', fr: 'Vente par livraison', en: 'Delivery Sale' },
   'orders.confirm_delivery': { ar: 'تأكيد التوصيل', fr: 'Confirmer la livraison', en: 'Confirm Delivery' },
   'orders.select_delivery_worker': { ar: 'اختر عامل التوصيل', fr: 'Choisir le livreur', en: 'Select delivery worker' },

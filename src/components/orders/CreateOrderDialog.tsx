@@ -57,6 +57,7 @@ const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({ open, onOpenChang
   const [products, setProducts] = useState<Product[]>([]);
   const [isLoadingData, setIsLoadingData] = useState(false);
   const [shortageProductIds, setShortageProductIds] = useState<Set<string>>(new Set());
+  const [offerProductIds, setOfferProductIds] = useState<Set<string>>(new Set());
 
   // Form states
   const [selectedCustomerId, setSelectedCustomerId] = useState('');
@@ -109,10 +110,15 @@ const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({ open, onOpenChang
         shortageQuery = shortageQuery.eq('branch_id', activeBranch.id);
       }
 
-      const [customersRes, productsRes, shortageRes] = await Promise.all([
+      const today = new Date().toISOString().split('T')[0];
+      const [customersRes, productsRes, shortageRes, offersRes] = await Promise.all([
         customersQuery,
         supabase.from('products').select('*').eq('is_active', true).order('name'),
         shortageQuery,
+        supabase.from('product_offers').select('product_id')
+          .eq('is_active', true)
+          .or(`start_date.is.null,start_date.lte.${today}`)
+          .or(`end_date.is.null,end_date.gte.${today}`),
       ]);
 
       if (customersRes.error) throw customersRes.error;
@@ -121,6 +127,7 @@ const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({ open, onOpenChang
       setCustomers(customersRes.data || []);
       setProducts(productsRes.data || []);
       setShortageProductIds(new Set((shortageRes.data || []).map(s => s.product_id)));
+      setOfferProductIds(new Set((offersRes.data || []).map(o => o.product_id)));
     } catch (error) {
       console.error('Error fetching data:', error);
       toast.error(t('orders.fetch_error'));
@@ -253,6 +260,8 @@ const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({ open, onOpenChang
   // Calculate totals including stamp price for invoice payments when cash method is selected
   const orderTotals = useMemo(() => {
     const totalItems = orderItems.reduce((sum, item) => sum + item.quantity, 0);
+    const totalGiftBoxes = orderItems.reduce((sum, item) => sum + (item.giftQuantity || 0), 0);
+    const totalPaidItems = totalItems - totalGiftBoxes;
     const subtotal = orderItems.reduce((sum, item) => sum + item.totalPrice, 0);
     
     // Calculate stamp amount only for invoice payments with cash method
@@ -264,7 +273,7 @@ const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({ open, onOpenChang
     }
     
     const totalAmount = subtotal + stampAmount;
-    return { totalItems, subtotal, stampAmount, totalAmount };
+    return { totalItems, totalGiftBoxes, totalPaidItems, subtotal, stampAmount, totalAmount };
   }, [orderItems, paymentType, invoicePaymentMethod, stampTiers]);
 
   // Customer handlers
@@ -559,13 +568,18 @@ const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({ open, onOpenChang
                     const inCart = orderItems.find(item => item.productId === product.id);
                     const price = getProductPrice(product);
                     const isShortage = shortageProductIds.has(product.id);
+                    const hasOffer = offerProductIds.has(product.id);
                     return (
                       <Button
                         key={product.id}
                         variant={inCart ? 'secondary' : 'outline'}
                         size="sm"
                         onClick={() => handleProductClick(product)}
-                        className={cn("text-xs h-auto py-2.5 justify-start flex-wrap", isShortage && "border-destructive/50")}
+                        className={cn(
+                          "text-xs h-auto py-2.5 justify-start flex-wrap relative",
+                          isShortage && "border-destructive/50",
+                          hasOffer && !isShortage && "border-green-500/50"
+                        )}
                       >
                         <Plus className="w-3.5 h-3.5 ms-1.5 shrink-0" />
                         <span className="truncate">{product.name}</span>
@@ -574,11 +588,20 @@ const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({ open, onOpenChang
                             <AlertTriangle className="w-3 h-3" />
                             {t('stock.product_unavailable')}
                           </Badge>
-                        ) : price > 0 ? (
-                          <Badge variant="outline" className="mr-auto text-[10px] px-1 text-primary">
-                            {price.toLocaleString()} {t('common.currency')}
-                          </Badge>
-                        ) : null}
+                        ) : (
+                          <div className="flex items-center gap-1 mr-auto flex-wrap">
+                            {hasOffer && (
+                              <Badge variant="outline" className="text-[10px] px-1 border-green-500 text-green-600">
+                                <Gift className="w-3 h-3" />
+                              </Badge>
+                            )}
+                            {price > 0 && (
+                              <Badge variant="outline" className="text-[10px] px-1 text-primary">
+                                {price.toLocaleString()} {t('common.currency')}
+                              </Badge>
+                            )}
+                          </div>
+                        )}
                         {inCart && (
                           <Badge variant="default" className="text-[10px] px-1.5">
                             {inCart.quantity}
@@ -656,30 +679,61 @@ const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({ open, onOpenChang
                     ))}
                     
                     {/* Order Summary */}
-                    <div className="pt-3 mt-3 border-t border-border/50">
+                    <div className="pt-3 mt-3 border-t border-border/50 space-y-1">
                       <div className="flex items-center justify-between text-sm">
                         <span className="text-muted-foreground">{t('products.total')}:</span>
                         <span className="font-medium">{orderItems.length} {t('products.title')}</span>
                       </div>
+                      
+                      {/* Paid quantity */}
                       <div className="flex items-center justify-between text-sm">
                         <span className="text-muted-foreground">{t('common.quantity')}:</span>
-                          <span className="font-medium">{orderTotals.totalItems} {orderTotals.totalItems > 1 ? t('common.boxes') : t('common.box')}</span>
+                        <span className="font-medium">{orderTotals.totalPaidItems} {orderTotals.totalPaidItems > 1 ? t('common.boxes') : t('common.box')}</span>
+                      </div>
+                      {orderTotals.subtotal > 0 && (
+                        <div className="flex items-center justify-between text-sm">
+                          <span className="text-muted-foreground">{t('orders.subtotal')}:</span>
+                          <span className="font-medium">{orderTotals.subtotal.toLocaleString()} {t('common.currency')}</span>
                         </div>
-                        {orderTotals.subtotal > 0 && (
-                          <>
-                            <div className="flex items-center justify-between text-sm mt-1">
-                              <span className="text-muted-foreground">{t('orders.subtotal')}:</span>
-                              <span className="font-medium">{orderTotals.subtotal.toLocaleString()} {t('common.currency')}</span>
-                            </div>
-                            {orderTotals.stampAmount > 0 && (
-                              <div className="flex items-center justify-between text-sm text-amber-600 dark:text-amber-400">
-                                <span className="flex items-center gap-1">
-                                  <Stamp className="w-3 h-3" />
-                                  {t('orders.stamp_tax')}:
-                                </span>
-                                <span className="font-medium">{orderTotals.stampAmount.toLocaleString('ar-DZ', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} {t('common.currency')}</span>
+                      )}
+
+                      {/* Gift quantity */}
+                      {orderTotals.totalGiftBoxes > 0 && (
+                        <div className="mt-2 pt-2 border-t border-green-300/50 dark:border-green-700/50">
+                          <div className="flex items-center justify-between text-sm text-green-600 dark:text-green-400">
+                            <span className="flex items-center gap-1">
+                              <Gift className="w-3 h-3" />
+                              {t('offers.gift')}:
+                            </span>
+                            <span className="font-medium">{orderTotals.totalGiftBoxes} {orderTotals.totalGiftBoxes > 1 ? t('common.boxes') : t('common.box')}</span>
+                          </div>
+                          <div className="flex items-center justify-between text-sm text-green-600 dark:text-green-400">
+                            <span className="text-xs">{t('orders.subtotal')}:</span>
+                            <span className="font-medium">0 {t('common.currency')}</span>
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Grand totals */}
+                      {orderTotals.subtotal > 0 && (
+                        <>
+                          {orderTotals.totalGiftBoxes > 0 && (
+                            <div className="mt-2 pt-2 border-t border-border/50">
+                              <div className="flex items-center justify-between text-sm">
+                                <span className="text-muted-foreground">{t('orders.total_boxes')}:</span>
+                                <span className="font-medium">{orderTotals.totalItems} {orderTotals.totalItems > 1 ? t('common.boxes') : t('common.box')}</span>
                               </div>
-                            )}
+                            </div>
+                          )}
+                          {orderTotals.stampAmount > 0 && (
+                            <div className="flex items-center justify-between text-sm text-amber-600 dark:text-amber-400">
+                              <span className="flex items-center gap-1">
+                                <Stamp className="w-3 h-3" />
+                                {t('orders.stamp_tax')}:
+                              </span>
+                              <span className="font-medium">{orderTotals.stampAmount.toLocaleString('ar-DZ', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} {t('common.currency')}</span>
+                            </div>
+                          )}
                           <div className="flex items-center justify-between text-base font-bold mt-2 pt-2 border-t border-border/50">
                             <span>{t('orders.grand_total')}:</span>
                             <span className="text-primary">{orderTotals.totalAmount.toLocaleString('ar-DZ', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} {t('common.currency')}</span>
