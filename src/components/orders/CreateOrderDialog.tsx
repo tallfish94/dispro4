@@ -43,6 +43,7 @@ interface OrderItemWithPrice {
   giftQuantity?: number;
   giftPieces?: number;
   giftOfferId?: string;
+  isUnitSale?: boolean;
 }
 
 const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({ open, onOpenChange }) => {
@@ -200,9 +201,28 @@ const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({ open, onOpenChang
     return basePrice;
   };
 
-  const handleAddProductWithQuantity = (productId: string, quantity: number, giftInfo?: { giftQuantity: number; giftPieces: number; offerId?: string }) => {
+  const handleAddProductWithQuantity = (productId: string, quantity: number, giftInfo?: { giftQuantity: number; giftPieces: number; offerId?: string }, isUnitSale?: boolean) => {
     const product = products.find(p => p.id === productId);
     if (!product) return;
+    
+    if (isUnitSale) {
+      // Unit sale: quantity is in pieces, price is per piece
+      const boxPrice = getProductPrice(product);
+      const piecePrice = product.pieces_per_box > 0 ? boxPrice / product.pieces_per_box : boxPrice;
+      const totalPrice = piecePrice * quantity;
+      
+      setOrderItems(prev => {
+        // For unit sales, create a separate line item (don't merge with box items)
+        return [...prev, { 
+          productId, 
+          quantity, // in pieces
+          unitPrice: piecePrice, 
+          totalPrice,
+          isUnitSale: true,
+        }];
+      });
+      return;
+    }
     
     const unitPrice = getProductPrice(product);
     const giftQuantity = giftInfo?.giftQuantity || 0;
@@ -210,13 +230,13 @@ const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({ open, onOpenChang
     const paidQuantity = quantity - giftQuantity;
     
     setOrderItems(prev => {
-      const existing = prev.find(item => item.productId === productId);
+      const existing = prev.find(item => item.productId === productId && !item.isUnitSale);
       if (existing) {
         const newQuantity = existing.quantity + quantity;
         const newGift = (existing.giftQuantity || 0) + giftQuantity;
         const newPaid = newQuantity - newGift;
         return prev.map(item => 
-          item.productId === productId 
+          item.productId === productId && !item.isUnitSale
             ? { ...item, quantity: newQuantity, totalPrice: newPaid * unitPrice, giftQuantity: newGift }
             : item
         );
@@ -634,12 +654,17 @@ const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({ open, onOpenChang
                     </Badge>
                   </div>
                   <div className="space-y-2 bg-muted/50 rounded-lg p-3">
-                    {orderItems.map((item) => (
-                      <div key={item.productId} className="flex items-center justify-between gap-2">
+                    {orderItems.map((item, idx) => (
+                      <div key={`${item.productId}-${item.isUnitSale ? 'unit' : 'box'}-${idx}`} className="flex items-center justify-between gap-2">
                         <div className="flex-1 min-w-0">
                           <span className="font-medium text-sm truncate block">
                             {getProductName(item.productId)}
-                            {((item.giftQuantity && item.giftQuantity > 0) || (item.giftPieces && item.giftPieces > 0)) && (
+                            {item.isUnitSale && (
+                              <Badge variant="outline" className="ms-1 text-[10px] px-1 py-0">
+                                {t('offers.unit_piece')}
+                              </Badge>
+                            )}
+                            {!item.isUnitSale && ((item.giftQuantity && item.giftQuantity > 0) || (item.giftPieces && item.giftPieces > 0)) && (
                               <Badge variant="outline" className="ms-1 text-[10px] px-1 py-0 border-green-500 text-green-600">
                                 <Gift className="w-3 h-3 ms-0.5" />
                                 {item.giftQuantity && item.giftQuantity > 0 ? `${item.giftQuantity} ${t('offers.unit_box')}` : ''}
@@ -651,7 +676,7 @@ const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({ open, onOpenChang
                           </span>
                           {item.unitPrice > 0 && (
                             <span className="text-xs text-muted-foreground">
-                              {item.unitPrice.toLocaleString()} دج × {item.quantity - (item.giftQuantity || 0)} = {item.totalPrice.toLocaleString()} دج
+                              {item.unitPrice.toLocaleString()} دج × {item.isUnitSale ? item.quantity : (item.quantity - (item.giftQuantity || 0))} = {item.totalPrice.toLocaleString()} دج
                             </span>
                           )}
                         </div>
@@ -814,6 +839,7 @@ const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({ open, onOpenChang
         product={selectedProduct}
         onConfirm={handleAddProductWithQuantity}
         unitPrice={selectedProduct ? getProductPrice(selectedProduct) : 0}
+        unitPiecePrice={selectedProduct ? (getProductPrice(selectedProduct) / (selectedProduct.pieces_per_box || 1)) : 0}
       />
 
       <AddCustomerDialog
