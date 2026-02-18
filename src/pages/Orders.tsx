@@ -615,6 +615,26 @@ const OrdersContent: React.FC = () => {
                         <XCircle className="w-4 h-4" />
                       </Button>
                     )}
+
+                    {/* Admin/BranchAdmin: force delete any order */}
+                    {isAdminOrBranchAdmin && order.status !== 'pending' && order.status !== 'cancelled' && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="text-destructive border-destructive/30 hover:bg-destructive hover:text-destructive-foreground"
+                        title="حذف الطلبية (أدمن)"
+                        onClick={async () => {
+                          if (!confirm('هل أنت متأكد من حذف هذه الطلبية نهائياً؟')) return;
+                          try {
+                            await supabase.from('order_items').delete().eq('order_id', order.id);
+                            await supabase.from('orders').delete().eq('id', order.id);
+                            toast.success(t('orders.deleted'));
+                          } catch (e: any) { toast.error(e.message); }
+                        }}
+                      >
+                        <XCircle className="w-4 h-4" />
+                      </Button>
+                    )}
                   </div>
                 </div>
               </CardContent>
