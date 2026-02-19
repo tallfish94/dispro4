@@ -277,6 +277,7 @@ const DeliverySaleDialog: React.FC<DeliverySaleDialogProps> = ({ open, onOpenCha
         total_amount: totals.totalAmount,
         payment_status: paymentStatus,
         partial_amount: paymentData.isFullPayment ? null : paymentData.paidAmount,
+        updated_at: new Date().toISOString(),
       }).eq('id', order.id);
 
       // Deduct from worker stock
