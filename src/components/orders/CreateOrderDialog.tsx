@@ -62,7 +62,7 @@ const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({ open, onOpenChang
   const [isLoadingData, setIsLoadingData] = useState(false);
   const [shortageProductIds, setShortageProductIds] = useState<Set<string>>(new Set());
   const [offerProductIds, setOfferProductIds] = useState<Set<string>>(new Set());
-  const [workerStockProductIds, setWorkerStockProductIds] = useState<Set<string>>(new Set());
+  const [warehouseStockProductIds, setWarehouseStockProductIds] = useState<Set<string>>(new Set());
 
   // Form states
   const [selectedCustomerId, setSelectedCustomerId] = useState('');
@@ -117,16 +117,16 @@ const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({ open, onOpenChang
 
       const today = new Date().toISOString().split('T')[0];
       
-      // Build worker stock query
-      let workerStockQuery = supabase
-        .from('worker_stock')
+      // Build warehouse stock query (مخزون المستودع)
+      let warehouseStockQuery = supabase
+        .from('warehouse_stock')
         .select('product_id, quantity')
         .gt('quantity', 0);
-      if (workerId) {
-        workerStockQuery = workerStockQuery.eq('worker_id', workerId);
+      if (activeBranch) {
+        warehouseStockQuery = warehouseStockQuery.eq('branch_id', activeBranch.id);
       }
 
-      const [customersRes, productsRes, shortageRes, offersRes, workerStockRes] = await Promise.all([
+      const [customersRes, productsRes, shortageRes, offersRes, warehouseStockRes] = await Promise.all([
         customersQuery,
         supabase.from('products').select('*').eq('is_active', true).order('name'),
         shortageQuery,
@@ -134,7 +134,7 @@ const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({ open, onOpenChang
           .eq('is_active', true)
           .or(`start_date.is.null,start_date.lte.${today}`)
           .or(`end_date.is.null,end_date.gte.${today}`),
-        workerStockQuery,
+        warehouseStockQuery,
       ]);
 
       if (customersRes.error) throw customersRes.error;
@@ -144,7 +144,7 @@ const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({ open, onOpenChang
       setProducts(productsRes.data || []);
       setShortageProductIds(new Set((shortageRes.data || []).map(s => s.product_id)));
       setOfferProductIds(new Set((offersRes.data || []).map(o => o.product_id)));
-      setWorkerStockProductIds(new Set((workerStockRes.data || []).map(s => s.product_id)));
+      setWarehouseStockProductIds(new Set((warehouseStockRes.data || []).map(s => s.product_id)));
     } catch (error) {
       console.error('Error fetching data:', error);
       toast.error(t('orders.fetch_error'));
@@ -174,7 +174,7 @@ const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({ open, onOpenChang
 
   // Product handlers
   const handleProductClick = (product: Product) => {
-    if (shortageProductIds.has(product.id) || !workerStockProductIds.has(product.id)) {
+    if (shortageProductIds.has(product.id) || !warehouseStockProductIds.has(product.id)) {
       toast.warning(t('stock.product_unavailable_warning'), { duration: 5000 });
     }
     setSelectedProduct(product);
@@ -611,7 +611,7 @@ const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({ open, onOpenChang
                     const inCart = orderItems.find(item => item.productId === product.id);
                     const price = getProductPrice(product);
                     const isShortage = shortageProductIds.has(product.id);
-                    const isNotInStock = !workerStockProductIds.has(product.id);
+                    const isNotInStock = !warehouseStockProductIds.has(product.id);
                     const hasOffer = offerProductIds.has(product.id);
                     return (
                       <Button

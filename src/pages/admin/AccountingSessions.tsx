@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { Loader2, Calculator, User, Calendar, ClipboardList, TrendingUp, TrendingDown, Banknote, ArrowDownCircle, CreditCard, AlertTriangle, ChevronDown, Trash2 } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useAuth } from '@/contexts/AuthContext';
@@ -30,6 +31,7 @@ const AccountingSessions: React.FC = () => {
   const [showCreate, setShowCreate] = useState(false);
   const [preselectedWorkerId, setPreselectedWorkerId] = useState('');
   const [selectedSession, setSelectedSession] = useState<AccountingSession | null>(null);
+  const [deleteSession2, setDeleteSession2] = useState<AccountingSession | null>(null);
   const [workers, setWorkers] = useState<{ id: string; full_name: string }[]>([]);
   const [loadingWorkers, setLoadingWorkers] = useState(true);
   const isAdminOrBranchAdmin = role === 'admin' || role === 'branch_admin';
@@ -57,14 +59,19 @@ const AccountingSessions: React.FC = () => {
 
   const handleDeleteSession = async (session: AccountingSession, e: React.MouseEvent) => {
     e.stopPropagation();
-    if (!confirm(`هل أنت متأكد من حذف جلسة محاسبة "${session.worker?.full_name}"؟`)) return;
+    setDeleteSession2(session);
+  };
+
+  const confirmDeleteSession = async () => {
+    if (!deleteSession2) return;
     try {
-      await deleteSession.mutateAsync(session.id);
+      await deleteSession.mutateAsync(deleteSession2.id);
       toast.success('تم حذف الجلسة بنجاح');
-      if (selectedSession?.id === session.id) setSelectedSession(null);
+      if (selectedSession?.id === deleteSession2.id) setSelectedSession(null);
     } catch (error: any) {
       toast.error('فشل في حذف الجلسة: ' + error.message);
     }
+    setDeleteSession2(null);
   };
 
 
@@ -262,6 +269,20 @@ const AccountingSessions: React.FC = () => {
           session={selectedSession}
         />
       )}
+
+      {/* Confirm Delete Session */}
+      <AlertDialog open={!!deleteSession2} onOpenChange={() => setDeleteSession2(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle className="flex items-center gap-2"><Trash2 className="w-5 h-5 text-destructive" />حذف جلسة المحاسبة</AlertDialogTitle>
+            <AlertDialogDescription>هل أنت متأكد من حذف جلسة محاسبة "{deleteSession2?.worker?.full_name}"؟ لا يمكن التراجع عن هذا الإجراء.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>إلغاء</AlertDialogCancel>
+            <AlertDialogAction className="bg-destructive text-destructive-foreground hover:bg-destructive/90" onClick={confirmDeleteSession}>حذف</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 };

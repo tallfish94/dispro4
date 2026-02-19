@@ -5,10 +5,11 @@ import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { 
   ShoppingCart, Loader2, Package, User, Calendar, 
   CheckCircle, Clock, Truck, XCircle, UserCheck, Phone, MapPin, ChevronDown, ChevronUp, Navigation, Search, Edit2,
-  Receipt, Banknote, Route, Gift
+  Receipt, Banknote, Route, Gift, Trash2
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAssignedOrders, useOrderItems, useUpdateOrderStatus, useCancelOrder } from '@/hooks/useOrders';
@@ -33,6 +34,7 @@ const MyDeliveries: React.FC = () => {
   const [showDeliverySaleDialog, setShowDeliverySaleDialog] = useState(false);
   const [pendingDeliveryOrder, setPendingDeliveryOrder] = useState<OrderWithDetails | null>(null);
   const [modifyOrder, setModifyOrder] = useState<OrderWithDetails | null>(null);
+  const [confirmCancelOrderId, setConfirmCancelOrderId] = useState<string | null>(null);
   const [navigationTarget, setNavigationTarget] = useState<{
     lat: number; lng: number; name: string; address?: string;
   } | null>(null);
@@ -77,7 +79,6 @@ const MyDeliveries: React.FC = () => {
   };
 
   const handleCancelOrder = async (orderId: string) => {
-    if (!confirm(t('orders.confirm_cancel'))) return;
     try {
       await cancelOrder.mutateAsync(orderId);
       await logActivity.mutateAsync({
@@ -348,7 +349,7 @@ const MyDeliveries: React.FC = () => {
                         <Button
                           size="sm"
                           variant="destructive"
-                          onClick={() => handleCancelOrder(order.id)}
+                          onClick={() => setConfirmCancelOrderId(order.id)}
                           disabled={cancelOrder.isPending}
                         >
                           <XCircle className="w-4 h-4" />
@@ -509,6 +510,19 @@ const MyDeliveries: React.FC = () => {
           onClose={() => setNavigationTarget(null)}
         />
       )}
+      {/* Confirm Cancel Order */}
+      <AlertDialog open={!!confirmCancelOrderId} onOpenChange={() => setConfirmCancelOrderId(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>تأكيد إلغاء الطلبية</AlertDialogTitle>
+            <AlertDialogDescription>هل أنت متأكد من إلغاء هذه الطلبية؟ لا يمكن التراجع عن هذه العملية.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>إلغاء</AlertDialogCancel>
+            <AlertDialogAction className="bg-destructive text-destructive-foreground hover:bg-destructive/90" onClick={() => { if (confirmCancelOrderId) handleCancelOrder(confirmCancelOrderId); setConfirmCancelOrderId(null); }}>تأكيد الإلغاء</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 };

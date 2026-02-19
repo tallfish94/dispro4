@@ -4,12 +4,13 @@ import { Product, Worker, OrderWithDetails } from '@/types/database';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import WorkerPickerDialog from '@/components/stock/WorkerPickerDialog';
 import { Badge } from '@/components/ui/badge';
 import { 
   ShoppingCart, Loader2, Package, User, Calendar, 
-  CheckCircle, Clock, Truck, XCircle, UserCheck, Receipt, ReceiptText, Printer, Search, Gift, Eye
+  CheckCircle, Clock, Truck, XCircle, UserCheck, Receipt, ReceiptText, Printer, Search, Gift, Eye, Trash2
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '@/contexts/AuthContext';
@@ -59,6 +60,8 @@ const OrdersContent: React.FC = () => {
   const [previewColumnConfig, setPreviewColumnConfig] = useState<any[]>([]);
   const [activeTab, setActiveTab] = useState('all');
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
+  const [confirmCancelOrderId, setConfirmCancelOrderId] = useState<string | null>(null);
+  const [confirmDeleteOrderId, setConfirmDeleteOrderId] = useState<string | null>(null);
   
   const [products, setProducts] = useState<Product[]>([]);
   const [workers, setWorkers] = useState<Worker[]>([]);
@@ -135,7 +138,6 @@ const OrdersContent: React.FC = () => {
   };
 
   const handleCancelOrder = async (orderId: string) => {
-    if (!confirm(t('orders.confirm_cancel'))) return;
     try {
       await cancelOrder.mutateAsync(orderId);
       toast.success(t('orders.cancel_success'));
@@ -599,7 +601,7 @@ const OrdersContent: React.FC = () => {
                           className="text-destructive"
                           onClick={() => handleDeleteOrder(order.id)}
                         >
-                          <XCircle className="w-4 h-4" />
+                          <Trash2 className="w-4 h-4" />
                         </Button>
                       </>
                     )}
@@ -609,7 +611,7 @@ const OrdersContent: React.FC = () => {
                         variant="outline"
                         size="sm"
                         className="text-destructive"
-                        onClick={() => handleCancelOrder(order.id)}
+                        onClick={() => setConfirmCancelOrderId(order.id)}
                         disabled={cancelOrder.isPending}
                       >
                         <XCircle className="w-4 h-4" />
@@ -623,16 +625,9 @@ const OrdersContent: React.FC = () => {
                         size="sm"
                         className="text-destructive border-destructive/30 hover:bg-destructive hover:text-destructive-foreground"
                         title="حذف الطلبية (أدمن)"
-                        onClick={async () => {
-                          if (!confirm('هل أنت متأكد من حذف هذه الطلبية نهائياً؟')) return;
-                          try {
-                            await supabase.from('order_items').delete().eq('order_id', order.id);
-                            await supabase.from('orders').delete().eq('id', order.id);
-                            toast.success(t('orders.deleted'));
-                          } catch (e: any) { toast.error(e.message); }
-                        }}
+                        onClick={() => setConfirmDeleteOrderId(order.id)}
                       >
-                        <XCircle className="w-4 h-4" />
+                        <Trash2 className="w-4 h-4" />
                       </Button>
                     )}
                   </div>
@@ -702,7 +697,6 @@ const OrdersContent: React.FC = () => {
         selectedWorkerId={selectedWorker}
         onSelect={(workerId) => {
           setSelectedWorker(workerId);
-          // Auto-assign on select
           if (selectedOrderId) {
             assignOrder.mutateAsync({ orderId: selectedOrderId, workerId })
               .then(() => {
@@ -716,6 +710,34 @@ const OrdersContent: React.FC = () => {
           }
         }}
       />
+
+      {/* Confirm Cancel Order */}
+      <AlertDialog open={!!confirmCancelOrderId} onOpenChange={() => setConfirmCancelOrderId(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>تأكيد إلغاء الطلبية</AlertDialogTitle>
+            <AlertDialogDescription>هل أنت متأكد من إلغاء هذه الطلبية؟ لا يمكن التراجع عن هذه العملية.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>إلغاء</AlertDialogCancel>
+            <AlertDialogAction className="bg-destructive text-destructive-foreground hover:bg-destructive/90" onClick={() => { if (confirmCancelOrderId) handleCancelOrder(confirmCancelOrderId); setConfirmCancelOrderId(null); }}>تأكيد الإلغاء</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Confirm Force Delete Order */}
+      <AlertDialog open={!!confirmDeleteOrderId} onOpenChange={() => setConfirmDeleteOrderId(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle className="flex items-center gap-2"><Trash2 className="w-5 h-5 text-destructive" />حذف الطلبية نهائياً</AlertDialogTitle>
+            <AlertDialogDescription>هل أنت متأكد من حذف هذه الطلبية نهائياً؟ سيتم حذف جميع بياناتها ولا يمكن التراجع.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>إلغاء</AlertDialogCancel>
+            <AlertDialogAction className="bg-destructive text-destructive-foreground hover:bg-destructive/90" onClick={async () => { if (confirmDeleteOrderId) { try { await supabase.from('order_items').delete().eq('order_id', confirmDeleteOrderId); await supabase.from('orders').delete().eq('id', confirmDeleteOrderId); toast.success(t('orders.deleted')); } catch (e: any) { toast.error(e.message); } } setConfirmDeleteOrderId(null); }}>حذف نهائياً</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 };
