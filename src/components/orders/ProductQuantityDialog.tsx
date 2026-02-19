@@ -150,7 +150,7 @@ const ProductQuantityDialog: React.FC<ProductQuantityDialogProps> = ({
         <div className="space-y-4 py-2">
           {/* Product Info */}
           <div className="bg-muted/50 rounded-lg p-3 text-center space-y-2">
-            <h3 className="font-bold text-lg">{product.name}</h3>
+            <h3 className="font-extrabold text-xl text-primary tracking-wide">{product.name}</h3>
             <div className="flex items-center justify-center gap-2 flex-wrap">
               <Badge variant="secondary" className="text-xs">
                 {product.pieces_per_box} {t('products.piece_per_box')}
@@ -198,73 +198,94 @@ const ProductQuantityDialog: React.FC<ProductQuantityDialogProps> = ({
                 <Plus className="w-5 h-5" />
               </Button>
             </div>
-            
-            <div className="text-center space-y-2">
-              {!isUnitSale && (
-                <p className="text-sm text-muted-foreground">
-                  {t('orders.total')}: <span className="font-bold text-foreground">{basePieces}</span> {t('offers.unit_piece')}
-                </p>
-              )}
-              {displayPrice > 0 && (
-                <p className="text-sm font-bold text-primary">
-                  {t('orders.grand_total')}: {displayTotal.toLocaleString()} {t('common.currency')}
-                </p>
-              )}
+          </div>
 
-              {!isUnitSale && giftPieces > 0 && !offerApplied && (
-                <div className="bg-green-100 dark:bg-green-900/30 border border-green-500 rounded-lg p-3">
-                  <div className="flex items-center justify-center gap-2">
-                    <Gift className="w-5 h-5 text-green-600 dark:text-green-400" />
-                    <span className="font-bold text-green-700 dark:text-green-300">
-                      +{giftPieces} {t('offers.unit_piece')} {t('common.free')}
-                      {(giftBoxes > 0 || giftRemainingPieces > 0) && (
-                        <span className="text-green-600 dark:text-green-400 font-normal">
-                          {' '}({giftBoxes > 0 ? `${giftBoxes} ${t('offers.unit_box')}` : ''}{giftBoxes > 0 && giftRemainingPieces > 0 ? ' + ' : ''}{giftRemainingPieces > 0 ? `${giftRemainingPieces} ${t('offers.unit_piece')}` : ''})
-                        </span>
-                      )}
-                    </span>
-                  </div>
-                  <div className="mt-2 pt-2 border-t border-green-300 dark:border-green-700">
-                    <p className="text-sm font-bold text-green-800 dark:text-green-200">
-                      {t('orders.customer_gets')}: {totalPieces} {t('offers.unit_piece')}
-                      {product.pieces_per_box > 1 && (
-                        <span className="font-normal text-green-600 dark:text-green-400">
-                          {' '}({Math.floor(totalPieces / product.pieces_per_box)} {t('offers.unit_box')}{totalPieces % product.pieces_per_box > 0 ? ` + ${totalPieces % product.pieces_per_box} ${t('offers.unit_piece')}` : ''})
-                        </span>
-                      )}
-                    </p>
-                    <p className="text-xs text-green-600 dark:text-green-400">
-                      ({t('orders.pays_for')} {basePieces} {t('offers.unit_piece')})
-                    </p>
-                  </div>
-                  <Button className="w-full mt-3 bg-green-600 hover:bg-green-700 text-white" onClick={handleApplyOffer}>
-                    <Gift className="w-4 h-4 ms-2" />
-                    {t('offers.apply_offer')} ({giftBoxes > 0 ? `+${giftBoxes} ${t('offers.unit_box')}` : ''}{giftBoxes > 0 && giftRemainingPieces > 0 ? ' + ' : ''}{giftRemainingPieces > 0 ? `+${giftRemainingPieces} ${t('offers.unit_piece')}` : ''})
-                  </Button>
+          {/* Product Detail Summary - always visible */}
+          {!isUnitSale && (
+            <div className="rounded-lg border border-border bg-muted/30 divide-y divide-border text-sm">
+              <div className="flex justify-between items-center px-3 py-2">
+                <span className="text-muted-foreground">{t('orders.quantity_boxes') || 'الكمية'}</span>
+                <span className="font-bold">{offerApplied ? baseQuantity : quantity} {t('offers.unit_box')}</span>
+              </div>
+              {displayPrice > 0 && (
+                <div className="flex justify-between items-center px-3 py-2">
+                  <span className="text-muted-foreground">{t('orders.subtotal') || 'المجموع الفرعي'}</span>
+                  <span className="font-bold">{displayTotal.toLocaleString()} {t('common.currency')}</span>
                 </div>
               )}
-
-              {!isUnitSale && offerApplied && (
-                <div className="bg-green-600 text-white rounded-lg p-3">
-                  <div className="flex items-center justify-center gap-2">
-                    <Check className="w-5 h-5" />
-                    <span className="font-bold">{t('offers.offer_applied_success')}</span>
+              {(giftPieces > 0 || offerApplied) && (
+                <>
+                  <div className="flex justify-between items-center px-3 py-2 text-green-700 dark:text-green-400">
+                    <span className="flex items-center gap-1"><Gift className="w-4 h-4" />{t('common.free') || 'الهدية'}</span>
+                    <span className="font-bold">
+                      {giftBoxes > 0 ? `${giftBoxes} ${t('offers.unit_box')}` : ''}
+                      {giftBoxes > 0 && giftRemainingPieces > 0 ? ' + ' : ''}
+                      {giftRemainingPieces > 0 ? `${giftRemainingPieces} ${t('offers.unit_piece')}` : ''}
+                    </span>
                   </div>
-                  <p className="text-sm mt-1 text-green-100">
-                    {giftBoxes > 0 && <>{t('orders.total')}: {quantity} {t('offers.unit_box')} ({baseQuantity} + {giftBoxes} {t('common.free')})</>}
-                    {giftBoxes > 0 && giftRemainingPieces > 0 && <br />}
-                    {giftRemainingPieces > 0 && <>+ {giftRemainingPieces} {t('offers.unit_piece')} {t('common.free')}</>}
-                    {giftBoxes === 0 && giftRemainingPieces > 0 && <>{giftPieces} {t('offers.unit_piece')} {t('common.free')}</>}
-                  </p>
-                  {displayPrice > 0 && (
-                    <p className="text-sm mt-1 text-green-100">
-                      {t('orders.pays_for')}: {displayTotal.toLocaleString()} {t('common.currency')}
-                    </p>
-                  )}
+                  <div className="flex justify-between items-center px-3 py-2 text-green-700 dark:text-green-400">
+                    <span className="text-muted-foreground">{t('orders.subtotal') || 'المجموع الفرعي (الهدية)'}</span>
+                    <span className="font-bold">0 {t('common.currency')}</span>
+                  </div>
+                  <div className="flex justify-between items-center px-3 py-2 font-bold">
+                    <span>{t('orders.total_boxes') || 'إجمالي الصناديق'}</span>
+                    <span className="text-primary">{quantity} {t('offers.unit_box')}</span>
+                  </div>
+                </>
+              )}
+              {displayPrice > 0 && (
+                <div className="flex justify-between items-center px-3 py-2 bg-primary/5 rounded-b-lg font-extrabold text-base">
+                  <span>{t('orders.grand_total') || 'الإجمالي'}</span>
+                  <span className="text-primary">{displayTotal.toLocaleString()} {t('common.currency')}</span>
                 </div>
               )}
             </div>
-          </div>
+          )}
+
+          {isUnitSale && displayPrice > 0 && (
+            <div className="rounded-lg border border-border bg-muted/30 divide-y divide-border text-sm">
+              <div className="flex justify-between items-center px-3 py-2 font-extrabold text-base bg-primary/5 rounded-lg">
+                <span>{t('orders.grand_total') || 'الإجمالي'}</span>
+                <span className="text-primary">{displayTotal.toLocaleString()} {t('common.currency')}</span>
+              </div>
+            </div>
+          )}
+
+          {/* Offer badge - still shown, don't disappear on product add */}
+          {!isUnitSale && !offerApplied && giftPieces > 0 && (
+            <div className="bg-green-100 dark:bg-green-900/30 border border-green-500 rounded-lg p-3">
+              <div className="flex items-center justify-center gap-2">
+                <Gift className="w-5 h-5 text-green-600 dark:text-green-400" />
+                <span className="font-bold text-green-700 dark:text-green-300">
+                  +{giftPieces} {t('offers.unit_piece')} {t('common.free')}
+                  {(giftBoxes > 0 || giftRemainingPieces > 0) && (
+                    <span className="text-green-600 dark:text-green-400 font-normal">
+                      {' '}({giftBoxes > 0 ? `${giftBoxes} ${t('offers.unit_box')}` : ''}{giftBoxes > 0 && giftRemainingPieces > 0 ? ' + ' : ''}{giftRemainingPieces > 0 ? `${giftRemainingPieces} ${t('offers.unit_piece')}` : ''})
+                    </span>
+                  )}
+                </span>
+              </div>
+              <Button className="w-full mt-3 bg-green-600 hover:bg-green-700 text-white" onClick={handleApplyOffer}>
+                <Gift className="w-4 h-4 ms-2" />
+                {t('offers.apply_offer')} ({giftBoxes > 0 ? `+${giftBoxes} ${t('offers.unit_box')}` : ''}{giftBoxes > 0 && giftRemainingPieces > 0 ? ' + ' : ''}{giftRemainingPieces > 0 ? `+${giftRemainingPieces} ${t('offers.unit_piece')}` : ''})
+              </Button>
+            </div>
+          )}
+
+          {!isUnitSale && offerApplied && (
+            <div className="bg-green-600 text-white rounded-lg p-3">
+              <div className="flex items-center justify-center gap-2">
+                <Check className="w-5 h-5" />
+                <span className="font-bold">{t('offers.offer_applied_success')}</span>
+              </div>
+              <p className="text-sm mt-1 text-green-100">
+                {giftBoxes > 0 && <>{t('orders.total')}: {quantity} {t('offers.unit_box')} ({baseQuantity} + {giftBoxes} {t('common.free')})</>}
+                {giftBoxes > 0 && giftRemainingPieces > 0 && <br />}
+                {giftRemainingPieces > 0 && <>+ {giftRemainingPieces} {t('offers.unit_piece')} {t('common.free')}</>}
+                {giftBoxes === 0 && giftRemainingPieces > 0 && <>{giftPieces} {t('offers.unit_piece')} {t('common.free')}</>}
+              </p>
+            </div>
+          )}
 
           {!isUnitSale && !offerApplied && (
             <ProductOfferBadge productId={product.id} quantity={quantity} piecesPerBox={product.pieces_per_box} onGiftCalculated={handleGiftCalculated} />

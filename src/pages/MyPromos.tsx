@@ -11,6 +11,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { Package, Calendar, User, Loader2, Search, Pencil, Trash2, Activity, Plus } from 'lucide-react';
 import AddPromoDialog from '@/components/promo/AddPromoDialog';
 import { format } from 'date-fns';
@@ -31,6 +32,7 @@ const getDateLocale = (language: string) => {
 };
 
 const MyPromosContent: React.FC = () => {
+  const [deletePromo, setDeletePromo] = useState<PromoWithDetails | null>(null);
   const { workerId, activeBranch } = useAuth();
   const { t, language } = useLanguage();
   const [promos, setPromos] = useState<PromoWithDetails[]>([]);
@@ -136,7 +138,6 @@ const MyPromosContent: React.FC = () => {
   };
 
   const handleDelete = async (promo: PromoWithDetails) => {
-    if (!confirm(t('common.confirm_delete'))) return;
 
     try {
       const { error } = await supabase
@@ -304,7 +305,7 @@ const MyPromosContent: React.FC = () => {
                             variant="outline"
                             size="icon"
                             className="h-8 w-8 text-destructive"
-                            onClick={() => handleDelete(promo)}
+                            onClick={() => setDeletePromo(promo)}
                           >
                             <Trash2 className="w-4 h-4" />
                           </Button>
@@ -439,6 +440,19 @@ const MyPromosContent: React.FC = () => {
           setSelectedProduct(null);
         }}
       />
+      {/* Confirm Delete Dialog */}
+      <AlertDialog open={!!deletePromo} onOpenChange={() => setDeletePromo(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle className="flex items-center gap-2"><Trash2 className="w-5 h-5 text-destructive" />حذف السجل</AlertDialogTitle>
+            <AlertDialogDescription>هل أنت متأكد من حذف هذا السجل؟ لا يمكن التراجع عن هذه العملية.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>إلغاء</AlertDialogCancel>
+            <AlertDialogAction className="bg-destructive text-destructive-foreground hover:bg-destructive/90" onClick={() => { if (deletePromo) handleDelete(deletePromo); setDeletePromo(null); }}>حذف</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 };

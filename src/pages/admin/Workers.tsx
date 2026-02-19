@@ -10,6 +10,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { Checkbox } from '@/components/ui/checkbox';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { UserPlus, Users, Loader2, Eye, EyeOff, Shield, Building2, Plus, X, Briefcase, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useLanguage } from '@/contexts/LanguageContext';
@@ -33,6 +34,7 @@ const Workers: React.FC = () => {
   const { t } = useLanguage();
   const { activeBranch, role } = useAuth();
   const [workers, setWorkers] = useState<WorkerWithRoles[]>([]);
+  const [deleteWorker, setDeleteWorker] = useState<WorkerWithRoles | null>(null);
   const [branches, setBranches] = useState<Branch[]>([]);
   const [customRoles, setCustomRoles] = useState<CustomRole[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -192,7 +194,6 @@ const Workers: React.FC = () => {
 
 
   const handleDeleteWorker = async (worker: WorkerWithRoles) => {
-    if (!confirm(`هل أنت متأكد من حذف العامل "${worker.full_name}"؟ سيتم حذف جميع بياناته.`)) return;
     try {
       // Delete worker roles first
       await supabase.from('worker_roles').delete().eq('worker_id', worker.id);
@@ -684,7 +685,7 @@ const Workers: React.FC = () => {
                     variant="outline"
                     size="icon"
                     className="h-8 w-8 text-destructive hover:bg-destructive hover:text-destructive-foreground border-destructive/30"
-                    onClick={() => handleDeleteWorker(worker)}
+                    onClick={() => setDeleteWorker(worker)}
                     title="حذف العامل"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
@@ -737,6 +738,20 @@ const Workers: React.FC = () => {
           </div>
         </DialogContent>
       </Dialog>
+
+      {/* Confirm Delete Worker */}
+      <AlertDialog open={!!deleteWorker} onOpenChange={() => setDeleteWorker(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle className="flex items-center gap-2"><Trash2 className="w-5 h-5 text-destructive" />حذف العامل</AlertDialogTitle>
+            <AlertDialogDescription>هل أنت متأكد من حذف العامل "{deleteWorker?.full_name}"؟ سيتم حذف جميع بياناته ولا يمكن التراجع.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>إلغاء</AlertDialogCancel>
+            <AlertDialogAction className="bg-destructive text-destructive-foreground hover:bg-destructive/90" onClick={() => { if (deleteWorker) handleDeleteWorker(deleteWorker); setDeleteWorker(null); }}>حذف</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 };
