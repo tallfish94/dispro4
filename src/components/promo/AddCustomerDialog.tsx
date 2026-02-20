@@ -30,7 +30,7 @@ const AddCustomerDialog: React.FC<AddCustomerDialogProps> = ({
 }) => {
   const { workerId, activeBranch, role } = useAuth();
   const { t } = useLanguage();
-  const { sectors } = useSectors();
+  const { sectors, fetchSectors } = useSectors();
   const createDebt = useCreateDebt();
   const [name, setName] = useState('');
   const [storeName, setStoreName] = useState('');
@@ -51,6 +51,7 @@ const AddCustomerDialog: React.FC<AddCustomerDialogProps> = ({
 
   useEffect(() => {
     if (open) {
+      fetchSectors().catch(() => {});
       setName('');
       setStoreName('');
       setSectorId('');
@@ -173,7 +174,7 @@ const AddCustomerDialog: React.FC<AddCustomerDialogProps> = ({
               <SelectTrigger>
                 <SelectValue placeholder="اختر السكتور" />
               </SelectTrigger>
-              <SelectContent position="popper" className="bg-popover z-[100] max-h-60">
+              <SelectContent position="popper" className="bg-popover z-[10050] max-h-60">
                 <SelectItem value="none">بدون سكتور</SelectItem>
                 {sectors.map(s => (
                   <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>
@@ -243,7 +244,7 @@ const AddCustomerDialog: React.FC<AddCustomerDialogProps> = ({
               <SelectTrigger>
                 <SelectValue placeholder={t('customers.select_wilaya')} />
               </SelectTrigger>
-              <SelectContent className="bg-popover z-50 max-h-60">
+              <SelectContent position="popper" className="bg-popover z-[10050] max-h-60">
                 {ALGERIAN_WILAYAS.map((w) => (
                   <SelectItem key={w.code} value={w.name}>
                     {w.code} - {w.name}
