@@ -179,8 +179,8 @@ const OffersNotification: React.FC = () => {
     <>
       <Popover open={isPopoverOpen} onOpenChange={setIsPopoverOpen}>
         <PopoverTrigger asChild>
-          <Button variant="ghost" size="icon" className="relative w-8 h-8 bg-amber-500/10 hover:bg-amber-500/20">
-            <Gift className="w-4 h-4 text-amber-500" />
+          <Button variant="ghost" size="icon" className="relative w-8 h-8 bg-green-500/10 hover:bg-green-500/20">
+            <Gift className="w-4 h-4 text-green-500" />
             {offers.length > 0 && (
               <Badge 
                 className="absolute -top-1 -end-1 h-5 min-w-5 flex items-center justify-center p-0 text-xs bg-gradient-to-r from-amber-500 to-orange-500 text-white border-0"
@@ -195,7 +195,7 @@ const OffersNotification: React.FC = () => {
           align="end"
           dir={dir}
         >
-          <div className="p-3 border-b bg-gradient-to-r from-amber-500 to-orange-500 text-white rounded-t-lg">
+          <div className="p-3 border-b bg-gradient-to-r from-green-500 to-emerald-500 text-white rounded-t-lg">
             <div className="flex items-center gap-2">
               <Gift className="w-5 h-5" />
               <span className="font-semibold">{t('offers.available')}</span>
@@ -234,7 +234,7 @@ const OffersNotification: React.FC = () => {
                         <div className={`w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 ${
                           isEndingSoon 
                             ? 'bg-gradient-to-br from-red-500 to-orange-500' 
-                            : 'bg-gradient-to-br from-amber-500 to-orange-500'
+                            : 'bg-gradient-to-br from-green-500 to-emerald-500'
                         }`}>
                           <Gift className="w-5 h-5 text-white" />
                         </div>
@@ -269,7 +269,7 @@ const OffersNotification: React.FC = () => {
       {/* Offer Details Dialog */}
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
         <DialogContent className="max-w-md" dir={dir}>
-          <DialogHeader className="bg-gradient-to-r from-amber-500 to-orange-500 text-white -m-6 mb-0 p-4 rounded-t-lg">
+          <DialogHeader className="bg-gradient-to-r from-green-500 to-emerald-500 text-white -m-6 mb-0 p-4 rounded-t-lg">
             <DialogTitle className="flex items-center gap-2 text-white">
               <Gift className="w-5 h-5" />
               {selectedOffer?.name}

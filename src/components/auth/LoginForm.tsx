@@ -93,7 +93,7 @@ const LoginForm: React.FC = () => {
             </div>
             <Button 
               type="submit" 
-              className="w-full" 
+              className="w-full bg-black text-white hover:bg-black/90" 
               size="lg"
               disabled={isLoading}
             >
