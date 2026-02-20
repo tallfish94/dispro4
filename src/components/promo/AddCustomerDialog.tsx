@@ -89,23 +89,28 @@ const AddCustomerDialog: React.FC<AddCustomerDialogProps> = ({
 
     setIsLoading(true);
     try {
+      // Debug: log selected sector and payload
+      console.debug('AddCustomer: selected sectorId=', sectorId);
+      const payload = {
+        name: name.trim(),
+        store_name: storeName.trim() || null,
+        phone: phone.trim() || null,
+        address: address.trim() || null,
+        wilaya: wilaya,
+        branch_id: effectiveBranchId,
+        created_by: workerId,
+        latitude: latitude,
+        longitude: longitude,
+        location_type: locationType,
+        sector_id: sectorId && sectorId !== 'none' ? sectorId : null,
+        sales_rep_name: salesRepName.trim() || null,
+        sales_rep_phone: salesRepPhone.trim() || null,
+      };
+      console.debug('AddCustomer: payload=', payload);
+
       const { data, error } = await supabase
         .from('customers')
-        .insert({
-          name: name.trim(),
-          store_name: storeName.trim() || null,
-          phone: phone.trim() || null,
-          address: address.trim() || null,
-          wilaya: wilaya,
-          branch_id: effectiveBranchId,
-          created_by: workerId,
-          latitude: latitude,
-          longitude: longitude,
-          location_type: locationType,
-          sector_id: sectorId && sectorId !== 'none' ? sectorId : null,
-          sales_rep_name: salesRepName.trim() || null,
-          sales_rep_phone: salesRepPhone.trim() || null,
-        })
+        .insert(payload)
         .select()
         .single();
 

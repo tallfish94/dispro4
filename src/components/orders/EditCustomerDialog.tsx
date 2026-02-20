@@ -94,21 +94,25 @@ const EditCustomerDialog: React.FC<EditCustomerDialogProps> = ({
     setIsLoading(true);
 
     try {
+      // Debug: log selected sector and payload for update
+      console.debug('EditCustomer: selected sectorId=', sectorId);
+      const payload = {
+        name: name.trim(),
+        store_name: storeName.trim() || null,
+        phone: phone.trim() || null,
+        address: address.trim() || null,
+        wilaya: wilaya || null,
+        latitude,
+        longitude,
+        location_type: locationType,
+        sector_id: sectorId && sectorId !== 'none' ? sectorId : null,
+        sales_rep_name: salesRepName.trim() || null,
+        sales_rep_phone: salesRepPhone.trim() || null,
+      };
+      console.debug('EditCustomer: payload=', payload);
       const { data, error } = await supabase
         .from('customers')
-        .update({
-          name: name.trim(),
-          store_name: storeName.trim() || null,
-          phone: phone.trim() || null,
-          address: address.trim() || null,
-          wilaya: wilaya || null,
-          latitude,
-          longitude,
-          location_type: locationType,
-          sector_id: sectorId && sectorId !== 'none' ? sectorId : null,
-          sales_rep_name: salesRepName.trim() || null,
-          sales_rep_phone: salesRepPhone.trim() || null,
-        })
+        .update(payload)
         .eq('id', customer.id)
         .select()
         .single();
