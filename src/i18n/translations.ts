@@ -145,6 +145,7 @@ export const translations: Translations = {
   'customers.no_customers': { ar: 'لا يوجد عملاء', fr: 'Aucun client', en: 'No Customers' },
   'customers.no_results': { ar: 'لا توجد نتائج', fr: 'Aucun résultat', en: 'No Results' },
   'customers.confirm_delete': { ar: 'تأكيد الحذف', fr: 'Confirmer la suppression', en: 'Confirm Delete' },
+  'customers.delete_confirm': { ar: 'هل أنت متأكد من حذف العميل', fr: 'Voulez-vous vraiment supprimer le client', en: 'Are you sure you want to delete this customer' },
   'customers.delete_message': { ar: 'هل أنت متأكد من حذف العميل', fr: 'Voulez-vous vraiment supprimer le client', en: 'Are you sure you want to delete this customer' },
   'customers.search_location': { ar: 'ابحث عن موقع...', fr: 'Rechercher un lieu...', en: 'Search for location...' },
   'customers.click_to_select': { ar: 'انقر على الخريطة لتحديد الموقع', fr: 'Cliquez sur la carte pour sélectionner', en: 'Click on map to select location' },
