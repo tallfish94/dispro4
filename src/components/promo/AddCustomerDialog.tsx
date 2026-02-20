@@ -114,6 +114,7 @@ const AddCustomerDialog: React.FC<AddCustomerDialogProps> = ({
         .select()
         .single();
 
+      console.debug('AddCustomer: response', { data, error });
       if (error) throw error;
 
       // Create initial debt if amount > 0

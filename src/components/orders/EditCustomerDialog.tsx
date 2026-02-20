@@ -117,6 +117,8 @@ const EditCustomerDialog: React.FC<EditCustomerDialogProps> = ({
         .select()
         .single();
 
+      console.debug('EditCustomer: response', { data, error });
+
       if (error) throw error;
 
       // Handle debt changes
