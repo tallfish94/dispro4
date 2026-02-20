@@ -64,6 +64,43 @@ This project is built with:
 
 Simply open [Lovable](https://lovable.dev/projects/REPLACE_WITH_PROJECT_ID) and click on Share -> Publish.
 
+## النشر التلقائي إلى Vercel
+
+- أضف الأسرار التالية في إعدادات المستودع (Settings → Secrets and variables → Actions):
+	- `VERCEL_TOKEN`
+	- `VERCEL_ORG_ID`
+	- `VERCEL_PROJECT_ID`
+
+- بعد إضافة هذه الأسرار، سيؤدي كل دفع إلى الفرع `main` إلى نشر تلقائي على Vercel عبر GitHub Actions.
+
+### التشغيل الآلي للدفع من جهاز التطوير (اختياري)
+
+إذا كنت تريد أن تُدفع التغييرات تلقائياً من جهاز التطوير عند كل حفظ ملف، أضفت سكربت مشاهدة بسيط:
+
+- لتشغيله محلياً:
+
+	```bash
+	npm install
+	npm run auto-push
+	```
+
+- السكربت: `scripts/auto-push.js` — يراقب مجلد `src` و`public` وملف القفل ويقوم بـ `git add -A`, `git commit`, `git push` بعد جمع تغييرات متتابعة.
+
+- تحذير: هذا يلتزم ويدفع تغييرات تلقائياً لذلك تأكد أنك تريد هذا السلوك. يمكنك تعديل الملفات المراقبة أو إضافة قواعد استثناء داخل `scripts/auto-push.js`.
+
+### إضافة أسرار Vercel عبر سطر الأوامر (خيار)
+
+إذا تفضل إضافة الأسرار عبر CLI، يمكنك استخدام GitHub CLI (`gh`):
+
+```bash
+# استبدل القيم المناسبة
+gh secret set VERCEL_TOKEN --body "<your-vercel-token>"
+gh secret set VERCEL_ORG_ID --body "<your-vercel-org-id>"
+gh secret set VERCEL_PROJECT_ID --body "<your-vercel-project-id>"
+```
+
+انتهى.
+
 ## Can I connect a custom domain to my Lovable project?
 
 Yes, you can!
