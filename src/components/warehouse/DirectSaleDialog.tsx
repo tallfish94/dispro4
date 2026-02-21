@@ -25,6 +25,7 @@ import InvoicePaymentMethodSelect from '@/components/orders/InvoicePaymentMethod
 import DeliveryPaymentDialog from '@/components/orders/DeliveryPaymentDialog';
 import { cn } from '@/lib/utils';
 import { useQueryClient } from '@tanstack/react-query';
+import { useTrackVisit } from '@/hooks/useVisitTracking';
 
 interface StockItem {
   id: string;
@@ -52,6 +53,7 @@ const DirectSaleDialog: React.FC<DirectSaleDialogProps> = ({ open, onOpenChange,
   const queryClient = useQueryClient();
   const { data: stampTiers } = useActiveStampTiers();
   const createDebt = useCreateDebt();
+  const { trackVisit } = useTrackVisit();
   // Data states
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [isLoadingData, setIsLoadingData] = useState(false);
@@ -389,6 +391,10 @@ const DirectSaleDialog: React.FC<DirectSaleDialogProps> = ({ open, onOpenChange,
       }
 
       queryClient.invalidateQueries({ queryKey: ['my-worker-stock'] });
+
+      // Track direct sale visit GPS
+      trackVisit({ customerId: selectedCustomerId, operationType: 'direct_sale', operationId: order.id });
+
       queryClient.invalidateQueries({ queryKey: ['orders'] });
       queryClient.invalidateQueries({ queryKey: ['assigned-orders'] });
       setShowPaymentDialog(false);

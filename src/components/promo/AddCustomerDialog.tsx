@@ -16,6 +16,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/component
 import LazyLocationPicker from '@/components/map/LazyLocationPicker';
 import { useSectors } from '@/hooks/useSectors';
 import { useCreateDebt } from '@/hooks/useCustomerDebts';
+import { useTrackVisit } from '@/hooks/useVisitTracking';
 
 interface AddCustomerDialogProps {
   open: boolean;
@@ -32,6 +33,7 @@ const AddCustomerDialog: React.FC<AddCustomerDialogProps> = ({
   const { t } = useLanguage();
   const { sectors, fetchSectors } = useSectors();
   const createDebt = useCreateDebt();
+  const { trackVisit } = useTrackVisit();
   const [name, setName] = useState('');
   const [storeName, setStoreName] = useState('');
   const [sectorId, setSectorId] = useState('');
@@ -142,6 +144,10 @@ const AddCustomerDialog: React.FC<AddCustomerDialogProps> = ({
       }
 
       toast.success(t('customers.add') + ' ✓');
+
+      // Track add customer visit GPS
+      trackVisit({ customerId: data.id, operationType: 'add_customer', operationId: data.id });
+
       onSuccess(data as Customer);
     } catch (error: any) {
       console.error('Error adding customer:', error);

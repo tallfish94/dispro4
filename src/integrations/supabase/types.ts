@@ -2345,6 +2345,80 @@ export type Database = {
           },
         ]
       }
+      visit_tracking: {
+        Row: {
+          accuracy: number | null
+          address: string | null
+          branch_id: string | null
+          created_at: string
+          customer_id: string | null
+          id: string
+          latitude: number
+          longitude: number
+          notes: string | null
+          operation_id: string | null
+          operation_type: string
+          worker_id: string
+        }
+        Insert: {
+          accuracy?: number | null
+          address?: string | null
+          branch_id?: string | null
+          created_at?: string
+          customer_id?: string | null
+          id?: string
+          latitude: number
+          longitude: number
+          notes?: string | null
+          operation_id?: string | null
+          operation_type: string
+          worker_id: string
+        }
+        Update: {
+          accuracy?: number | null
+          address?: string | null
+          branch_id?: string | null
+          created_at?: string
+          customer_id?: string | null
+          id?: string
+          latitude?: number
+          longitude?: number
+          notes?: string | null
+          operation_id?: string | null
+          operation_type?: string
+          worker_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "visit_tracking_branch_id_fkey"
+            columns: ["branch_id"]
+            isOneToOne: false
+            referencedRelation: "branches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "visit_tracking_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "customers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "visit_tracking_worker_id_fkey"
+            columns: ["worker_id"]
+            isOneToOne: false
+            referencedRelation: "workers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "visit_tracking_worker_id_fkey"
+            columns: ["worker_id"]
+            isOneToOne: false
+            referencedRelation: "workers_safe"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       warehouse_stock: {
         Row: {
           branch_id: string

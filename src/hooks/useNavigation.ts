@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { Home, Users, Package, BarChart3, Settings, FileSpreadsheet, UserCheck, Building2, Shield, ShoppingCart, Truck, Activity, Store, BookOpen, UserCog, Gift, Wallet, Warehouse, ClipboardList, Banknote, Calculator, MapPin } from 'lucide-react';
+import { Home, Users, Package, BarChart3, Settings, FileSpreadsheet, UserCheck, Building2, Shield, ShoppingCart, Truck, Activity, Store, BookOpen, UserCog, Gift, Wallet, Warehouse, ClipboardList, Banknote, Calculator, MapPin, Navigation } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useWorkerPermissions } from '@/hooks/usePermissions';
 import { useLanguage } from '@/contexts/LanguageContext';
@@ -46,6 +46,7 @@ export const useNavigation = () => {
           { path: '/accounting', icon: Calculator, label: t('accounting.title') },
           { path: '/worker-debts', icon: Banknote, label: 'ديون العمال' },
           { path: '/worker-tracking', icon: MapPin, label: t('navigation.worker_tracking') },
+          { path: '/geo-operations', icon: Navigation, label: 'العمليات الجغرافية' },
           { path: '/activity-logs', icon: Activity, label: t('nav.activity_logs') },
           { path: '/nearby-stores', icon: Store, label: t('nav.nearby_stores') },
           { path: '/branches', icon: Building2, label: t('nav.branches') },
@@ -98,6 +99,7 @@ export const useNavigation = () => {
           { path: '/accounting', icon: Calculator, label: t('accounting.title') },
           { path: '/worker-debts', icon: Banknote, label: 'ديون العمال' },
           { path: '/worker-tracking', icon: MapPin, label: t('navigation.worker_tracking') },
+          { path: '/geo-operations', icon: Navigation, label: 'العمليات الجغرافية' },
           { path: '/activity-logs', icon: Activity, label: t('nav.activity_logs') },
           { path: '/nearby-stores', icon: Store, label: t('nav.nearby_stores') },
           { path: '/branches', icon: Building2, label: t('nav.branches') },
