@@ -585,10 +585,12 @@ export type Database = {
           location_type: string | null
           longitude: number | null
           name: string
+          pending_changes: Json | null
           phone: string | null
           sales_rep_name: string | null
           sales_rep_phone: string | null
           sector_id: string | null
+          status: string
           store_name: string | null
           trust_notes: string | null
           wilaya: string | null
@@ -607,10 +609,12 @@ export type Database = {
           location_type?: string | null
           longitude?: number | null
           name: string
+          pending_changes?: Json | null
           phone?: string | null
           sales_rep_name?: string | null
           sales_rep_phone?: string | null
           sector_id?: string | null
+          status?: string
           store_name?: string | null
           trust_notes?: string | null
           wilaya?: string | null
@@ -629,10 +633,12 @@ export type Database = {
           location_type?: string | null
           longitude?: number | null
           name?: string
+          pending_changes?: Json | null
           phone?: string | null
           sales_rep_name?: string | null
           sales_rep_phone?: string | null
           sector_id?: string | null
+          status?: string
           store_name?: string | null
           trust_notes?: string | null
           wilaya?: string | null
