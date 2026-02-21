@@ -8,7 +8,7 @@ import ProductGrid from '@/components/promo/ProductGrid';
 import AddPromoDialog from '@/components/promo/AddPromoDialog';
 import DirectSaleDialog from '@/components/warehouse/DirectSaleDialog';
 import { toast } from 'sonner';
-import { ShoppingCart, Gift, Loader2, ShoppingBag, Truck, Package, Banknote } from 'lucide-react';
+import { ShoppingCart, Gift, Loader2, ShoppingBag, Truck, Package, Banknote, Users, Wallet } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
@@ -52,6 +52,10 @@ const WorkerHome: React.FC = () => {
   const hasDebtAccess = permissions.some(p => 
     ['page_customer_debts', 'view_customer_debts', 'collect_debts'].includes(p.permission_code)
   );
+  const hasCustomerAccess = permissions.some(p => 
+    ['page_customers'].includes(p.permission_code)
+  );
+  const hasExpenseAccess = true; // All workers can access expenses
 
   useEffect(() => {
     if (!permissionsLoading && hasPromoAccess) {
@@ -196,10 +200,10 @@ const WorkerHome: React.FC = () => {
           {hasDebtAccess && (
             <button
               onClick={() => navigate('/customer-debts')}
-              className="rounded-xl bg-orange-500/10 border border-orange-500/30 text-foreground p-3 flex flex-col items-center justify-center gap-2 shadow-md active:scale-[0.97] transition-all duration-200 group w-full"
+              className="rounded-xl bg-destructive/10 border border-destructive/30 text-foreground p-3 flex flex-col items-center justify-center gap-2 shadow-md active:scale-[0.97] transition-all duration-200 group w-full"
             >
-              <div className="bg-orange-500/20 rounded-lg p-2 group-hover:scale-110 transition-transform duration-200">
-                <Banknote className="w-5 h-5 text-orange-600" />
+              <div className="bg-destructive/20 rounded-lg p-2 group-hover:scale-110 transition-transform duration-200">
+                <Banknote className="w-5 h-5 text-destructive" />
               </div>
               <span className="text-xs font-bold">{t('debts.title')}</span>
             </button>
@@ -229,6 +233,32 @@ const WorkerHome: React.FC = () => {
               )}
             </div>
           )}
+
+          {/* Quick actions: Customers & Expenses */}
+          <div className="grid grid-cols-2 gap-2">
+            {hasCustomerAccess && (
+              <button
+                onClick={() => navigate('/customers')}
+                className="rounded-xl border border-border bg-card text-card-foreground p-3 flex flex-col items-center justify-center gap-2 shadow-md active:scale-[0.97] transition-all duration-200 group"
+              >
+                <div className="bg-muted rounded-lg p-2 group-hover:scale-110 transition-transform duration-200">
+                  <Users className="w-5 h-5 text-foreground" />
+                </div>
+                <span className="text-xs font-bold">{t('nav.customers')}</span>
+              </button>
+            )}
+            {hasExpenseAccess && (
+              <button
+                onClick={() => navigate('/expenses')}
+                className="rounded-xl border border-border bg-card text-card-foreground p-3 flex flex-col items-center justify-center gap-2 shadow-md active:scale-[0.97] transition-all duration-200 group"
+              >
+                <div className="bg-muted rounded-lg p-2 group-hover:scale-110 transition-transform duration-200">
+                  <Wallet className="w-5 h-5 text-foreground" />
+                </div>
+                <span className="text-xs font-bold">{t('expenses.my_expenses')}</span>
+              </button>
+            )}
+          </div>
         </div>
       ) : (
         /* No specific permissions */
