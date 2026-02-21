@@ -83,7 +83,7 @@ const Customers: React.FC = () => {
   // Filter customers by activeBranch
   const filteredByBranch = useMemo(() => {
     if (role === 'admin' && activeBranch) {
-      return customers.filter(c => c.branch_id === activeBranch.id);
+      return customers.filter(c => c.branch_id === activeBranch.id || c.branch_id === null);
     }
     return customers;
   }, [customers, activeBranch, role]);
