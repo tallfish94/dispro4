@@ -11,6 +11,7 @@ import ScheduleOverrideAlert from './ScheduleOverrideAlert';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { useUpdateDebtPayment } from '@/hooks/useCustomerDebts';
+import { useTrackVisit } from '@/hooks/useVisitTracking';
 import { toast } from 'sonner';
 
 interface CollectDebtDialogProps {
@@ -31,6 +32,7 @@ const CollectDebtDialog: React.FC<CollectDebtDialogProps> = ({
   const { t, dir } = useLanguage();
   const { workerId } = useAuth();
   const updatePayment = useUpdateDebtPayment();
+  const { trackVisit } = useTrackVisit();
   const [amount, setAmount] = useState(defaultAmount ? String(defaultAmount) : '');
   const [paymentMethod, setPaymentMethod] = useState('cash');
   const [notes, setNotes] = useState('');
@@ -100,6 +102,7 @@ const CollectDebtDialog: React.FC<CollectDebtDialogProps> = ({
           : undefined,
       });
       toast.success(t('debts.payment_success'));
+      trackVisit({ operationType: 'debt_collection', operationId: debtId });
       setAmount('');
       setNotes('');
       setNextDueDate('');
