@@ -47,7 +47,7 @@ const AddCustomerDialog: React.FC<AddCustomerDialogProps> = ({
   const [debtAmount, setDebtAmount] = useState('');
   const [salesRepName, setSalesRepName] = useState('');
   const [salesRepPhone, setSalesRepPhone] = useState('');
-  const effectiveBranchId = role === 'admin' && activeBranch ? activeBranch.id : null;
+  const effectiveBranchId = activeBranch ? activeBranch.id : null;
 
   useEffect(() => {
     if (open) {
@@ -66,6 +66,17 @@ const AddCustomerDialog: React.FC<AddCustomerDialogProps> = ({
       setDebtAmount('');
       setSalesRepName('');
       setSalesRepPhone('');
+      // Auto-capture GPS
+      if (navigator.geolocation) {
+        navigator.geolocation.getCurrentPosition(
+          (position) => {
+            setLatitude(position.coords.latitude);
+            setLongitude(position.coords.longitude);
+          },
+          (err) => console.warn('GPS auto-capture failed:', err.message),
+          { enableHighAccuracy: true, timeout: 10000 }
+        );
+      }
     }
   }, [open]);
 
