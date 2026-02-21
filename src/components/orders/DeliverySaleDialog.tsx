@@ -19,6 +19,7 @@ import { OrderWithDetails, OrderItem, Product } from '@/types/database';
 import { useActiveStampTiers, calculateStampAmount } from '@/hooks/useStampTiers';
 import { useCreateDebt } from '@/hooks/useCustomerDebts';
 import { useLogActivity } from '@/hooks/useActivityLogs';
+import { useTrackVisit } from '@/hooks/useVisitTracking';
 import { useOrderItems } from '@/hooks/useOrders';
 import DeliveryPaymentDialog from '@/components/orders/DeliveryPaymentDialog';
 import ProductQuantityDialog from '@/components/orders/ProductQuantityDialog';
@@ -48,6 +49,7 @@ const DeliverySaleDialog: React.FC<DeliverySaleDialogProps> = ({ open, onOpenCha
   const { data: stampTiers } = useActiveStampTiers();
   const createDebt = useCreateDebt();
   const logActivity = useLogActivity();
+  const { trackVisit } = useTrackVisit();
 
   const { data: orderItems, isLoading: isLoadingItems } = useOrderItems(open ? order.id : null);
 
@@ -347,6 +349,9 @@ const DeliverySaleDialog: React.FC<DeliverySaleDialogProps> = ({ open, onOpenCha
       });
 
       queryClient.invalidateQueries({ queryKey: ['orders'] });
+
+      // Track delivery visit GPS
+      trackVisit({ customerId: order.customer_id, operationType: 'delivery', operationId: order.id });
       queryClient.invalidateQueries({ queryKey: ['assigned-orders'] });
       queryClient.invalidateQueries({ queryKey: ['order-items'] });
       queryClient.invalidateQueries({ queryKey: ['my-worker-stock'] });

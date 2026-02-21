@@ -19,6 +19,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useCreateOrder, useMyOrders } from '@/hooks/useOrders';
+import { useTrackVisit } from '@/hooks/useVisitTracking';
 import { Customer, Product, PaymentType, PriceSubType } from '@/types/database';
 import { InvoicePaymentMethod, INVOICE_PAYMENT_METHODS } from '@/types/stamp';
 import { useActiveStampTiers, calculateStampAmount } from '@/hooks/useStampTiers';
@@ -53,6 +54,7 @@ const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({ open, onOpenChang
   const { workerId, activeBranch } = useAuth();
   const { t, dir, language } = useLanguage();
   const createOrder = useCreateOrder();
+  const { trackVisit } = useTrackVisit();
   const { data: orders } = useMyOrders();
   const { data: stampTiers } = useActiveStampTiers();
 
@@ -359,6 +361,9 @@ const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({ open, onOpenChang
       });
       
       toast.success(t('orders.created_success'));
+
+      // Track visit GPS
+      trackVisit({ customerId: selectedCustomerId, operationType: 'order', operationId: order.id });
       
       // Save info for assign dialog and close create dialog
       const branchId = selectedCustomer?.branch_id || activeBranch?.id || null;
